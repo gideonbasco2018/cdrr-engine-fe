@@ -28,12 +28,18 @@ SORT_FIELD_MAP.forwarded_on = "startDate";
 // Derived, not a raw row field — precomputed onto the row in mapGMPTask()
 // (GMPTasksPage.jsx) as `statusTimelineDays` so it sorts like any other number.
 SORT_FIELD_MAP.status_timeline = "statusTimelineDays";
+// Recommendation = what the step that sent the task picked; Documents sorts by
+// how many files are uploaded for the DTN.
+SORT_FIELD_MAP.from_recommendation = "from_recommendation";
+SORT_FIELD_MAP.documents = "documentCount";
 
 // ── Column definitions — mirrors QueueTable.jsx exactly (widths, wrapping) ──
 export const GMP_COLUMNS = [
   { key: "sent_by",                       label: "Sent By",                                   width: 190 },
   { key: "forwarded_on",                  label: "Forwarded On",                              width: 140 },
+  { key: "from_recommendation",           label: "Recommendation",                            width: 170 },
   { key: "dtn",                           label: "DTN",                                       width: 160 },
+  { key: "documents",                     label: "Documents",                                 width: 110 },
   { key: "related_dtn",                   label: "Related DTN",                               width: 130 },
   { key: "category",                      label: "Category",                                  width: 110 },
   { key: "date_received",                 label: "Date Received",                             width: 120 },
@@ -105,6 +111,48 @@ function SentByPill({ fullName, username, alias, colors }) {
         )}
       </span>
     </div>
+  );
+}
+
+// The recommendation the step that sent this task picked (e.g. the Checker's
+// "For Re-evaluation"). Wording is the log's own action_type, shown as-is.
+function RecommendationChip({ value, colors }) {
+  if (!value) return <span style={{ color: colors.textTertiary }}>—</span>;
+  return (
+    <span title={value} style={{
+      fontSize: "0.68rem", fontWeight: 600, padding: "3px 9px", borderRadius: 6,
+      background: "rgba(99,102,241,0.12)", color: "#6366f1",
+      display: "inline-block", maxWidth: "100%", whiteSpace: "normal", lineHeight: 1.3,
+    }}>
+      {value}
+    </span>
+  );
+}
+
+// How many files are uploaded for the DTN — click opens the Documents popup
+// (same as Documents in the row menu).
+function DocumentsButton({ count, onClick, colors, darkMode }) {
+  const has = count > 0;
+  return (
+    <button
+      onClick={(e) => { e.stopPropagation(); onClick?.(); }}
+      title={has ? `${count} document${count > 1 ? "s" : ""} — click to open` : "No documents yet — click to open / add"}
+      className="gq-doc"
+      style={{
+        display: "inline-flex", alignItems: "center", gap: 5, padding: "4px 13px",
+        borderRadius: 99, fontFamily: FONT, fontSize: "0.7rem", fontWeight: 600, cursor: "pointer",
+        // Soft solid gray pill: no outline, a faint shadow. Hover/press go a
+        // shade DARKER (see .gq-doc in shared/buttonAnim.js), never whiter.
+        "--gq-doc-bg":    darkMode ? "#34373c" : "#eceef1",
+        "--gq-doc-hover": darkMode ? "#43464c" : "#dcdfe4",
+        "--gq-doc-press": darkMode ? "#4d5057" : "#cfd3d9",
+        border: "none",
+        background: "var(--gq-doc-bg)",
+        boxShadow: darkMode ? "0 1px 2px rgba(0,0,0,0.35)" : "0 1px 3px rgba(15,23,42,0.10)",
+        color: has ? (darkMode ? "#d1d5db" : "#4b5563") : colors.textTertiary,
+      }}>
+      📎 {count}
+    </button>
   );
 }
 
@@ -301,7 +349,7 @@ function ActionMenu({ row, onAction, colors, darkMode }) {
         ⋮
       </button>
       {open && createPortal(
-        <div ref={menuRef}
+        <div ref={menuRef} className="gq-anim gq-flat gq-pop"
           style={{
             position: "fixed", top: menuPos.top, left: menuPos.left, zIndex: 99999,
             background: darkMode ? "#1e2022" : "#ffffff",
@@ -560,6 +608,8 @@ export default function TasksTable({
                       );
                     }
                     if (col.key === "dtn") return <td key={col.key} style={rowTdSt}><DtnPill value={val} /></td>;
+                    if (col.key === "from_recommendation") return <td key={col.key} style={rowTdSt}><RecommendationChip value={r.from_recommendation} colors={colors} /></td>;
+                    if (col.key === "documents") return <td key={col.key} style={rowTdSt}><DocumentsButton count={r.documentCount ?? 0} onClick={() => onOpenDocuments?.(r)} colors={colors} darkMode={darkMode} /></td>;
                     if (col.key === "type_of_issuance") return <td key={col.key} style={rowTdSt}><IssuanceTypeChips values={r.all_issuance_types} /></td>;
                     if (col.key === "category" || col.key === "transaction_type") return <td key={col.key} style={rowTdSt}><FieldChip value={val} field={col.key} /></td>;
                     if (col.isStatus) return <td key={col.key} style={rowTdSt}><StatusBadge value={val} /></td>;
