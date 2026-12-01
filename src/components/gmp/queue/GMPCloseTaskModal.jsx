@@ -72,6 +72,7 @@ export default function GMPCloseTaskModal({ records, onClose, onDone, colors }) 
 
   return createPortal(
     <div
+      className="gq-anim"
       onClick={() => { if (!running) (done ? onDone() : onClose()); }}
       style={{ position: "fixed", inset: 0, zIndex: 10002, background: "rgba(0,0,0,0.65)", display: "flex", alignItems: "center", justifyContent: "center" }}
     >

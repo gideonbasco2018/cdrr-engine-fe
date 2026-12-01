@@ -18,6 +18,13 @@ import GMPBulkDeckModal from "../components/gmp/queue/GMPBulkDeckModal";
 import { parseDtnSearch, handleMultilinePaste, DtnSearchSummary } from "../components/gmp/shared/dtnSearch";
 import DoctrackModal from "../components/reports/actions/DoctrackModal";
 import GMPDocumentsModal from "../components/gmp/queue/GMPDocumentsModal";
+import { GQ_BUTTON_ANIM_CSS } from "../components/gmp/shared/buttonAnim";
+import GMPPostEvalStrip, { GQ_POST_EVAL_ANIM_CSS, POST_EVAL_ALL_RETURNS } from "../components/gmp/tasks/GMPPostEvalStrip";
+import { getGMPPostEvalStatusRows } from "../api/dashboard";
+import AnimatedPopup from "../components/gmp/shared/AnimatedPopup";
+import GMPPostEvalStatusModal from "../components/dashboard/GMPPostEvalStatusModal";
+import GMPRecordDetailModal from "../components/dashboard/GMPRecordDetailModal";
+import { makeUI } from "../components/dashboard/utils";
 import { QuickFilterSidebar } from "../components/gmp/queue/QueueFilters";
 import {
   generateGMPTransmittalPDF,
@@ -32,13 +39,27 @@ const ACCENT = "#10b981";
 // (see the visibleColumns initializer). Move a key out of NEW once it's been
 // shipped long enough that everyone has seen it.
 const GMP_TASKS_COL_KEYS = GMP_TASKS_COLUMNS.map((c) => c.key);
-const GMP_TASKS_NEW_COL_KEYS = ["status_timeline"];
+const GMP_TASKS_NEW_COL_KEYS = ["status_timeline", "from_recommendation", "documents"];
+
+// The last step tab a user had open (plus My Tasks / Unclaimed), saved per user.
+const savedTabKey = (userId) => `gmpTasksLastTab:${userId}`;
+function readSavedTab(userId) {
+  try {
+    return JSON.parse(localStorage.getItem(savedTabKey(userId)) || "null");
+  } catch { return null; }
+}
 
 const QUICK_LABEL_MAP = {
   category: "Category", transaction_type: "Transaction Type",
   status: "Application Status", type_of_issuance: "Issuance Type",
+  from_recommendation: "Recommendation",
 };
-const QUICK_DEFAULTS = { category: "all", transaction_type: "all", status: "all", type_of_issuance: "all" };
+const QUICK_DEFAULTS = { category: "all", transaction_type: "all", status: "all", type_of_issuance: "all", from_recommendation: "all" };
+
+// Tasks with no recommendation (e.g. a first-time Checker task) get this bucket
+// in the Recommendation filter, so they can be picked out too.
+const NO_RECOMMENDATION = "No recommendation";
+const recommendationOf = (r) => r.from_recommendation || NO_RECOMMENDATION;
 
 // GMP_APP_STATUS can be stale/blank while a record is actively moving
 // through the workflow (see app/crud/gmp_record.py) — every row on this
@@ -67,7 +88,7 @@ const GMP_TASK_SEARCH_FIELDS = [
   "secpa_number", "certificate_number",
   "type_of_issuance", "certificate_validity",
   "decision", "status", "processed_time", "timeline", "remarks",
-  "product_line", "currentStep",
+  "product_line", "currentStep", "from_recommendation",
 ];
 function taskMatchesSearch(r, q) {
   const needle = q.trim().toLowerCase();
@@ -160,6 +181,11 @@ function mapGMPTask(t) {
     // Checker "Fresh vs Returned" filter chips.
     fromStep: t.from_step ?? null,
     revision: t.revision ?? 1,
+
+    // ── Recommendation picked by the step that sent this task, and how many
+    // documents are uploaded for its DTN (see _enrich_task_logs in the backend).
+    from_recommendation: t.from_recommendation ?? null,
+    documentCount:       t.document_count ?? 0,
 
     // ── Compliance tracking (Evaluator "For Compliance" self-loop only) ──
     deadlineDate: t.deadline_date ?? null,
@@ -266,6 +292,7 @@ function GMPTransmittalModal({ open, count, generating, onGenerate, onClose, col
 
   return createPortal(
     <div
+      className="gq-anim"
       onClick={() => !generating && onClose()}
       style={{
         position: "fixed", inset: 0, zIndex: 10001,
@@ -348,6 +375,9 @@ export default function GMPTasksPage({ darkMode = false }) {
   const [data,           setData]           = useState([]);
   const [allStepsData,   setAllStepsData]   = useState([]);
   const [activeTab,      setActiveTab]      = useState(null);
+  // Always-current copy of activeTab for fetchAllSteps, whose closure is stale.
+  const activeTabRef = useRef(null);
+  activeTabRef.current = activeTab;
   // OD Receiving / OD Releasing have an "Unclaimed" pool next to "My Tasks":
   // tasks nobody owns yet, which any member of the step's group can claim.
   // `claimableSteps` = the pool steps this user belongs to the group of.
@@ -447,6 +477,17 @@ export default function GMPTasksPage({ darkMode = false }) {
   const [workflowTask,   setWorkflowTask]   = useState(null);
   const [doctrackRecord, setDoctrackRecord] = useState(null);
   const [docsRecord,     setDocsRecord]     = useState(null);
+  // Post-Evaluation Status — "See all" popup, and the record opened from it.
+  const [showPostEvalModal, setShowPostEvalModal] = useState(false);
+  // Chip label the See-all popup opens on (null = whole list).
+  const [postEvalBucket, setPostEvalBucket] = useState(null);
+  // "Returned to me" chip filter: { step: chip label, dtns: Set of DTN strings }.
+  // `returnBusy` is the chip label while its DTN list is loading.
+  const [returnFilter, setReturnFilter] = useState(null);
+  const [returnBusy, setReturnBusy] = useState(null);
+  const returnReq = useRef(0);
+  const [postEvalGmpId,     setPostEvalGmpId]     = useState(null);
+  const dashUi = useMemo(() => makeUI(darkMode), [darkMode]);
 
   // Resolve current user. The task fetch is keyed on the logged-in user's id
   // (the backend reads it from the token), so all we need here is "do we know
@@ -481,18 +522,34 @@ export default function GMPTasksPage({ darkMode = false }) {
       }
       setClaimableSteps(claimable);
 
-      // Only auto-select first tab on the very first load (when activeTab is null)
-      let nextActiveTab = activeTab;
-      setActiveTab((prev) => {
-        const firstTab = !prev && mapped.length ? getTabKey(mapped[0]) : prev;
-        nextActiveTab = firstTab ?? prev;
-        return nextActiveTab;
-      });
-      // A user with no tasks of their own but a pool to claim from lands there.
-      if (!nextActiveTab && claimable.length) {
-        nextActiveTab = claimable[0];
-        setActiveTab(claimable[0]);
-        setSubTab("unclaimed");
+      // Which tab to show. `activeTab` itself is a stale copy in here (see the
+      // note above), so read the live value from the ref. A reload (after a
+      // popup closes, a task is forwarded, …) must NEVER move the user off the
+      // tab they are on — only the very first load (nothing chosen yet) picks one:
+      //   1. the tab they had open last time (saved per user), if it still exists
+      //   2. otherwise the first tab with tasks
+      //   3. otherwise the first Unclaimed pool they can claim from
+      const tabExists = (tab) => mapped.some((t) => getTabKey(t) === tab) || claimable.includes(tab);
+      let nextActiveTab = activeTabRef.current;
+      if (!nextActiveTab) {
+        const saved = readSavedTab(currentUser);
+        if (saved?.tab && tabExists(saved.tab)) {
+          nextActiveTab = saved.tab;
+          setSubTab(claimable.includes(saved.tab) && saved.sub === "unclaimed" ? "unclaimed" : "mine");
+        } else if (mapped.length) {
+          nextActiveTab = getTabKey(mapped[0]);
+        } else if (claimable.length) {
+          nextActiveTab = claimable[0];
+          setSubTab("unclaimed");
+        }
+      } else if (!tabExists(nextActiveTab)) {
+        // The open tab is gone (its last task was just forwarded) — only then move on.
+        nextActiveTab = mapped.length ? getTabKey(mapped[0]) : (claimable[0] ?? null);
+        setSubTab("mine");
+      }
+      if (nextActiveTab !== activeTabRef.current) {
+        activeTabRef.current = nextActiveTab;
+        setActiveTab(nextActiveTab);
       }
 
       // "Compliance" is a virtual tab (Evaluator logs carrying a
@@ -526,6 +583,15 @@ export default function GMPTasksPage({ darkMode = false }) {
   }, [currentUser, activeTab, allStepsData]);
 
   useEffect(() => { fetchAllSteps(); }, [fetchAllSteps]);
+
+  // Remember the tab (and My Tasks / Unclaimed) the user is on, per user, so
+  // coming back to this page — or a refresh — opens where they left off.
+  useEffect(() => {
+    if (!currentUser || !activeTab) return;
+    try {
+      localStorage.setItem(savedTabKey(currentUser), JSON.stringify({ tab: activeTab, sub: subTab }));
+    } catch { /* storage blocked — just don't remember */ }
+  }, [currentUser, activeTab, subTab]);
 
   const isInitialLoad = useRef(true);
   useEffect(() => {
@@ -590,7 +656,8 @@ export default function GMPTasksPage({ darkMode = false }) {
     const mtt  = exceptKey === "transaction_type" || quick.transaction_type === "all" || r.transaction_type === quick.transaction_type;
     const mst  = exceptKey === "status" || quick.status === "all" || getEffectiveStatus(r) === quick.status;
     const mtoi = exceptKey === "type_of_issuance" || quick.type_of_issuance === "all" || (r.all_issuance_types || []).includes(quick.type_of_issuance);
-    return mcat && mtt && mst && mtoi;
+    const mrec = exceptKey === "from_recommendation" || quick.from_recommendation === "all" || recommendationOf(r) === quick.from_recommendation;
+    return mcat && mtt && mst && mtoi && mrec;
   };
 
   // Same "Starred Only" / "Sent By" predicate filteredData applies below —
@@ -614,7 +681,8 @@ export default function GMPTasksPage({ darkMode = false }) {
       originFilter === "all" ||
       !ORIGIN_FILTER_TABS.includes(activeTab) ||
       taskOriginKind(r, activeTab) === originFilter;
-    return mstar && msb && msearch && mrisk && morigin;
+    const mret = !returnFilter || returnFilter.dtns.has(String(r.dtn));
+    return mstar && msb && msearch && mrisk && morigin && mret;
   };
 
   // Quick Filter sidebar groups — built client-side from tasks already loaded
@@ -648,8 +716,9 @@ export default function GMPTasksPage({ darkMode = false }) {
       buildGroup("Category", "category", (r) => [r.category]),
       buildGroup("Transaction Type", "transaction_type", (r) => [r.transaction_type]),
       buildGroup("Issuance Type", "type_of_issuance", (r) => r.all_issuance_types || []),
+      buildGroup("Recommendation", "from_recommendation", (r) => [recommendationOf(r)]),
     ];
-  }, [viewData, activeQuick, filters, search, originFilter, activeTab]);
+  }, [viewData, activeQuick, filters, search, originFilter, activeTab, returnFilter]);
 
   const handleSidebarSelect = (key, value) => {
     setActiveQuick((prev) => ({
@@ -661,7 +730,7 @@ export default function GMPTasksPage({ darkMode = false }) {
 
   const filteredData = useMemo(() => {
     return viewData.filter((r) => matchesTableFilters(r) && matchesQuick(r, activeQuick));
-  }, [viewData, filters, activeQuick, search, originFilter, activeTab]);
+  }, [viewData, filters, activeQuick, search, originFilter, activeTab, returnFilter]);
 
   // Multi-DTN search only: which requested DTNs are in this tab's results,
   // and how many of the rest are waiting in one of the user's other tabs.
@@ -752,7 +821,38 @@ export default function GMPTasksPage({ darkMode = false }) {
     setActiveQuick(QUICK_DEFAULTS);
     setSearchInput(""); setSearch("");
     setOriginFilter("all");
+    setReturnFilter(null);
     setCurrentPage(1);
+  };
+
+  // Click a "Returned to me" chip: show only those applications. Click it again
+  // to clear. The DTN list comes from the same endpoint as the "See all" popup;
+  // if this tab has none of them, jump to the first tab that does.
+  const handlePickReturn = async (step) => {
+    if (returnFilter?.step === step) { setReturnFilter(null); setCurrentPage(1); return; }
+    const req = ++returnReq.current;
+    setReturnBusy(step);
+    try {
+      const dtns = new Set();
+      let page = 1, totalPages = 1;
+      do {
+        const res = await getGMPPostEvalStatusRows({ bucket: step, page, page_size: 50 });
+        (res?.data ?? []).forEach((r) => { if (r.dtn != null) dtns.add(String(r.dtn)); });
+        totalPages = res?.total_pages ?? 1;
+        page += 1;
+      } while (page <= totalPages && page <= 20);
+      if (req !== returnReq.current) return; // a newer click took over
+      const inTab = (tab) => allStepsData.some((t) => getTabKey(t) === tab && dtns.has(String(t.dtn)));
+      const target = inTab(activeTabRef.current) ? activeTabRef.current
+        : tabSteps.find((s) => inTab(s));
+      if (target && target !== activeTabRef.current) handleTabChange(target);
+      setReturnFilter({ step, dtns });
+      setCurrentPage(1);
+    } catch (e) {
+      console.error("Failed to load returned applications", e);
+    } finally {
+      if (req === returnReq.current) setReturnBusy(null);
+    }
   };
 
   const handleToggleStar = async (task) => {
@@ -816,8 +916,9 @@ export default function GMPTasksPage({ darkMode = false }) {
   const labelSt = { fontSize: "0.65rem", color: colors.textTertiary, fontWeight: 600, whiteSpace: "nowrap" };
 
   return (
-    <div style={{ display: "flex", height: "100vh", overflow: "hidden", fontFamily: FONT,
+    <div className="gq-anim gq-tasks-page" style={{ display: "flex", height: "100vh", overflow: "hidden", fontFamily: FONT,
       background: colors.pageBg, color: colors.textPrimary }}>
+      <style>{GQ_BUTTON_ANIM_CSS}{GQ_POST_EVAL_ANIM_CSS}</style>
 
       {/* Sidebar — same component as GMP Queue */}
       <QuickFilterSidebar
@@ -898,6 +999,16 @@ export default function GMPTasksPage({ darkMode = false }) {
               );
             })}
           </div>
+          {/* Post-Evaluation Status — same numbers as the FGMP Dashboard card */}
+          <GMPPostEvalStrip
+            colors={colors}
+            refreshKey={allStepsData}
+            onSeeAll={() => { setPostEvalBucket(null); setShowPostEvalModal(true); }}
+            onOpenForward={(step) => { setPostEvalBucket(step || null); setShowPostEvalModal(true); }}
+            onPickReturn={handlePickReturn}
+            activeReturn={returnFilter?.step}
+            busyReturn={returnBusy}
+          />
         </div>
 
         {/* My Tasks / Unclaimed — only on steps that have an Unclaimed pool
@@ -940,6 +1051,32 @@ export default function GMPTasksPage({ darkMode = false }) {
             )}
           </div>
         )}
+
+        {/* Post-Evaluation chip filter note — says what the table is narrowed
+            to, and how many of those applications are on this user's own task
+            list (a "Moved forward" application usually is not). */}
+        {returnFilter && (() => {
+          const mine = new Set(
+            allStepsData.filter((t) => returnFilter.dtns.has(String(t.dtn))).map((t) => String(t.dtn)),
+          );
+          return (
+            <div className="gq-note-in" key={returnFilter.step} style={{
+              padding: "6px 14px", background: colors.cardBg, display: "flex", gap: 8, alignItems: "center",
+              flexWrap: "wrap", borderTop: `1px solid ${colors.divider}`, fontSize: "0.72rem",
+              fontFamily: FONT, color: colors.textSecondary ?? colors.textTertiary,
+            }}>
+              <span>
+                Showing <b>{returnFilter.step === POST_EVAL_ALL_RETURNS ? "Returned to me" : returnFilter.step}</b> — {mine.size} of {returnFilter.dtns.size} on your task list
+                {mine.size < returnFilter.dtns.size ? " (the rest are with other people)" : ""}.
+              </span>
+              <button type="button" onClick={() => { setReturnFilter(null); setCurrentPage(1); }}
+                style={{ background: "none", border: "none", color: "#2196F3", fontWeight: 600,
+                  fontSize: "0.72rem", fontFamily: FONT, cursor: "pointer", padding: 0 }}>
+                Clear filter
+              </button>
+            </div>
+          );
+        })()}
 
         {/* Search / filter row — matches GMPQueuePage's search row. Stays put
             during a re-fetch (just dims), so the toolbar card doesn't lose a
@@ -1457,11 +1594,39 @@ export default function GMPTasksPage({ darkMode = false }) {
         />
       )}
       {docsRecord && (
-        <GMPDocumentsModal
-          record={docsRecord}
-          onClose={() => setDocsRecord(null)}
-          colors={colors} darkMode={darkMode}
-        />
+        <AnimatedPopup onClose={() => { setDocsRecord(null); fetchAllSteps(); }}>
+          {(close) => (
+            <GMPDocumentsModal
+              record={docsRecord}
+              onClose={close}
+              colors={colors} darkMode={darkMode}
+            />
+          )}
+        </AnimatedPopup>
+      )}
+      {showPostEvalModal && (
+        <AnimatedPopup onClose={() => setShowPostEvalModal(false)}>
+          {(close) => (
+            <GMPPostEvalStatusModal
+              initialBucket={postEvalBucket || undefined}
+              onClose={close}
+              onRowClick={(row) => { if (row?.gmp_id) setPostEvalGmpId(row.gmp_id); }}
+              ui={dashUi}
+            />
+          )}
+        </AnimatedPopup>
+      )}
+      {postEvalGmpId && (
+        <AnimatedPopup onClose={() => setPostEvalGmpId(null)}>
+          {(close) => (
+            <GMPRecordDetailModal
+              gmpId={postEvalGmpId}
+              onClose={close}
+              ui={dashUi}
+              darkMode={darkMode}
+            />
+          )}
+        </AnimatedPopup>
       )}
 
       <GMPTransmittalModal

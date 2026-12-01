@@ -269,7 +269,10 @@ function FilterRow({ ui, heading, chips, active, onPick, disabled }) {
   );
 }
 
-export default function GMPPostEvalStatusModal({ onClose, onRowClick, ui }) {
+// `initialBucket` (optional) — open already narrowed to one chip (its label from
+// the summary), e.g. the FGMP Tasks strip's "Moved forward" chips. Omitted =
+// the whole list, same as the Dashboard card's "See all".
+export default function GMPPostEvalStatusModal({ onClose, onRowClick, ui, initialBucket }) {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -285,8 +288,9 @@ export default function GMPPostEvalStatusModal({ onClose, onRowClick, ui }) {
   // Opens on the whole list. The chips are a drill-down, so they stay behind
   // the Filter button rather than taking three rows of height from the table
   // before anyone has asked to narrow anything.
-  const [bucket, setBucket] = useState(BUCKET_ALL);
-  const [showFilters, setShowFilters] = useState(false);
+  const [bucket, setBucket] = useState(initialBucket || BUCKET_ALL);
+  // Opened on one chip → show the chip panel so it's clear what is selected.
+  const [showFilters, setShowFilters] = useState(!!initialBucket);
   const [showExport, setShowExport] = useState(false);
   // Chip labels ticked for export. Seeded to everything when the summary
   // lands, so Export works on one click and ticking down is the exception.

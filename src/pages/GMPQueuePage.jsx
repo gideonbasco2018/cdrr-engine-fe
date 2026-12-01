@@ -18,6 +18,8 @@ import GMPReassignmentModal from "../components/gmp/queue/GMPReassignmentModal";
 import GMPRerouteModal from "../components/gmp/queue/GMPRerouteModal";
 import GMPApplicationInfoModal from "../components/gmp/queue/GMPApplicationInfoModal";
 import GMPDocumentsModal from "../components/gmp/queue/GMPDocumentsModal";
+import AnimatedPopup from "../components/gmp/shared/AnimatedPopup";
+import { GQ_BUTTON_ANIM_CSS } from "../components/gmp/shared/buttonAnim";
 import GMPExportColumnsModal from "../components/gmp/queue/GMPExportColumnsModal";
 import UpdateAppInfoModal from "../components/gmp/queue/UpdateAppInfoModal";
 import {
@@ -29,6 +31,7 @@ import { FONT } from "../components/gmp/shared/constants";
 import { getCurrentUser } from "../api/auth";
 
 const ACCENT = "#6366f1";
+
 
 // Groups allowed to edit an application's main info directly from the Queue
 // (Update App Info), independent of whose task it currently is — mirrors the
@@ -47,7 +50,7 @@ function userInAllowedGroups(user, allowedNames) {
 // (see the visibleColumns initializer). Move a key out of NEW once everyone has
 // had a release cycle to see it.
 const GMP_QUEUE_COL_KEYS = GMP_QUEUE_COLUMNS.map((c) => c.key);
-const GMP_QUEUE_NEW_COL_KEYS = ["status_timeline", "evaluator"];
+const GMP_QUEUE_NEW_COL_KEYS = ["status_timeline", "evaluator", "documents"];
 
 // Default queue sort — also what "reset sort" (QueueTable's ✕ next to the
 // active sort arrow) returns to.
@@ -169,6 +172,7 @@ function mapGMPRecord(r) {
     uploaded_date:                dateWithTime(r.GMP_DATE_EXCEL_UPLOAD),
     uploaded_by:                  r.GMP_USER_UPLOADER,
     evaluator:                   r.latest_evaluator,
+    document_count:              r.document_count ?? 0,
     current_step:                r.GMP_CURRENT_STEP,
     is_decked:                   r.GMP_CURRENT_STEP !== null,
     lto_company:                 r.GMP_LTO_COMPANY,
@@ -967,8 +971,9 @@ export default function GMPQueuePage({ darkMode = false }) {
   };
 
   return (
-    <div style={{ display: "flex", height: "100vh", overflow: "hidden", fontFamily: FONT,
+    <div className="gq-anim" style={{ display: "flex", height: "100vh", overflow: "hidden", fontFamily: FONT,
       background: colors.pageBg, color: colors.textPrimary }}>
+      <style>{GQ_BUTTON_ANIM_CSS}</style>
 
       {/* Sidebar */}
       <QuickFilterSidebar
@@ -1595,11 +1600,15 @@ export default function GMPQueuePage({ darkMode = false }) {
         />
       )}
       {docsRecord && (
-        <GMPDocumentsModal
-          record={docsRecord}
-          onClose={() => setDocsRecord(null)}
-          colors={colors} darkMode={darkMode}
-        />
+        <AnimatedPopup onClose={() => { setDocsRecord(null); fetchRecords(); }}>
+          {(close) => (
+            <GMPDocumentsModal
+              record={docsRecord}
+              onClose={close}
+              colors={colors} darkMode={darkMode}
+            />
+          )}
+        </AnimatedPopup>
       )}
 
       <GMPTransmittalModal
