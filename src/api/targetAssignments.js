@@ -577,3 +577,123 @@ export const getAllUnitsInProgressTasks = async ({
     throw new Error(errorMessage);
   }
 };
+
+
+// ─────────────────────────────────────────────
+// GET /api/target_assignments/lead-assignments/all-teams/released-by-week
+// Released applications per week per evaluator. appType / entryType: "A|B".
+// ─────────────────────────────────────────────
+export const getReleasedByWeek = async ({
+  weeks = 12,
+  appType,
+  entryType,
+  credit,
+} = {}) => {
+  try {
+    const response = await API.get(
+      "/target_assignments/lead-assignments/all-teams/released-by-week",
+      {
+        params: {
+          weeks,
+          app_type: appType || undefined,
+          entry_type: entryType || undefined,
+          credit: credit || undefined,
+        },
+      }
+    );
+    return response.data;
+  } catch (error) {
+    const errorMessage =
+      error.response?.data?.detail ||
+      error.message ||
+      "Failed to fetch released per week";
+    throw new Error(errorMessage);
+  }
+};
+
+// ─────────────────────────────────────────────
+// GET /api/target_assignments/lead-assignments/all-teams/released-tasks
+// Paginated list of released applications (evaluatorId: "12", "12|15" or "none").
+// ─────────────────────────────────────────────
+export const getReleasedTasks = async ({
+  page = 1,
+  pageSize = 20,
+  weeks = 12,
+  weekStart,
+  evaluatorId,
+  dtn,
+  appType,
+  entryType,
+  credit,
+  sortBy,
+  sortDir,
+} = {}) => {
+  try {
+    const response = await API.get(
+      "/target_assignments/lead-assignments/all-teams/released-tasks",
+      {
+        params: {
+          page,
+          page_size: pageSize,
+          weeks,
+          week_start: weekStart || undefined,
+          evaluator_id: evaluatorId || undefined,
+          dtn: dtn || undefined,
+          app_type: appType || undefined,
+          entry_type: entryType || undefined,
+          credit: credit || undefined,
+          sort_by: sortBy || undefined,
+          sort_dir: sortDir || undefined,
+        },
+      }
+    );
+    return response.data;
+  } catch (error) {
+    const errorMessage =
+      error.response?.data?.detail ||
+      error.message ||
+      "Failed to fetch released tasks";
+    throw new Error(errorMessage);
+  }
+};
+
+
+// GET /api/target_assignments/lead-assignments/all-teams/completed-tasks
+// Tasks a person finished themselves (their own step), per week. userId: "12" or "12|15"
+export const getCompletedTasks = async ({
+  page = 1,
+  pageSize = 20,
+  weeks = 12,
+  weekStart,
+  userId,
+  dtn,
+  appType,
+  entryType,
+  credit,
+} = {}) => {
+  try {
+    const response = await API.get(
+      "/target_assignments/lead-assignments/all-teams/completed-tasks",
+      {
+        params: {
+          page,
+          page_size: pageSize,
+          weeks,
+          week_start: weekStart || undefined,
+          user_id: userId || undefined,
+          dtn: dtn || undefined,
+          app_type: appType || undefined,
+          entry_type: entryType || undefined,
+          credit: credit || undefined,
+        },
+      }
+    );
+    return response.data;
+  } catch (error) {
+    const errorMessage =
+      error.response?.data?.detail ||
+      error.message ||
+      "Failed to fetch completed tasks";
+    throw new Error(errorMessage);
+  }
+};
