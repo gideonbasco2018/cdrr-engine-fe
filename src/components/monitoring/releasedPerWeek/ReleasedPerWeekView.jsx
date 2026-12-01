@@ -253,7 +253,9 @@ function ReleasedModal({
 
   const subtitle = [
     drill.label,
-    drill.credit && drill.credit !== "all" ? `Credit: ${drill.credit}` : null,
+    drill.credit && drill.credit !== "all"
+      ? `Step: ${drill.credit.replace(/^step:/i, "")}`
+      : null,
     drill.appType ? `App type: ${drill.appType.split("|").join(", ")}` : null,
     drill.entryType
       ? `Entry type: ${drill.entryType.split("|").join(", ")}`
@@ -1040,17 +1042,26 @@ export default function ReleasedPerWeekView({ darkMode }) {
           <select
             value={credit}
             onChange={(e) => setCredit(e.target.value)}
-            title="Sino ang bibigyan ng credit sa bawat release"
+            title="Step na bibilangin"
             style={{
               ...btn,
               background: colors.cardBg,
               color: colors.textPrimary,
             }}
           >
-            <option value="all">Credit: All handlers</option>
-            <option value="evaluator">Credit: Evaluator</option>
-            <option value="checker">Credit: Checker</option>
-            <option value="supervisor">Credit: Supervisor</option>
+            <option value="all">Step: All</option>
+            <option value="step:S&E">Step: S&E</option>
+            <option value="step:Quality Evaluation">
+              Step: Quality Evaluation
+            </option>
+            <option value="step:Checking">Step: Checking</option>
+            <option value="step:S&E Checker">Step: S&E Checker</option>
+            <option value="step:Supervisor">Step: Supervisor</option>
+            <option value="step:S&E Supervisor">Step: S&E Supervisor</option>
+            <option value="step:PRSDD Compliance">
+              Step: PRSDD Compliance
+            </option>
+            <option value="step:Compliance">Step: Compliance</option>
           </select>
           <MultiSelect
             allLabel="All app types"
