@@ -70,7 +70,7 @@ function useDebouncedValue(value, delayMs = 350) {
 }
 
 // Dropdown with a checkbox per option (multi-select). Empty selection = "all".
-function MultiSelect({
+export function MultiSelect({
   allLabel,
   noun,
   options, // [{ value, label }]

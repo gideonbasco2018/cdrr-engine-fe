@@ -14,6 +14,7 @@ import ProcessingTrendView from "../components/monitoring/processingTrend/Proces
 import FRPMonitoringView from "../components/monitoring/frpMonitoring/FRPMonitoringView";
 import TeamOverviewView from "../components/monitoring/teamOverview/TeamOverviewView";
 import InProgressByYearView from "../components/monitoring/teamOverview/InProgressByYearView";
+import ReleasedPerWeekView from "../components/monitoring/releasedPerWeek/ReleasedPerWeekView";
 import GMPMonitoringAnalyticsView from "../components/gmp/dashboard/GMPMonitoringAnalyticsView";
 import PriorityMedsView from "../components/monitoring/priorityMeds/PriorityMedsView";
 import ClidpEservicesView from "../components/monitoring/clidpEservices/ClidpEservicesView";
@@ -1046,6 +1047,8 @@ function renderContent(
       return <ProcessingTrendView ui={ui} darkMode={darkMode} />;
     case "teamoverview":
       return <TeamOverviewView darkMode={darkMode} />;
+    case "releasedperweek":
+      return <ReleasedPerWeekView darkMode={darkMode} />;
     case "inprogressbyyear":
       return <InProgressByYearView darkMode={darkMode} />;
     case "topcompanies":
@@ -1325,6 +1328,12 @@ function MonitoringPage({ darkMode }) {
       group: "tracking",
       label: "Team Overview",
       subtitle: "Diagram & target table",
+    },
+    {
+      key: "releasedperweek",
+      group: "tracking",
+      label: "Released per Week",
+      subtitle: "Who released what, weekly",
     },
     {
       key: "inprogressbyyear",

@@ -1,0 +1,1591 @@
+// src/components/monitoring/releasedPerWeek/ReleasedPerWeekView.jsx
+//
+// Monitoring tab: applications RELEASED per week, with the evaluator.
+// READ-ONLY. Week cards + evaluator × week matrix (heat shaded), every
+// number opens a popup list (DTN → Doctrack, Details, Logs, Excel export).
+//
+// Each week now has TWO columns:
+//   • Based on current Task        → tasks the person finished themselves
+//                                    (their own step), released or not
+//   • Based on Application Released → applications that were fully released
+
+import { useState, useEffect, useMemo, useRef, Fragment } from "react";
+import {
+  getReleasedByWeek,
+  getReleasedTasks,
+  getCompletedTasks,
+} from "../../../api/targetAssignments";
+import { getUploadReports } from "../../../api/reports.js";
+import { mapDataItem } from "../../reports/utils.js";
+import DoctrackModal from "../../reports/actions/DoctrackModal.jsx";
+import ViewDetailsModal from "../../reports/actions/ViewDetailsModal.jsx";
+import ApplicationLogsModal from "../../tasks/ApplicationLogsModal.jsx";
+import { MultiSelect } from "../teamOverview/InProgressByYearView.jsx";
+
+function usePalette(darkMode) {
+  return darkMode
+    ? {
+        pageBg: "#0a0a0a",
+        cardBg: "#161616",
+        cardBorder: "#2a2a2a",
+        textPrimary: "#f5f5f5",
+        textSecondary: "#a3a3a3",
+        textTertiary: "#737373",
+        headBg: "#facc15",
+        headText: "#111111",
+        rowHover: "#1f1f1f",
+        inputBg: "#222222",
+        accent: "#3b82f6",
+        good: "#22c55e",
+        bad: "#ef4444",
+      }
+    : {
+        pageBg: "#f8f8f8",
+        cardBg: "#ffffff",
+        cardBorder: "#d1d5db",
+        textPrimary: "#111827",
+        textSecondary: "#374151",
+        textTertiary: "#9ca3af",
+        headBg: "#e5e7eb",
+        headText: "#111827",
+        rowHover: "#f3f4f6",
+        inputBg: "#f7f8fa",
+        accent: "#2563eb",
+        good: "#16a34a",
+        bad: "#dc2626",
+      };
+}
+
+function useDebouncedValue(value, delayMs = 350) {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const id = setTimeout(() => setDebounced(value), delayMs);
+    return () => clearTimeout(id);
+  }, [value, delayMs]);
+  return debounced;
+}
+
+const WEEK_OPTIONS = [4, 8, 12, 26, 52];
+const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
+
+const toDate = (iso) => {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d);
+};
+const fmtWeek = (w) => {
+  const a = toDate(w.start);
+  const b = toDate(w.end);
+  const m1 = a.toLocaleDateString("en-US", { month: "short" });
+  const m2 = b.toLocaleDateString("en-US", { month: "short" });
+  return m1 === m2
+    ? `${m1} ${a.getDate()}–${b.getDate()}`
+    : `${m1} ${a.getDate()} – ${m2} ${b.getDate()}`;
+};
+
+// Every page of a paginated list (released OR completed) for the given filters
+async function fetchAllPages(fetcher, params) {
+  const all = [];
+  let pg = 1;
+  let pages = 1;
+  do {
+    const res = await fetcher({ ...params, pageSize: 500, page: pg });
+    all.push(...res.data);
+    pages = res.total_pages || 1;
+    pg += 1;
+  } while (pg <= pages);
+  return all;
+}
+
+// DTN is written as text so Excel doesn't show it in scientific notation
+const releasedRowsForSheet = (all) =>
+  all.map((t) => ({
+    "Released date": String(t.released_at || "").slice(0, 10),
+    DTN: String(t.dtn ?? ""),
+    "Brand Name": t.brand_name || "",
+    Evaluator: t.evaluator_name || "",
+    Checker: t.checker_name || "",
+    Supervisor: t.supervisor_name || "",
+    "App Type": t.app_type || "",
+    "Entry Type": t.entry_type || "",
+    "Product Class": t.prod_class_prescrip || "",
+    "Processing Type": t.processing_type || "",
+    "Date Received Central": t.date_received_center || "",
+    "TAT (days)": t.tat_days ?? "",
+  }));
+
+const completedRowsForSheet = (all) =>
+  all.map((t) => ({
+    "Completed date": String(t.completed_at || "").slice(0, 10),
+    DTN: String(t.dtn ?? ""),
+    "Brand Name": t.brand_name || "",
+    Person: t.user_name || "",
+    Step: t.step || "",
+    "App Type": t.app_type || "",
+    "Entry Type": t.entry_type || "",
+    "Product Class": t.prod_class_prescrip || "",
+    "Processing Type": t.processing_type || "",
+    "Date Received Central": t.date_received_center || "",
+  }));
+
+// ══════════════════════════════════════════════════════════════════
+// Popup: applications behind a clicked number
+//   drill = { mode?: "completed", weekStart?, evaluatorId?, evaluatorName?,
+//             label, weeks, appType, entryType, credit }
+//   mode "completed" → "Based on current Task" list
+//   otherwise        → "Based on Application Released" list
+// ══════════════════════════════════════════════════════════════════
+function ReleasedModal({
+  drill,
+  colors,
+  onClose,
+  onDoctrack,
+  onDetails,
+  onLogs,
+  suspendKeys,
+}) {
+  const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search, 350);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [rows, setRows] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [exporting, setExporting] = useState(false);
+
+  const isCompleted = drill.mode === "completed";
+  const fetchPage = isCompleted ? getCompletedTasks : getReleasedTasks;
+
+  useEffect(() => {
+    if (suspendKeys) return;
+    const onKey = (e) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose, suspendKeys]);
+
+  const baseParams = isCompleted
+    ? {
+        weeks: drill.weeks,
+        weekStart: drill.weekStart,
+        userId: drill.evaluatorId,
+        credit: drill.credit,
+        appType: drill.appType || undefined,
+        entryType: drill.entryType || undefined,
+      }
+    : {
+        weeks: drill.weeks,
+        weekStart: drill.weekStart,
+        evaluatorId: drill.evaluatorId,
+        credit: drill.credit,
+        appType: drill.appType || undefined,
+        entryType: drill.entryType || undefined,
+        sortBy: "released_at",
+        sortDir: "desc",
+      };
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await fetchPage({
+          ...baseParams,
+          page,
+          pageSize,
+          dtn: debouncedSearch,
+        });
+        if (cancelled) return;
+        setRows(res.data);
+        setTotal(res.total);
+        setTotalPages(res.total_pages);
+      } catch (err) {
+        if (!cancelled) setError(err.message);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drill, page, pageSize, debouncedSearch]);
+
+  const exportExcel = async () => {
+    setExporting(true);
+    setError(null);
+    try {
+      const XLSX = await import("xlsx");
+      const all = await fetchAllPages(fetchPage, {
+        ...baseParams,
+        dtn: debouncedSearch,
+      });
+      if (all.length === 0) {
+        setError("Nothing to export.");
+        return;
+      }
+      const sheetRows = isCompleted
+        ? completedRowsForSheet(all)
+        : releasedRowsForSheet(all);
+      const ws = XLSX.utils.json_to_sheet(sheetRows);
+      ws["!cols"] = Object.keys(sheetRows[0]).map(() => ({ wch: 20 }));
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(
+        wb,
+        ws,
+        isCompleted ? "Completed" : "Released",
+      );
+      const slug = (s) => String(s).replace(/[^\w]+/g, "_");
+      XLSX.writeFile(
+        wb,
+        `${isCompleted ? "completed" : "released"}_${slug(drill.evaluatorName || "all")}_${slug(drill.label)}_${new Date()
+          .toISOString()
+          .slice(0, 10)}.xlsx`,
+      );
+    } catch (err) {
+      console.error("Excel export failed:", err);
+      setError("Failed to export Excel.");
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const subtitle = [
+    drill.label,
+    drill.credit && drill.credit !== "all" ? `Credit: ${drill.credit}` : null,
+    drill.appType ? `App type: ${drill.appType.split("|").join(", ")}` : null,
+    drill.entryType
+      ? `Entry type: ${drill.entryType.split("|").join(", ")}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const headers = isCompleted
+    ? [
+        "Completed",
+        "DTN",
+        "Person",
+        "Step",
+        "App Type",
+        "Entry Type",
+        "Product Class",
+        "Processing Type",
+        "Actions",
+      ]
+    : [
+        "Released",
+        "DTN",
+        "Evaluator",
+        "Checker",
+        "Supervisor",
+        "App Type",
+        "Entry Type",
+        "Product Class",
+        "Processing Type",
+        "TAT (days)",
+        "Actions",
+      ];
+
+  const cell = { padding: "8px 12px", color: colors.textSecondary };
+  const actionBtn = {
+    padding: "3px 10px",
+    borderRadius: 6,
+    border: `1px solid ${colors.cardBorder}`,
+    background: "transparent",
+    color: colors.accent,
+    fontSize: "0.68rem",
+    fontWeight: 700,
+    cursor: "pointer",
+    whiteSpace: "nowrap",
+  };
+  const pagerBtn = (disabled) => ({
+    padding: "4px 10px",
+    borderRadius: 6,
+    border: `1px solid ${colors.cardBorder}`,
+    background: "transparent",
+    color: colors.textSecondary,
+    fontSize: "0.72rem",
+    cursor: disabled ? "default" : "pointer",
+    opacity: disabled ? 0.4 : 1,
+  });
+
+  return (
+    <div
+      onClick={onClose}
+      style={{
+        position: "fixed",
+        inset: 0,
+        background: "rgba(0,0,0,0.55)",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        zIndex: 1000,
+        backdropFilter: "blur(4px)",
+      }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          background: colors.cardBg,
+          border: `1px solid ${colors.cardBorder}`,
+          borderRadius: 12,
+          width: 1300,
+          maxWidth: "96vw",
+          maxHeight: "85vh",
+          display: "flex",
+          flexDirection: "column",
+          overflow: "hidden",
+          boxShadow: "0 20px 60px rgba(0,0,0,0.3)",
+        }}
+      >
+        {/* Header */}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "0.75rem",
+            flexWrap: "wrap",
+            padding: "0.8rem 1rem",
+            borderBottom: `1px solid ${colors.cardBorder}`,
+          }}
+        >
+          <div>
+            <div
+              style={{
+                fontSize: "0.9rem",
+                fontWeight: 700,
+                color: colors.textPrimary,
+              }}
+            >
+              {drill.evaluatorName || "All evaluators"} —{" "}
+              {isCompleted ? "completed (current task)" : "released"} ({total})
+            </div>
+            <div style={{ fontSize: "0.72rem", color: colors.textTertiary }}>
+              {subtitle}
+            </div>
+          </div>
+          <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Search DTN / brand…"
+              style={{
+                padding: "5px 10px",
+                fontSize: "0.76rem",
+                borderRadius: 6,
+                border: `1px solid ${colors.cardBorder}`,
+                background: colors.inputBg,
+                color: colors.textPrimary,
+                width: 190,
+              }}
+            />
+            <button
+              type="button"
+              onClick={exportExcel}
+              disabled={exporting || total === 0}
+              style={{
+                padding: "5px 12px",
+                borderRadius: 6,
+                border: `1px solid ${colors.accent}`,
+                background: colors.accent,
+                color: "#fff",
+                fontSize: "0.74rem",
+                fontWeight: 700,
+                cursor: exporting || total === 0 ? "default" : "pointer",
+                opacity: exporting || total === 0 ? 0.6 : 1,
+                whiteSpace: "nowrap",
+              }}
+            >
+              {exporting ? "Exporting…" : `⬇ Export Excel (${total})`}
+            </button>
+            <button
+              onClick={onClose}
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: 6,
+                border: `1px solid ${colors.cardBorder}`,
+                background: "transparent",
+                color: colors.textTertiary,
+                cursor: "pointer",
+              }}
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+
+        {error && (
+          <div
+            style={{
+              padding: "0.75rem 1rem",
+              color: colors.bad,
+              fontSize: "0.8rem",
+            }}
+          >
+            ⚠️ {error}
+          </div>
+        )}
+
+        {/* Table */}
+        <div style={{ flex: 1, minHeight: 0, overflow: "auto" }}>
+          {loading && rows.length === 0 ? (
+            <div
+              style={{
+                padding: "1.5rem",
+                textAlign: "center",
+                color: colors.textTertiary,
+                fontSize: "0.82rem",
+              }}
+            >
+              Loading…
+            </div>
+          ) : (
+            <div
+              style={{
+                opacity: loading ? 0.5 : 1,
+                transition: "opacity 0.15s",
+              }}
+            >
+              <table
+                style={{
+                  width: "100%",
+                  borderCollapse: "collapse",
+                  fontSize: "0.8rem",
+                }}
+              >
+                <thead>
+                  <tr
+                    style={{
+                      background: colors.rowHover,
+                      textAlign: "left",
+                      position: "sticky",
+                      top: 0,
+                      zIndex: 1,
+                    }}
+                  >
+                    {headers.map((h) => (
+                      <th
+                        key={h}
+                        style={{
+                          padding: "8px 12px",
+                          whiteSpace: "nowrap",
+                          color: colors.textPrimary,
+                        }}
+                      >
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((t, i) => (
+                    <tr
+                      key={`${t.main_db_id}-${i}`}
+                      style={{ borderTop: `1px solid ${colors.cardBorder}` }}
+                    >
+                      <td style={{ ...cell, whiteSpace: "nowrap" }}>
+                        {String(
+                          (isCompleted ? t.completed_at : t.released_at) || "",
+                        ).slice(0, 10)}
+                      </td>
+                      <td style={{ padding: "8px 12px", fontWeight: 600 }}>
+                        <button
+                          type="button"
+                          onClick={() => onDoctrack(t)}
+                          title="Open Doctrack"
+                          style={{
+                            background: "transparent",
+                            border: "none",
+                            padding: 0,
+                            font: "inherit",
+                            fontWeight: 600,
+                            color: colors.accent,
+                            cursor: "pointer",
+                            textDecoration: "underline",
+                          }}
+                        >
+                          {t.dtn}
+                        </button>
+                        <div
+                          style={{
+                            fontSize: "0.7rem",
+                            fontWeight: 400,
+                            color: colors.textSecondary,
+                          }}
+                        >
+                          {t.brand_name}
+                        </div>
+                      </td>
+
+                      {isCompleted ? (
+                        <>
+                          <td
+                            style={{
+                              ...cell,
+                              fontWeight: 600,
+                              color: colors.textPrimary,
+                            }}
+                          >
+                            {t.user_name}
+                          </td>
+                          <td style={cell}>{t.step || "—"}</td>
+                          <td style={cell}>{t.app_type || "—"}</td>
+                          <td style={cell}>{t.entry_type || "—"}</td>
+                          <td style={cell}>{t.prod_class_prescrip || "—"}</td>
+                          <td style={cell}>{t.processing_type || "—"}</td>
+                        </>
+                      ) : (
+                        <>
+                          <td
+                            style={{
+                              ...cell,
+                              fontWeight: 600,
+                              color:
+                                t.evaluator_id == null
+                                  ? colors.textTertiary
+                                  : colors.textPrimary,
+                            }}
+                          >
+                            {t.evaluator_name}
+                          </td>
+                          <td style={cell}>{t.checker_name || "—"}</td>
+                          <td style={cell}>{t.supervisor_name || "—"}</td>
+                          <td style={cell}>{t.app_type || "—"}</td>
+                          <td style={cell}>{t.entry_type || "—"}</td>
+                          <td style={cell}>{t.prod_class_prescrip || "—"}</td>
+                          <td style={cell}>{t.processing_type || "—"}</td>
+                          <td style={cell}>{t.tat_days ?? "—"}</td>
+                        </>
+                      )}
+
+                      <td style={{ padding: "8px 12px", whiteSpace: "nowrap" }}>
+                        <div style={{ display: "flex", gap: 6 }}>
+                          <button
+                            type="button"
+                            onClick={() => onDetails(t)}
+                            style={actionBtn}
+                          >
+                            👁 Details
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onLogs(t)}
+                            style={actionBtn}
+                          >
+                            📋 Logs
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                  {rows.length === 0 && !loading && (
+                    <tr>
+                      <td
+                        colSpan={headers.length}
+                        style={{
+                          padding: "1.25rem",
+                          textAlign: "center",
+                          color: colors.textTertiary,
+                        }}
+                      >
+                        {isCompleted
+                          ? "No completed tasks found."
+                          : "No released applications found."}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        {/* Pagination */}
+        {total > 0 && (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              flexWrap: "wrap",
+              gap: "0.5rem",
+              padding: "0.6rem 1rem",
+              borderTop: `1px solid ${colors.cardBorder}`,
+            }}
+          >
+            <div
+              style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}
+            >
+              <span
+                style={{ fontSize: "0.72rem", color: colors.textSecondary }}
+              >
+                Page {page} of {Math.max(totalPages, 1)} · {total} total
+              </span>
+              <label
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "0.35rem",
+                  fontSize: "0.72rem",
+                  color: colors.textTertiary,
+                }}
+              >
+                Show
+                <select
+                  value={pageSize}
+                  onChange={(e) => {
+                    setPageSize(Number(e.target.value));
+                    setPage(1);
+                  }}
+                  style={{
+                    padding: "3px 8px",
+                    borderRadius: 6,
+                    border: `1px solid ${colors.cardBorder}`,
+                    background: colors.cardBg,
+                    color: colors.textSecondary,
+                    fontSize: "0.72rem",
+                  }}
+                >
+                  {PAGE_SIZE_OPTIONS.map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            {totalPages > 1 && (
+              <div style={{ display: "flex", gap: "0.35rem" }}>
+                <button
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  disabled={page === 1}
+                  style={pagerBtn(page === 1)}
+                >
+                  ‹ Prev
+                </button>
+                <button
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={page === totalPages}
+                  style={pagerBtn(page === totalPages)}
+                >
+                  Next ›
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════
+// MAIN
+// ══════════════════════════════════════════════════════════════════
+export default function ReleasedPerWeekView({ darkMode }) {
+  const colors = usePalette(darkMode);
+
+  const [weeks, setWeeks] = useState(12);
+  const [appTypeFilter, setAppTypeFilter] = useState([]);
+  const [entryTypeFilter, setEntryTypeFilter] = useState([]);
+  const appTypeParam = appTypeFilter.join("|");
+  const entryTypeParam = entryTypeFilter.join("|");
+  const [credit, setCredit] = useState("all"); // all | evaluator | checker | supervisor
+
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [exporting, setExporting] = useState(false);
+  const [drill, setDrill] = useState(null);
+  const [go, setGo] = useState(false);
+  const loadSeq = useRef(0);
+
+  // reused modals
+  const [doctrackRow, setDoctrackRow] = useState(null);
+  const [logsRow, setLogsRow] = useState(null);
+  const [detail, setDetail] = useState(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const childModalOpen = !!(doctrackRow || logsRow || detail);
+
+  const fetchFullRecord = async (t) => {
+    if (!t.dtn) throw new Error("This record has no DTN.");
+    const res = await getUploadReports({
+      page: 1,
+      pageSize: 20,
+      search: "",
+      status: "",
+      sortBy: "DB_DATE_EXCEL_UPLOAD",
+      sortOrder: "desc",
+      dtn: parseInt(t.dtn, 10),
+    });
+    const items = (res?.data ?? []).map(mapDataItem);
+    const match =
+      items.find((x) => String(x.id) === String(t.main_db_id)) ||
+      (items.length === 1 ? items[0] : null);
+    if (!match) throw new Error("Full record not found.");
+    return match;
+  };
+
+  const openDetails = async (t) => {
+    setDetail({
+      dtn: t.dtn,
+      entryType: t.entry_type,
+      dateReceivedCent: t.date_received_center,
+      appStatus: "RELEASED",
+      prodBrName: t.brand_name,
+    });
+    setDetailLoading(true);
+    try {
+      setDetail(await fetchFullRecord(t));
+    } catch (err) {
+      console.error("Load full record failed:", err);
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const load = async () => {
+    const seq = ++loadSeq.current;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await getReleasedByWeek({
+        weeks,
+        appType: appTypeParam,
+        entryType: entryTypeParam,
+        credit,
+      });
+      if (seq === loadSeq.current) setData(res);
+    } catch (err) {
+      if (seq === loadSeq.current) setError(err.message);
+    } finally {
+      if (seq === loadSeq.current) setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [weeks, appTypeParam, entryTypeParam, credit]);
+
+  // re-run the bar animation whenever new data arrives
+  useEffect(() => {
+    setGo(false);
+    const id = setTimeout(() => setGo(true), 40);
+    return () => clearTimeout(id);
+  }, [data]);
+
+  // newest week first (the backend sends oldest -> newest)
+  const ordered = useMemo(() => [...(data?.weeks || [])].reverse(), [data]);
+  const totals = data?.week_totals || {};
+  const completedTotals = data?.completed_week_totals || {};
+  const maxWeek = Math.max(1, ...ordered.map((w) => totals[w.start] || 0));
+  const maxCell = Math.max(
+    1,
+    ...(data?.evaluators || []).flatMap((e) =>
+      ordered.map((w) => e.counts[w.start] || 0),
+    ),
+  );
+  const maxDone = Math.max(
+    1,
+    ...(data?.evaluators || []).flatMap((e) =>
+      ordered.map((w) => e.completed_counts?.[w.start] || 0),
+    ),
+  );
+
+  const thisWeek = ordered[0] ? totals[ordered[0].start] || 0 : 0;
+  const lastWeek = ordered[1] ? totals[ordered[1].start] || 0 : 0;
+  const fullWeeks = ordered.slice(1);
+  const avgWeek = fullWeeks.length
+    ? Math.round(
+        fullWeeks.reduce((s, w) => s + (totals[w.start] || 0), 0) /
+          fullWeeks.length,
+      )
+    : 0;
+  const pctVsLast =
+    lastWeek > 0 ? Math.round(((thisWeek - lastWeek) / lastWeek) * 100) : null;
+
+  const openDrill = (d) =>
+    setDrill({
+      weeks,
+      appType: appTypeParam,
+      entryType: entryTypeParam,
+      credit,
+      ...d,
+    });
+  const rangeLabel = `Last ${weeks} weeks`;
+
+  const exportExcel = async () => {
+    if (!data) return;
+    setExporting(true);
+    setError(null);
+    try {
+      const XLSX = await import("xlsx");
+      const all = await fetchAllPages(getReleasedTasks, {
+        weeks,
+        appType: appTypeParam,
+        entryType: entryTypeParam,
+        credit,
+        sortBy: "released_at",
+        sortDir: "desc",
+      });
+      const aoa = [
+        [
+          "Person",
+          ...ordered.flatMap((w) => [
+            `${fmtWeek(w)} (Current Task)`,
+            `${fmtWeek(w)} (Released)`,
+          ]),
+          "Total (Current Task)",
+          "Total (Released)",
+        ],
+        ...data.evaluators.map((e) => [
+          `${e.evaluator_name}${e.roles?.length ? ` (${e.roles.join(", ")})` : ""}`,
+          ...ordered.flatMap((w) => [
+            e.completed_counts?.[w.start] || "",
+            e.counts[w.start] || "",
+          ]),
+          e.completed_total || "",
+          e.total,
+        ]),
+        [
+          "Total",
+          ...ordered.flatMap((w) => [
+            completedTotals[w.start] || "",
+            totals[w.start] || "",
+          ]),
+          data.completed_total || "",
+          data.total,
+        ],
+      ];
+      const wsWeek = XLSX.utils.aoa_to_sheet(aoa);
+      wsWeek["!cols"] = [
+        { wch: 32 },
+        ...ordered.flatMap(() => [{ wch: 14 }, { wch: 14 }]),
+        { wch: 14 },
+        { wch: 14 },
+      ];
+
+      const sheetRows = releasedRowsForSheet(all);
+      const wsList = XLSX.utils.json_to_sheet(
+        sheetRows.length ? sheetRows : [{}],
+      );
+      if (sheetRows.length)
+        wsList["!cols"] = Object.keys(sheetRows[0]).map(() => ({ wch: 20 }));
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, wsWeek, "Per week");
+      XLSX.utils.book_append_sheet(wb, wsList, "Released");
+      XLSX.writeFile(
+        wb,
+        `released_per_week_${weeks}w_${new Date().toISOString().slice(0, 10)}.xlsx`,
+      );
+    } catch (err) {
+      console.error("Excel export failed:", err);
+      setError("Failed to export Excel.");
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  // ── styles ──
+  const card = {
+    background: colors.cardBg,
+    border: `1px solid ${colors.cardBorder}`,
+    borderRadius: 12,
+  };
+  const btn = {
+    padding: "5px 12px",
+    borderRadius: 6,
+    border: `1px solid ${colors.cardBorder}`,
+    background: "transparent",
+    color: colors.textSecondary,
+    fontSize: "0.74rem",
+    fontWeight: 700,
+    cursor: "pointer",
+  };
+  const th = {
+    background: colors.headBg,
+    color: colors.headText,
+    border: `1px solid ${colors.cardBorder}`,
+    padding: "6px 12px",
+    fontSize: "0.76rem",
+    fontWeight: 700,
+    textAlign: "center",
+    whiteSpace: "nowrap",
+    position: "sticky",
+    top: 0,
+    zIndex: 3,
+  };
+  // second header row (sub-columns). Adjust SUB_TOP if the first header
+  // row's height differs on your screen.
+  const SUB_TOP = 30;
+  const subTh = {
+    ...th,
+    top: SUB_TOP,
+    whiteSpace: "normal",
+    fontSize: "0.64rem",
+    lineHeight: 1.15,
+    minWidth: 84,
+    padding: "4px 6px",
+  };
+  const td = {
+    border: `1px solid ${colors.cardBorder}`,
+    padding: "6px 12px",
+    fontSize: "0.8rem",
+    color: colors.textSecondary,
+    textAlign: "center",
+  };
+
+  const NumBtn = ({ n, onClick, title, bold, color }) =>
+    n ? (
+      <button
+        type="button"
+        onClick={onClick}
+        title={title}
+        style={{
+          background: "transparent",
+          border: "none",
+          padding: "0 4px",
+          font: "inherit",
+          fontWeight: bold ? 800 : 600,
+          color: color || colors.textPrimary,
+          cursor: "pointer",
+          textDecoration: "underline",
+          textUnderlineOffset: 2,
+        }}
+      >
+        {n}
+      </button>
+    ) : null;
+
+  const tile = (label, value, sub, subColor) => (
+    <div style={{ ...card, padding: "0.8rem 1rem", flex: "1 1 180px" }}>
+      <div style={{ fontSize: "0.68rem", color: colors.textTertiary }}>
+        {label}
+      </div>
+      <div
+        style={{
+          fontSize: "1.7rem",
+          fontWeight: 800,
+          color: colors.textPrimary,
+          lineHeight: 1.15,
+        }}
+      >
+        {value}
+      </div>
+      <div
+        style={{ fontSize: "0.68rem", color: subColor || colors.textTertiary }}
+      >
+        {sub || "\u00A0"}
+      </div>
+    </div>
+  );
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "0.9rem" }}>
+      {/* Toolbar */}
+      <div
+        style={{
+          ...card,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: "0.6rem",
+          padding: "0.7rem 1rem",
+        }}
+      >
+        <span
+          style={{
+            fontSize: "0.85rem",
+            fontWeight: 700,
+            color: colors.textPrimary,
+          }}
+        >
+          ✅ Released per Week — {data?.total ?? 0} released (
+          {rangeLabel.toLowerCase()})
+        </span>
+        <div
+          style={{
+            display: "flex",
+            gap: "0.5rem",
+            alignItems: "center",
+            flexWrap: "wrap",
+          }}
+        >
+          <select
+            value={weeks}
+            onChange={(e) => setWeeks(Number(e.target.value))}
+            style={{
+              ...btn,
+              background: colors.cardBg,
+              color: colors.textPrimary,
+            }}
+          >
+            {WEEK_OPTIONS.map((n) => (
+              <option key={n} value={n}>
+                Last {n} weeks
+              </option>
+            ))}
+          </select>
+          <select
+            value={credit}
+            onChange={(e) => setCredit(e.target.value)}
+            title="Sino ang bibigyan ng credit sa bawat release"
+            style={{
+              ...btn,
+              background: colors.cardBg,
+              color: colors.textPrimary,
+            }}
+          >
+            <option value="all">Credit: All handlers</option>
+            <option value="evaluator">Credit: Evaluator</option>
+            <option value="checker">Credit: Checker</option>
+            <option value="supervisor">Credit: Supervisor</option>
+          </select>
+          <MultiSelect
+            allLabel="All app types"
+            noun="app types"
+            options={(data?.app_types || []).map((t) => ({
+              value: t,
+              label: t,
+            }))}
+            selected={appTypeFilter}
+            onChange={setAppTypeFilter}
+            colors={colors}
+            buttonStyle={btn}
+          />
+          <MultiSelect
+            allLabel="All entry types"
+            noun="entry types"
+            options={(data?.entry_types || []).map((t) => ({
+              value: t,
+              label: t,
+            }))}
+            selected={entryTypeFilter}
+            onChange={setEntryTypeFilter}
+            colors={colors}
+            buttonStyle={btn}
+          />
+          <button onClick={load} disabled={loading} style={btn}>
+            {loading ? "Refreshing…" : "↻ Refresh"}
+          </button>
+          <button
+            onClick={exportExcel}
+            disabled={exporting || !data || data.total === 0}
+            style={{
+              ...btn,
+              background: colors.accent,
+              borderColor: colors.accent,
+              color: "#fff",
+              opacity: exporting || !data || data.total === 0 ? 0.6 : 1,
+            }}
+          >
+            {exporting ? "Exporting…" : "⬇ Export Excel"}
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <div style={{ color: colors.bad, fontSize: "0.8rem" }}>⚠️ {error}</div>
+      )}
+
+      {loading && !data ? (
+        <div
+          style={{
+            padding: "2rem",
+            textAlign: "center",
+            color: colors.textTertiary,
+          }}
+        >
+          Loading released per week…
+        </div>
+      ) : (
+        data && (
+          <>
+            {/* KPI tiles */}
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+              {tile(
+                "This week (so far)",
+                thisWeek,
+                pctVsLast === null
+                  ? null
+                  : `${pctVsLast >= 0 ? "▲" : "▼"} ${Math.abs(pctVsLast)}% vs last week`,
+                pctVsLast === null
+                  ? null
+                  : pctVsLast >= 0
+                    ? colors.good
+                    : colors.bad,
+              )}
+              {tile(
+                "Last week",
+                lastWeek,
+                ordered[1] ? fmtWeek(ordered[1]) : null,
+              )}
+              {tile(
+                "Average per week",
+                avgWeek,
+                `last ${fullWeeks.length} full weeks`,
+              )}
+              {tile("Total released", data.total, rangeLabel)}
+            </div>
+
+            {/* Week cards */}
+            <div style={{ ...card, padding: "0.8rem 1rem" }}>
+              <div
+                style={{
+                  fontSize: "0.74rem",
+                  fontWeight: 700,
+                  color: colors.textPrimary,
+                  marginBottom: 8,
+                }}
+              >
+                Per week{" "}
+                <span style={{ fontWeight: 400, color: colors.textTertiary }}>
+                  — click a week to see what was released
+                </span>
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  gap: 10,
+                  overflowX: "auto",
+                  paddingBottom: 4,
+                }}
+              >
+                {ordered.map((w, i) => {
+                  const n = totals[w.start] || 0;
+                  const prev = ordered[i + 1]
+                    ? totals[ordered[i + 1].start] || 0
+                    : 0;
+                  const delta =
+                    prev > 0 ? Math.round(((n - prev) / prev) * 100) : null;
+                  const cur = i === 0;
+                  return (
+                    <div
+                      key={w.start}
+                      onClick={() =>
+                        n > 0 &&
+                        openDrill({
+                          weekStart: w.start,
+                          label: `${fmtWeek(w)}${cur ? " (this week)" : ""}`,
+                        })
+                      }
+                      title={`${fmtWeek(w)}: ${n}`}
+                      style={{
+                        flex: "0 0 auto",
+                        minWidth: 118,
+                        padding: "8px 10px",
+                        borderRadius: 10,
+                        border: `1px solid ${cur ? colors.accent : colors.cardBorder}`,
+                        background: colors.pageBg,
+                        cursor: n > 0 ? "pointer" : "default",
+                      }}
+                    >
+                      <div
+                        style={{
+                          fontSize: "0.66rem",
+                          color: colors.textTertiary,
+                        }}
+                      >
+                        {fmtWeek(w)}
+                        {cur ? " · now" : ""}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: "1.35rem",
+                          fontWeight: 800,
+                          color: n ? colors.textPrimary : colors.textTertiary,
+                          lineHeight: 1.2,
+                        }}
+                      >
+                        {n}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: "0.62rem",
+                          fontWeight: 700,
+                          minHeight: 14,
+                          color:
+                            delta === null
+                              ? colors.textTertiary
+                              : delta >= 0
+                                ? colors.good
+                                : colors.bad,
+                        }}
+                      >
+                        {delta === null
+                          ? "—"
+                          : `${delta >= 0 ? "▲" : "▼"} ${Math.abs(delta)}%`}
+                      </div>
+                      <div
+                        style={{
+                          height: 5,
+                          borderRadius: 3,
+                          background: colors.rowHover,
+                          overflow: "hidden",
+                          marginTop: 4,
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: go ? `${(n / maxWeek) * 100}%` : 0,
+                            height: "100%",
+                            borderRadius: 3,
+                            background: cur ? colors.accent : colors.good,
+                            transition: `width 0.8s cubic-bezier(.2,.8,.2,1) ${i * 0.05}s`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {credit === "all" && (
+              <div style={{ fontSize: "0.7rem", color: colors.textTertiary }}>
+                Ang Total application.
+              </div>
+            )}
+
+            {/* Evaluator × week matrix */}
+            <div style={{ ...card, overflow: "hidden" }}>
+              <div style={{ maxHeight: 480, overflow: "auto" }}>
+                <table style={{ borderCollapse: "collapse", width: "100%" }}>
+                  <thead>
+                    <tr>
+                      <th
+                        rowSpan={2}
+                        style={{ ...th, textAlign: "left", minWidth: 260 }}
+                      >
+                        Person
+                      </th>
+                      {ordered.map((w, i) => (
+                        <th
+                          key={w.start}
+                          colSpan={2}
+                          style={{
+                            ...th,
+                            borderBottom:
+                              i === 0
+                                ? `3px solid ${colors.accent}`
+                                : th.border,
+                          }}
+                        >
+                          {fmtWeek(w)}
+                          {i === 0 ? " ●" : ""}
+                        </th>
+                      ))}
+                      <th colSpan={2} style={th}>
+                        Total
+                      </th>
+                    </tr>
+                    <tr>
+                      {[...ordered.map((w) => w.start), "total"].map((k) => (
+                        <Fragment key={k}>
+                          <th style={subTh}>Based on current Task</th>
+                          <th style={subTh}>Based on Application Released</th>
+                        </Fragment>
+                      ))}
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {data.evaluators.length === 0 && (
+                      <tr>
+                        <td
+                          colSpan={ordered.length * 2 + 3}
+                          style={{
+                            ...td,
+                            padding: "1.5rem",
+                            color: colors.textTertiary,
+                          }}
+                        >
+                          No released applications in this range.
+                        </td>
+                      </tr>
+                    )}
+                    {data.evaluators.map((e) => {
+                      const evId =
+                        e.evaluator_id == null
+                          ? "none"
+                          : String(e.evaluator_id);
+                      const drillDone = (extra) =>
+                        openDrill({
+                          mode: "completed",
+                          evaluatorId: evId,
+                          evaluatorName: e.evaluator_name,
+                          ...extra,
+                        });
+                      return (
+                        <tr key={evId}>
+                          <td
+                            style={{
+                              ...td,
+                              textAlign: "left",
+                              fontWeight: 600,
+                              color:
+                                e.evaluator_id == null
+                                  ? colors.textTertiary
+                                  : colors.textPrimary,
+                              fontStyle:
+                                e.evaluator_id == null ? "italic" : "normal",
+                            }}
+                          >
+                            {e.evaluator_name}
+                            {(e.roles || []).map((r) => (
+                              <span
+                                key={r}
+                                style={{
+                                  marginLeft: 6,
+                                  padding: "1px 6px",
+                                  borderRadius: 9999,
+                                  fontSize: "0.58rem",
+                                  fontWeight: 700,
+                                  fontStyle: "normal",
+                                  background: colors.rowHover,
+                                  border: `1px solid ${colors.cardBorder}`,
+                                  color: colors.textSecondary,
+                                }}
+                              >
+                                {r}
+                              </span>
+                            ))}
+                          </td>
+
+                          {ordered.map((w) => {
+                            const n = e.counts[w.start] || 0;
+                            const done = e.completed_counts?.[w.start] || 0;
+                            return (
+                              <Fragment key={w.start}>
+                                {/* Based on current Task */}
+                                <td
+                                  style={{
+                                    ...td,
+                                    background: done
+                                      ? `rgba(34,197,94,${0.08 + 0.42 * (done / maxDone)})`
+                                      : "transparent",
+                                  }}
+                                >
+                                  <NumBtn
+                                    n={done}
+                                    title={`${e.evaluator_name} — ${fmtWeek(w)} · current task`}
+                                    onClick={() =>
+                                      drillDone({
+                                        weekStart: w.start,
+                                        label: `${fmtWeek(w)} · Current Task`,
+                                      })
+                                    }
+                                  />
+                                </td>
+                                {/* Based on Application Released */}
+                                <td
+                                  style={{
+                                    ...td,
+                                    background: n
+                                      ? `rgba(59,130,246,${0.08 + 0.42 * (n / maxCell)})`
+                                      : "transparent",
+                                  }}
+                                >
+                                  <NumBtn
+                                    n={n}
+                                    title={`${e.evaluator_name} — ${fmtWeek(w)} · released`}
+                                    onClick={() =>
+                                      openDrill({
+                                        weekStart: w.start,
+                                        evaluatorId: evId,
+                                        evaluatorName: e.evaluator_name,
+                                        label: `${fmtWeek(w)} · Released`,
+                                      })
+                                    }
+                                  />
+                                </td>
+                              </Fragment>
+                            );
+                          })}
+
+                          <td style={td}>
+                            <NumBtn
+                              n={e.completed_total}
+                              bold
+                              title={`${e.evaluator_name} — ${rangeLabel} · current task`}
+                              onClick={() =>
+                                drillDone({
+                                  label: `${rangeLabel} · Current Task`,
+                                })
+                              }
+                            />
+                          </td>
+                          <td style={td}>
+                            <NumBtn
+                              n={e.total}
+                              bold
+                              title={`${e.evaluator_name} — ${rangeLabel} · released`}
+                              onClick={() =>
+                                openDrill({
+                                  evaluatorId: evId,
+                                  evaluatorName: e.evaluator_name,
+                                  label: `${rangeLabel} · Released`,
+                                })
+                              }
+                            />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+
+                  {data.evaluators.length > 0 && (
+                    <tfoot>
+                      <tr>
+                        <td
+                          style={{
+                            ...td,
+                            textAlign: "left",
+                            fontWeight: 800,
+                            background: colors.headBg,
+                            color: colors.headText,
+                          }}
+                        >
+                          Total
+                        </td>
+                        {ordered.map((w) => (
+                          <Fragment key={w.start}>
+                            <td
+                              style={{
+                                ...td,
+                                fontWeight: 800,
+                                background: colors.headBg,
+                              }}
+                            >
+                              <NumBtn
+                                n={completedTotals[w.start] || 0}
+                                bold
+                                color={colors.headText}
+                                title={`All — ${fmtWeek(w)} · current task`}
+                                onClick={() =>
+                                  openDrill({
+                                    mode: "completed",
+                                    weekStart: w.start,
+                                    label: `${fmtWeek(w)} · Current Task`,
+                                  })
+                                }
+                              />
+                            </td>
+                            <td
+                              style={{
+                                ...td,
+                                fontWeight: 800,
+                                background: colors.headBg,
+                              }}
+                            >
+                              <NumBtn
+                                n={totals[w.start] || 0}
+                                bold
+                                color={colors.headText}
+                                title={`All — ${fmtWeek(w)} · released`}
+                                onClick={() =>
+                                  openDrill({
+                                    weekStart: w.start,
+                                    label: `${fmtWeek(w)} · Released`,
+                                  })
+                                }
+                              />
+                            </td>
+                          </Fragment>
+                        ))}
+                        <td
+                          style={{
+                            ...td,
+                            fontWeight: 800,
+                            background: colors.headBg,
+                          }}
+                        >
+                          <NumBtn
+                            n={data.completed_total}
+                            bold
+                            color={colors.headText}
+                            title={`All — ${rangeLabel} · current task`}
+                            onClick={() =>
+                              openDrill({
+                                mode: "completed",
+                                label: `${rangeLabel} · Current Task`,
+                              })
+                            }
+                          />
+                        </td>
+                        <td
+                          style={{
+                            ...td,
+                            fontWeight: 800,
+                            background: colors.headBg,
+                          }}
+                        >
+                          <NumBtn
+                            n={data.total}
+                            bold
+                            color={colors.headText}
+                            title={`All — ${rangeLabel} · released`}
+                            onClick={() =>
+                              openDrill({ label: `${rangeLabel} · Released` })
+                            }
+                          />
+                        </td>
+                      </tr>
+                    </tfoot>
+                  )}
+                </table>
+              </div>
+            </div>
+          </>
+        )
+      )}
+
+      {drill && (
+        <ReleasedModal
+          drill={drill}
+          colors={colors}
+          onClose={() => setDrill(null)}
+          onDoctrack={setDoctrackRow}
+          onDetails={openDetails}
+          onLogs={setLogsRow}
+          suspendKeys={childModalOpen}
+        />
+      )}
+      {doctrackRow && (
+        <DoctrackModal
+          record={{ dtn: doctrackRow.dtn }}
+          onClose={() => setDoctrackRow(null)}
+          colors={colors}
+        />
+      )}
+      {logsRow && (
+        <ApplicationLogsModal
+          record={{ dtn: logsRow.dtn, mainDbId: logsRow.main_db_id }}
+          onClose={() => setLogsRow(null)}
+          colors={colors}
+          darkMode={darkMode}
+        />
+      )}
+      {detail && (
+        <ViewDetailsModal
+          record={detail}
+          loading={detailLoading}
+          onClose={() => setDetail(null)}
+          colors={colors}
+          darkMode={darkMode}
+        />
+      )}
+    </div>
+  );
+}
