@@ -1,18 +1,40 @@
 // src/components/gmp/shared/dtnSearch.jsx
 // Multi-DTN search for the FGMP Queue and Tasks search boxes. Only kicks in
-// when the box holds nothing but numbers (2 or more, separated by commas,
-// spaces, semicolons or new lines) and at least one is a real 14-digit DTN.
+// when the box holds nothing but numbers (2 or more) and at least one is a real
+// 14-digit DTN. The numbers may be separated by commas, spaces, semicolons,
+// pipes, slashes, quotes, brackets or new lines; reference numbers
+// (20260610153440-01) count as their DTN; a header word such as "DTN" or "Ref
+// No." is ignored; invisible characters pasted from Excel / PDF are ignored.
 // Numbers that aren't 14 digits are reported back as invalid instead of
-// silently turning the whole box into a text search. Any text with letters,
-// or a single number, stays a normal search.
+// silently turning the whole box into a text search. Any other text, or a
+// single number, stays a normal search.
 import { useState } from "react";
 
 const DTN_RE = /^\d{14}$/;
 
+// Invisible characters that ride along with pasted text (zero-width space /
+// joiners, word joiner, byte-order mark) and break an exact match.
+const INVISIBLE_RE = /[\u200B-\u200D\u2060\uFEFF]/g;
+// Header words that may sit in front of a pasted column: "DTN", "DTNs", "Ref",
+// "Reference No.", "Number" …
+const HEADER_WORDS_RE = /\b(?:dtns?|ref(?:erence)?s?|nos?|numbers?)\b/gi;
+// What separates one number from the next.
+const SEPARATORS_RE = /[\s,;|/\\"'`()[\]{}.:#]+/;
+
+/** The text to actually search for: invisible characters removed, non-breaking
+ *  spaces turned into plain ones, ends trimmed. Same for typed and pasted text. */
+export function cleanSearchText(text) {
+  return String(text ?? "").replace(INVISIBLE_RE, "").replace(/\u00A0/g, " ").trim();
+}
+
 /** For a multi-DTN search: { dtns: unique valid DTNs, invalid: unique non-DTN
  *  numbers }, both in input order. Otherwise null (normal search). */
 export function parseDtnSearch(text) {
-  const tokens = String(text ?? "").split(/[\s,;]+/).filter(Boolean);
+  const cleaned = cleanSearchText(text)
+    .replace(HEADER_WORDS_RE, " ")
+    // a reference number is its DTN plus "-01": keep the DTN part
+    .replace(/(\d{14})-\d{1,3}(?!\d)/g, "$1");
+  const tokens = cleaned.split(SEPARATORS_RE).filter(Boolean);
   if (tokens.length < 2 || !tokens.every((t) => /^\d+$/.test(t))) return null;
   const dtns = [...new Set(tokens.filter((t) => DTN_RE.test(t)))];
   if (dtns.length === 0) return null;

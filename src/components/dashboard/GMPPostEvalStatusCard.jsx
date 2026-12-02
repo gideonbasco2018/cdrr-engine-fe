@@ -71,6 +71,43 @@ function ChipGroup({ ui, label, items, delay = 0 }) {
   );
 }
 
+// "Released" — how many released applications this user worked on (each counted
+// once). A button: it opens the See-all popup on that list.
+function ReleasedGroup({ ui, count, onOpen, delay = 0 }) {
+  return (
+    <div className="pe-row" style={{ animationDelay: `${delay}ms` }}>
+      <p
+        style={{
+          margin: "0 0 4px",
+          fontSize: "0.66rem",
+          fontWeight: 700,
+          letterSpacing: "0.06em",
+          textTransform: "uppercase",
+          color: ui.textSub,
+        }}
+      >
+        Released
+      </p>
+      <button
+        type="button"
+        className="pe-chip"
+        onClick={onOpen}
+        title="Released applications you worked on (each counted once). Click to see the list."
+        style={{
+          ...CHIP_BASE,
+          border: "1px solid transparent",
+          fontFamily: "inherit",
+          cursor: "pointer",
+          background: "rgba(16,185,129,0.16)",
+          color: "#0d9a6b",
+        }}
+      >
+        ✔ Released <b style={{ fontVariantNumeric: "tabular-nums", fontWeight: 800 }}>{count}</b>
+      </button>
+    </div>
+  );
+}
+
 function fmtDay(iso) {
   if (!iso) return "—";
   try {
@@ -91,6 +128,8 @@ export default function GMPPostEvalStatusCard({
   loading,
   error,
   onRetry,
+  released = 0, // released applications the user worked on (summary.released)
+  onOpenReleased,
   onSeeAll,
   onRowClick,
 }) {
@@ -116,7 +155,7 @@ export default function GMPPostEvalStatusCard({
             </h2>
             {!loading && !error && (
               <div style={{ display: "flex", flexDirection: "column", gap: 9, marginTop: 8 }}>
-                {breakdown.length === 0 ? (
+                {breakdown.length === 0 && released === 0 ? (
                   <span style={{ fontSize: "0.8rem", color: ui.textSub }}>
                     Nothing waiting on another step right now.
                   </span>
@@ -131,6 +170,14 @@ export default function GMPPostEvalStatusCard({
                         label="Returned to me"
                         items={returnedChips}
                         delay={60}
+                      />
+                    )}
+                    {released > 0 && (
+                      <ReleasedGroup
+                        ui={ui}
+                        count={released}
+                        onOpen={onOpenReleased}
+                        delay={120}
                       />
                     )}
                   </>

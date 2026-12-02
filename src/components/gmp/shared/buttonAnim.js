@@ -25,8 +25,9 @@ export const GQ_BUTTON_ANIM_CSS = `
 .gq-anim button:focus-visible { outline: 2px solid rgba(99,102,241,.7); outline-offset: 2px; }
 .gq-anim button:disabled { cursor: not-allowed; }
 .gq-flat button:not(:disabled):hover { transform: none; }
-/* Documents pill — hover goes a shade DARKER gray (never brighter / whiter);
-   colours come from the --gq-doc-* variables the button sets. */
+/* Documents button (shared/DocumentsFileButton.jsx) — hover goes a shade DARKER
+   gray (never brighter / whiter); colours come from the --gq-doc-* variables the
+   button sets. */
 .gq-anim button.gq-doc:not(:disabled):hover { filter: none; background: var(--gq-doc-hover) !important; }
 .gq-anim button.gq-doc:not(:disabled):active { filter: none; background: var(--gq-doc-press) !important; }
 @keyframes gqPop { from { opacity: 0; transform: translateY(-4px) scale(.97); } to { opacity: 1; transform: none; } }

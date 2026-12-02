@@ -1,12 +1,12 @@
 // src/pages/GMPQueuePage.jsx
 // GMP Queue — Decker view. Owns all state, data fetching, and modals.
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { getGMPRecords, getGMPFilterCounts, downloadGMPTemplate, exportFilteredGMPRecords } from "../api/gmp";
 import { getColorScheme } from "../components/gmp/shared/colorScheme";
 import { TopTabs, QuickFilterSidebar } from "../components/gmp/queue/QueueFilters";
 import QueueTable, { COLUMNS as GMP_QUEUE_COLUMNS } from "../components/gmp/queue/QueueTable";
-import { parseDtnSearch, handleMultilinePaste, DtnSearchSummary } from "../components/gmp/shared/dtnSearch";
+import { parseDtnSearch, cleanSearchText, handleMultilinePaste, DtnSearchSummary } from "../components/gmp/shared/dtnSearch";
 import DeckModal from "../components/gmp/queue/GMPDeckModal";
 import BulkDeckModal from "../components/gmp/queue/GMPBulkDeckModal";
 import GMPCloseTaskModal from "../components/gmp/queue/GMPCloseTaskModal";
@@ -738,7 +738,7 @@ export default function GMPQueuePage({ darkMode = false }) {
 
   // Debounce search
   useEffect(() => {
-    const t = setTimeout(() => { setSearch(searchInput); setPage(1); }, 400);
+    const t = setTimeout(() => { setSearch(cleanSearchText(searchInput)); setPage(1); }, 400);
     return () => clearTimeout(t);
   }, [searchInput]);
 
@@ -746,9 +746,14 @@ export default function GMPQueuePage({ darkMode = false }) {
   // what clicking it on the currently active tab actually returns (see
   // /gmp/filter-counts, which now takes the same `tab` param as the record
   // list itself).
+  // Only the answer to the LATEST request is used: a slow, older answer that
+  // lands after a newer one is thrown away (same for the record list below).
+  const countsReq = useRef(0);
   const loadFilterCounts = useCallback(async () => {
+    const req = ++countsReq.current;
     try {
       const data = await getGMPFilterCounts(topTab, view);
+      if (req !== countsReq.current) return;
       setSidebarFilters(data.groups ?? []);
       setCounts({ all: data.total ?? 0, not_yet_decked: data.not_yet_decked ?? 0, decked: data.decked ?? 0 });
     } catch (e) {
@@ -817,20 +822,28 @@ export default function GMPQueuePage({ darkMode = false }) {
   const [foundDtns, setFoundDtns] = useState(null);
 
   // Load records
+  // Only the answer to the LATEST request may show. Search / filters / paging
+  // each fire a new request, and a slow older one (the unfiltered list, a
+  // half-typed search) can finish after a newer one — without this it would
+  // replace the result you asked for with all applications, or with none.
+  const recordsReq = useRef(0);
   const fetchRecords = useCallback(async () => {
+    const req = ++recordsReq.current;
     setLoading(true);
     try {
       const params = { page, page_size: pageSize, ...buildFilterParams() };
       const data = await getGMPRecords(params);
+      if (req !== recordsReq.current) return; // a newer request took over
       setRows((data.data ?? []).map(mapGMPRecord));
       setTotal(data.total ?? 0);
       setTotalPages(data.total_pages ?? 1);
       setFoundDtns(data.found_dtns ?? null);
     } catch (e) {
+      if (req !== recordsReq.current) return;
       console.error("Failed to load GMP records", e);
       setRows([]); setTotal(0); setTotalPages(1); setFoundDtns(null);
     } finally {
-      setLoading(false);
+      if (req === recordsReq.current) setLoading(false);
     }
   }, [page, pageSize, buildFilterParams]);
 

@@ -470,7 +470,7 @@ const GMP_OD_RECEIVING_SIGN_TRIGGER_ACTION = "Endorsed to CDRR Director for sign
 const GMP_OD_RECEIVING_DECISION_OPTIONS = ["For Signature"];
 
 // ── OD Releasing: single Action → single Decision ("Signed") ────────────────
-const GMP_OD_RELEASING_ACTION = "Scanned, Stamped and Forwarded to AFO Records";
+const GMP_OD_RELEASING_ACTION = "Scanned, Stamped and Forwarded to ICTMD Records";
 const GMP_OD_RELEASING_DECISION_OPTIONS = ["Signed"];
 
 // ── Required "assign to next group" dropdown for every forwarding action ────
@@ -2226,7 +2226,7 @@ function Step5Fields({ decision, onDecisionChange, remarks, setRemarks,
   needsAssigneeGroup, assigneeGroupConfig, assigneeGroupOptions, loadingAssigneeGroup, assigneeUserId, onAssigneeGroupChange,
   unclaimedNextStep,
   isMultiAssignee, assigneeUserIds, onToggleAssigneeUserId,
-  sendBackAction,
+  sendBackAction, lastHandlerNote,
   isLrdChiefAdmin, needsLrdDecision, lrdDecisionValue, onLrdDecisionChange,
   isOdReceiving, needsOdReceivingDecision, odReceivingDecisionValue, onOdReceivingDecisionChange,
   isOdReleasing, needsOdReleasingDecision, odReleasingDecisionValue, onOdReleasingDecisionChange,
@@ -2529,7 +2529,7 @@ function Step5Fields({ decision, onDecisionChange, remarks, setRemarks,
               </label>
               {sendBackAction && (
                 <p style={{ fontSize: "0.68rem", color: colors.textTertiary, margin: "0 0 4px" }}>
-                  Defaults to whoever last handled this step — change it if needed.
+                  {lastHandlerNote ?? "Defaults to whoever last handled this step — change it if needed."}
                 </p>
               )}
               {loadingAssigneeGroup ? (
@@ -2700,7 +2700,7 @@ function Step5Fields({ decision, onDecisionChange, remarks, setRemarks,
           </label>
           {sendBackAction && (
             <p style={{ fontSize: "0.68rem", color: colors.textTertiary, margin: "0 0 4px" }}>
-              Defaults to whoever last handled this step — change it if needed.
+              {lastHandlerNote ?? "Defaults to whoever last handled this step — change it if needed."}
             </p>
           )}
           {isMultiAssignee && (
@@ -3221,7 +3221,7 @@ export default function WorkflowModal({ record: recordProp, log: task, onClose, 
   };
   const buildOdReleasingDoctrack = (dateStr) => {
     const datePart = fmtSignedDate(dateStr);
-    return `Signed${datePart ? ` (${datePart})` : ""} by CDRR Director; Scanned, Stamped and Forwarded to AFO Records`;
+    return `Signed${datePart ? ` (${datePart})` : ""} by CDRR Director; Scanned, Stamped and Forwarded to ICTMD Records`;
   };
   const handleOdReleasingDecisionChange = (val) => {
     setOdReleasingDecision(val);
@@ -3397,6 +3397,9 @@ export default function WorkflowModal({ record: recordProp, log: task, onClose, 
   // dropdown — currently only OD Receiving → CDRR-OD Signature Facilitator.
   const isMultiAssignee = !!assigneeGroupConfig?.multi;
   const [assigneeGroupOptions, setAssigneeGroupOptions] = useState([]);
+  // Which group `assigneeGroupOptions` was loaded for — while the Action points at
+  // another group the list is stale, and must not be used to pre-fill anyone.
+  const [assigneeOptionsGroupId, setAssigneeOptionsGroupId] = useState(null);
   const [loadingAssigneeGroup, setLoadingAssigneeGroup] = useState(false);
   const [assigneeUserId,   setAssigneeUserId]   = useState(() => d.assigneeUserId ?? null);
   const [assigneeUserName, setAssigneeUserName] = useState(() => d.assigneeUserName ?? "");
@@ -3570,8 +3573,10 @@ export default function WorkflowModal({ record: recordProp, log: task, onClose, 
     (async () => {
       try {
         setLoadingAssigneeGroup(true);
-        setAssigneeGroupOptions(await getUsersByGroup(assigneeGroupConfig.groupId));
-      } catch { setAssigneeGroupOptions([]); }
+        const users = await getUsersByGroup(assigneeGroupConfig.groupId);
+        setAssigneeGroupOptions(users);
+        setAssigneeOptionsGroupId(assigneeGroupConfig.groupId);
+      } catch { setAssigneeGroupOptions([]); setAssigneeOptionsGroupId(null); }
       finally { setLoadingAssigneeGroup(false); }
     })();
   }, [needsAssigneeGroup, assigneeGroupConfig?.groupId]);
@@ -3579,31 +3584,75 @@ export default function WorkflowModal({ record: recordProp, log: task, onClose, 
   // Send-back pre-fill: for "Return to X" (and the Checker's return to the
   // Evaluator), default the assignee to whoever last held the step it's going
   // back to — so a bounced application lands with the person who was working
-  // it. Editable: this only fills an empty pick, never overrides one, and a
+  // it. Editable: this only fills an EMPTY pick, never overrides one, and a
   // restored draft's own pick always wins.
-  const sendBackAction = GMP_SEND_BACK_ACTIONS.has(isEvalOrChecker ? action : decision);
+  //
+  // Two parts: (1) find the last handler of the target step from the logs — once
+  // per step, not per click; (2) fill the dropdown with that person whenever it is
+  // empty. Part 2 re-runs when the Action changes (the Action change clears the
+  // pick), so switching between two returns to the same group fills it again.
+  const sendBackKey    = isEvalOrChecker ? action : decision;
+  const sendBackAction = GMP_SEND_BACK_ACTIONS.has(sendBackKey);
+  const lastHandlerStep = assigneeGroupConfig?.shortLabel ?? null;
+  const [lastHandler, setLastHandler] = useState(null); // { step, userId, username, when } | { step, none: true }
+  const logsPromiseRef = useRef(null);                  // the record's logs, fetched at most once
+  useEffect(() => {
+    if (!needsAssigneeGroup || !sendBackAction || !lastHandlerStep || !task?.gmp_record_id) return;
+    if (lastHandler?.step === lastHandlerStep) return;  // already looked up for this step
+    let alive = true;
+    if (!logsPromiseRef.current) logsPromiseRef.current = getGMPRecordLogs(task.gmp_record_id);
+    logsPromiseRef.current
+      .then((logs) => {
+        const prev = (Array.isArray(logs) ? logs : [])
+          // someone actually held it: a user id, or (older rows) at least a username
+          .filter((l) => l.application_step === lastHandlerStep && (l.user_id != null || l.assignee_username || l.user_name))
+          .sort((x, y) => (y.del_index ?? 0) - (x.del_index ?? 0))[0];
+        if (!alive) return;
+        setLastHandler(prev
+          ? {
+              step: lastHandlerStep,
+              userId: prev.user_id ?? null,
+              username: prev.assignee_username || prev.user_name || null,
+              when: prev.accomplished_date || prev.start_date || null,
+            }
+          : { step: lastHandlerStep, none: true });
+      })
+      .catch(() => { logsPromiseRef.current = null; /* leave the dropdown empty — the user picks manually */ });
+    return () => { alive = false; };
+  }, [needsAssigneeGroup, sendBackAction, lastHandlerStep, task?.gmp_record_id, lastHandler?.step]);
+
+  // That person's entry in the group's active list (null if they left the group).
+  const optionsAreCurrent = assigneeOptionsGroupId === assigneeGroupConfig?.groupId;
+  const lastHandlerUser = (!lastHandler || lastHandler.none || lastHandler.step !== lastHandlerStep || !optionsAreCurrent)
+    ? null
+    : assigneeGroupOptions.find((u) =>
+        lastHandler.userId != null ? u.id === lastHandler.userId : (!!lastHandler.username && u.username === lastHandler.username)
+      ) ?? null;
+
   useEffect(() => {
     if (!needsAssigneeGroup || !sendBackAction) return;
     if (assigneeUserId != null) return;   // already picked / restored from draft
-    if (loadingAssigneeGroup || assigneeGroupOptions.length === 0) return;
-    const targetStep = assigneeGroupConfig?.shortLabel;
-    if (!targetStep || !task?.gmp_record_id) return;
-    let alive = true;
-    (async () => {
-      try {
-        const logs = await getGMPRecordLogs(task.gmp_record_id);
-        const prev = (Array.isArray(logs) ? logs : [])
-          .filter((l) => l.application_step === targetStep && l.user_id != null)
-          .sort((a, b) => (b.del_index ?? 0) - (a.del_index ?? 0))[0];
-        // Only pre-fill if that person is still in the group's active list.
-        if (alive && prev && assigneeGroupOptions.some((u) => u.id === prev.user_id)) {
-          handleAssigneeGroupChange(String(prev.user_id));
-        }
-      } catch { /* leave the dropdown empty — the user picks manually */ }
-    })();
-    return () => { alive = false; };
+    if (loadingAssigneeGroup || !lastHandlerUser) return;
+    handleAssigneeGroupChange(String(lastHandlerUser.id));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [needsAssigneeGroup, sendBackAction, loadingAssigneeGroup, assigneeGroupOptions, assigneeGroupConfig?.shortLabel, task?.gmp_record_id]);
+  }, [needsAssigneeGroup, sendBackAction, sendBackKey, assigneeUserId, loadingAssigneeGroup, lastHandlerUser?.id]);
+
+  // The line under the "Return to …" field: who last handled the step, and what
+  // happened with it. null = nothing to say yet (the old generic hint shows).
+  const lastHandlerNote = (() => {
+    if (!needsAssigneeGroup || !sendBackAction || !lastHandlerStep) return null;
+    if (loadingAssigneeGroup || !optionsAreCurrent) return null;
+    if (!lastHandler || lastHandler.step !== lastHandlerStep) return `Looking up who last handled ${lastHandlerStep}…`;
+    if (lastHandler.none) return `No earlier ${lastHandlerStep} handler found on this application — pick someone.`;
+    const who = lastHandlerUser
+      ? [lastHandlerUser.first_name, lastHandlerUser.surname ?? lastHandlerUser.last_name].filter(Boolean).join(" ")
+        + ` (${lastHandlerUser.username})`
+      : (lastHandler.username ?? "the previous handler");
+    const when = lastHandler.when ? ` on ${fmtDT(lastHandler.when)}` : "";
+    if (!lastHandlerUser) return `Last handled by ${who}${when}, who is not in the ${assigneeGroupConfig?.groupLabel} any more — pick someone.`;
+    if (assigneeUserId === lastHandlerUser.id) return `Last handled by ${who}${when}. Filled in for you — change it if needed.`;
+    return `Last handled by ${who}${when}. You picked someone else.`;
+  })();
 
   const selectedRemarksPreset = remarksPresetOptions.find((r) => r.value === remarksPreset);
 
@@ -4275,6 +4324,7 @@ export default function WorkflowModal({ record: recordProp, log: task, onClose, 
                 assigneeUserId={assigneeUserId} onAssigneeGroupChange={handleAssigneeGroupChange}
                 isMultiAssignee={isMultiAssignee} assigneeUserIds={assigneeUserIds} onToggleAssigneeUserId={toggleAssigneeUserId}
                 sendBackAction={sendBackAction}
+                lastHandlerNote={lastHandlerNote}
                 isLrdChiefAdmin={isLrdChiefAdmin} needsLrdDecision={needsLrdDecision}
                 lrdDecisionValue={lrdDecision} onLrdDecisionChange={setLrdDecision}
                 isOdReceiving={isOdReceiving} needsOdReceivingDecision={needsOdReceivingDecision}

@@ -180,8 +180,10 @@ export const GMP_BULK_ENDORSE_CONFIG = {
     isEndTask: true,
     actions: [
       {
-        action: "Scanned, Stamped and Forwarded to AFO Records",
-        label: "Release (End Task)",
+        action: "Scanned, Stamped and Forwarded to ICTMD Records",
+        // What the Action dropdown shows. The `action` above is the value the
+        // backend routes on and logs — it must stay exactly as it is.
+        label: "Signed by CDRR Director; Scanned, Stamped and Forwarded to ICTMD Records",
         nextNull: true,
         authorityGroupId: 7,
         authorityLabel: "Decision Authority (Signer)",
@@ -263,7 +265,7 @@ function fmtSignedDate(iso) {
 }
 function buildOdReleasingDoctrack(iso) {
   const d = fmtSignedDate(iso);
-  return `Signed${d ? ` (${d})` : ""} by CDRR Director; Scanned, Stamped and Forwarded to AFO Records`;
+  return `Signed${d ? ` (${d})` : ""} by CDRR Director; Scanned, Stamped and Forwarded to ICTMD Records`;
 }
 function displayName(u) {
   return `${u.first_name ?? ""} ${u.surname ?? u.last_name ?? ""}`.trim();
@@ -306,10 +308,10 @@ export default function GMPBulkEndorseModal({ config, records, onClose, onSucces
     return config.actions.filter((a) => serverActions.includes(a.action));
   }, [config.actions, serverActions]);
 
-  // Like CPR: with several actions the dropdown starts empty ("Select
-  // decision…") and nothing below it applies until one is chosen. With only
-  // one action it is already selected.
-  const [actionIdx, setActionIdx] = useState(config.actions.length > 1 ? -1 : 0);
+  // Like CPR: the dropdown always starts empty ("Select decision…") and nothing
+  // below it applies until one is chosen — also when there is only one action
+  // (OD Releasing), so a release is always a deliberate pick.
+  const [actionIdx, setActionIdx] = useState(-1);
   const act = actionIdx >= 0 ? (actions[actionIdx] ?? null) : null;
   // everything below reads the chosen action merged over the tab's settings
   const eff = useMemo(() => ({ ...config, ...(act ?? {}) }), [config, act]);
@@ -335,16 +337,15 @@ export default function GMPBulkEndorseModal({ config, records, onClose, onSucces
   const [doctrackRemarks, setDoctrackRemarks] = useState(act?.doctrackDefault ?? "");
 
   // If the server's answer changes which actions are offered, start the
-  // choice over: one action left = selected, several = "Select decision…".
+  // choice over at "Select decision…".
   const actionsKey = actions.map((a) => a.action).join("|");
   const lastActionsKey = useRef(actionsKey);
   useEffect(() => {
     if (lastActionsKey.current === actionsKey) return;
     lastActionsKey.current = actionsKey;
-    const idx = actions.length === 1 ? 0 : -1;
-    setActionIdx(idx);
-    setDoctrackEnabled(!actions[idx]?.doctrackOffByDefault);
-    setDoctrackRemarks(actions[idx]?.doctrackDefault ?? "");
+    setActionIdx(-1);
+    setDoctrackEnabled(true);
+    setDoctrackRemarks("");
   }, [actionsKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [screen, setScreen] = useState("form"); // "form" | "done"
@@ -415,7 +416,9 @@ export default function GMPBulkEndorseModal({ config, records, onClose, onSucces
     const lastAuto = lastAutoDoctrackRef.current;
     setDoctrackRemarks((prev) => (prev === "" || prev === lastAuto ? auto : prev));
     lastAutoDoctrackRef.current = auto;
-  }, [eff.isEndTask, signedDate]);
+    // `act` too: choosing (or un-choosing) the action clears the Doctrack text,
+    // and this puts the built text back.
+  }, [eff.isEndTask, signedDate, act]);
 
   // What is still missing. The Confirm button stays greyed out until this is
   // empty (the CPR popup works the same way).
@@ -791,7 +794,7 @@ export default function GMPBulkEndorseModal({ config, records, onClose, onSucces
               onFocus={focusBlue}
               onBlur={(e) => { e.target.style.borderColor = act ? BLUE : colors.cardBorder; }}
             >
-              {actions.length > 1 && <option value="">Select decision...</option>}
+              <option value="">Select decision...</option>
               {actions.map((a, i) => <option key={a.action} value={String(i)}>{a.label}</option>)}
             </select>
             {!act && <p style={redText}>⚠️ Please select a decision.</p>}
