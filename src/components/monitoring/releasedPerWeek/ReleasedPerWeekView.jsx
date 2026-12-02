@@ -66,6 +66,53 @@ function useDebouncedValue(value, delayMs = 350) {
   return debounced;
 }
 
+// MultiSelect + a "Select all" row at the top of the list.
+// Checked = every option is selected; clicking it again clears all.
+const SELECT_ALL = "__select_all__";
+
+function MultiSelectWithAll({ options, selected, onChange, ...rest }) {
+  const allValues = options.map((o) => o.value);
+  const allChecked =
+    allValues.length > 0 && allValues.every((v) => selected.includes(v));
+
+  const handleChange = (next) => {
+    const nextHasAll = next.includes(SELECT_ALL);
+    const items = next.filter((v) => v !== SELECT_ALL);
+
+    if (allChecked && !nextHasAll) {
+      // "Select all" was unchecked -> clear everything
+      onChange([]);
+    } else if (!allChecked && nextHasAll) {
+      // "Select all" was checked -> select everything
+      onChange(allValues);
+    } else {
+      // a normal option was toggled. If one was unchecked while
+      // "Select all" was on, only that one is removed.
+      onChange(items);
+    }
+  };
+
+  return (
+    <MultiSelect
+      {...rest}
+      options={[{ value: SELECT_ALL, label: "Select all" }, ...options]}
+      selected={allChecked ? [SELECT_ALL, ...selected] : selected}
+      onChange={handleChange}
+    />
+  );
+}
+
+const STEP_OPTIONS = [
+  "S&E",
+  "Quality Evaluation",
+  "Checking",
+  "S&E Checker",
+  "Supervisor",
+  "S&E Supervisor",
+  "PRSDD Compliance",
+  "Compliance",
+];
+
 const WEEK_OPTIONS = [4, 8, 12, 26, 52];
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
 
@@ -273,6 +320,26 @@ function ReleasedModal({
   const stepParam = stepSel.join("|");
   const [summary, setSummary] = useState(null);
   const [summaryLoading, setSummaryLoading] = useState(false);
+
+  // Duplicate-DTN highlight (completed mode)
+  const [highlightDup, setHighlightDup] = useState(false);
+  // key = "<user_id>-<dtn>", so only the SAME person's repeated logs count
+  const dupMap = useMemo(() => {
+    const m = new Map();
+    for (const g of summary?.duplicates || [])
+      for (const d of g.items) m.set(`${g.user_id}-${d.dtn}`, d.count);
+    return m;
+  }, [summary]);
+  const dupDtnCount = (summary?.duplicates || []).reduce(
+    (s, g) => s + g.items.length,
+    0,
+  );
+  const dupLogs = (summary?.duplicates || []).reduce(
+    (s, g) => s + g.total_logs,
+    0,
+  );
+  const dupCountOf = (t) =>
+    highlightDup && isCompleted ? dupMap.get(`${t.user_id}-${t.dtn}`) || 0 : 0;
   const [go, setGo] = useState(false);
   const toggleIn = (setter) => (label) => {
     setter((prev) =>
@@ -412,7 +479,10 @@ function ReleasedModal({
   const subtitle = [
     drill.label,
     drill.credit && drill.credit !== "all"
-      ? `Step: ${drill.credit.replace(/^step:/i, "")}`
+      ? `Steps: ${drill.credit
+          .replace(/^step:/i, "")
+          .split("|")
+          .join(", ")}`
       : null,
     drill.appType ? `App type: ${drill.appType.split("|").join(", ")}` : null,
     drill.entryType
@@ -528,6 +598,29 @@ function ReleasedModal({
               {subtitle}
             </div>
           </div>
+          {isCompleted && (
+            <button
+              type="button"
+              onClick={() => setHighlightDup((v) => !v)}
+              disabled={!summary}
+              title="Highlight rows that share the same DTN"
+              style={{
+                padding: "5px 12px",
+                borderRadius: 6,
+                border: `1px solid ${highlightDup ? "#facc15" : colors.cardBorder}`,
+                background: highlightDup
+                  ? "rgba(250,204,21,0.15)"
+                  : "transparent",
+                color: highlightDup ? "#facc15" : colors.textSecondary,
+                fontSize: "0.74rem",
+                fontWeight: 700,
+                cursor: summary ? "pointer" : "default",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {highlightDup ? "✓ " : ""}Highlight duplicates ({dupDtnCount})
+            </button>
+          )}
           <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
             <input
               type="text"
@@ -677,7 +770,13 @@ function ReleasedModal({
                     {rows.map((t, i) => (
                       <tr
                         key={`${t.main_db_id}-${i}`}
-                        style={{ borderTop: `1px solid ${colors.cardBorder}` }}
+                        style={{
+                          borderTop: `1px solid ${colors.cardBorder}`,
+                          background:
+                            dupCountOf(t) > 0
+                              ? "rgba(250,204,21,0.14)"
+                              : "transparent",
+                        }}
                       >
                         <td style={{ ...cell, whiteSpace: "nowrap" }}>
                           {String(
@@ -703,6 +802,21 @@ function ReleasedModal({
                           >
                             {t.dtn}
                           </button>
+                          {dupCountOf(t) > 0 && (
+                            <span
+                              style={{
+                                marginLeft: 6,
+                                padding: "0 6px",
+                                borderRadius: 9999,
+                                fontSize: "0.62rem",
+                                fontWeight: 800,
+                                background: "#facc15",
+                                color: "#111",
+                              }}
+                            >
+                              ×{dupCountOf(t)}
+                            </span>
+                          )}
                           <div
                             style={{
                               fontSize: "0.7rem",
@@ -837,6 +951,127 @@ function ReleasedModal({
                 colors={colors}
                 go={go}
               />
+
+              {highlightDup && (
+                <div>
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "baseline",
+                      marginBottom: 8,
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontSize: "0.68rem",
+                        fontWeight: 700,
+                        textTransform: "uppercase",
+                        letterSpacing: "0.03em",
+                        color: colors.textTertiary,
+                      }}
+                    >
+                      Duplicate DTNs
+                    </span>
+                    <span
+                      style={{
+                        fontSize: "0.72rem",
+                        fontWeight: 700,
+                        color: colors.textPrimary,
+                      }}
+                    >
+                      {dupDtnCount} DTNs · {dupLogs} logs
+                    </span>
+                  </div>
+                  {(summary?.duplicates || []).length === 0 && (
+                    <div
+                      style={{
+                        fontSize: "0.74rem",
+                        color: colors.textTertiary,
+                      }}
+                    >
+                      No duplicate DTNs.
+                    </div>
+                  )}
+                  <div
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 10,
+                    }}
+                  >
+                    {(summary?.duplicates || []).map((g) => (
+                      <div key={g.user_id ?? "none"}>
+                        <div
+                          style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            gap: 8,
+                            marginBottom: 4,
+                            fontSize: "0.74rem",
+                            fontWeight: 800,
+                            color: colors.textPrimary,
+                          }}
+                        >
+                          <span>{g.user_name}</span>
+                          <span style={{ color: colors.textTertiary }}>
+                            {g.items.length} DTN · {g.total_logs} logs
+                          </span>
+                        </div>
+                        <div
+                          style={{
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: 4,
+                          }}
+                        >
+                          {g.items.map((d) => (
+                            <div
+                              key={d.dtn}
+                              onClick={() => {
+                                setSearch(String(d.dtn));
+                                setPage(1);
+                              }}
+                              title="Click to show only this DTN"
+                              style={{
+                                cursor: "pointer",
+                                display: "flex",
+                                justifyContent: "space-between",
+                                gap: 8,
+                                padding: "4px 6px",
+                                borderRadius: 6,
+                                fontSize: "0.72rem",
+                                background: "rgba(250,204,21,0.10)",
+                                border: "1px solid rgba(250,204,21,0.35)",
+                              }}
+                            >
+                              <span
+                                style={{
+                                  color: colors.textSecondary,
+                                  overflow: "hidden",
+                                  textOverflow: "ellipsis",
+                                  whiteSpace: "nowrap",
+                                }}
+                              >
+                                {d.dtn}
+                                {d.brand_name ? ` · ${d.brand_name}` : ""}
+                              </span>
+                              <span
+                                style={{
+                                  fontWeight: 800,
+                                  color: colors.textPrimary,
+                                }}
+                              >
+                                ×{d.count}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </aside>
           )}
         </div>
@@ -926,15 +1161,42 @@ function ReleasedModal({
 export default function ReleasedPerWeekView({ darkMode }) {
   const colors = usePalette(darkMode);
 
+  // APPLIED filters: these drive the fetch
   const [weeks, setWeeks] = useState(12);
+  const [stepFilter, setStepFilter] = useState([]);
   const [appTypeFilter, setAppTypeFilter] = useState([]);
   const [entryTypeFilter, setEntryTypeFilter] = useState([]);
   const appTypeParam = appTypeFilter.join("|");
   const entryTypeParam = entryTypeFilter.join("|");
-  const [credit, setCredit] = useState("all"); // all | evaluator | checker | supervisor
+  // "all" or "step:A|B|C"
+  const credit = stepFilter.length ? `step:${stepFilter.join("|")}` : "all";
+
+  // DRAFT filters: what is picked in the toolbar. Nothing runs until
+  // the Search button is clicked.
+  const [draftWeeks, setDraftWeeks] = useState(12);
+  const [draftSteps, setDraftSteps] = useState([]);
+  const [draftAppTypes, setDraftAppTypes] = useState([]);
+  const [draftEntryTypes, setDraftEntryTypes] = useState([]);
+
+  const sameList = (a, b) => a.join("|") === b.join("|");
+  const filtersDirty =
+    draftWeeks !== weeks ||
+    !sameList(draftSteps, stepFilter) ||
+    !sameList(draftAppTypes, appTypeFilter) ||
+    !sameList(draftEntryTypes, entryTypeFilter);
+
+  const applyFilters = () => {
+    setWeeks(draftWeeks);
+    setStepFilter(draftSteps);
+    setAppTypeFilter(draftAppTypes);
+    setEntryTypeFilter(draftEntryTypes);
+    setHasSearched(true);
+  };
 
   const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
+  // nothing is fetched until the Search button is clicked once
+  const [hasSearched, setHasSearched] = useState(false);
   const [error, setError] = useState(null);
   const [exporting, setExporting] = useState(false);
   const [drill, setDrill] = useState(null);
@@ -1005,9 +1267,10 @@ export default function ReleasedPerWeekView({ darkMode }) {
   };
 
   useEffect(() => {
+    if (!hasSearched) return;
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [weeks, appTypeParam, entryTypeParam, credit]);
+  }, [hasSearched, weeks, appTypeParam, entryTypeParam, credit]);
 
   // re-run the bar animation whenever new data arrives
   useEffect(() => {
@@ -1256,8 +1519,8 @@ export default function ReleasedPerWeekView({ darkMode }) {
           }}
         >
           <select
-            value={weeks}
-            onChange={(e) => setWeeks(Number(e.target.value))}
+            value={draftWeeks}
+            onChange={(e) => setDraftWeeks(Number(e.target.value))}
             style={{
               ...btn,
               background: colors.cardBg,
@@ -1270,55 +1533,63 @@ export default function ReleasedPerWeekView({ darkMode }) {
               </option>
             ))}
           </select>
-          <select
-            value={credit}
-            onChange={(e) => setCredit(e.target.value)}
-            title="Step na bibilangin"
-            style={{
-              ...btn,
-              background: colors.cardBg,
-              color: colors.textPrimary,
-            }}
-          >
-            <option value="all">Step: All</option>
-            <option value="step:S&E">Step: S&E</option>
-            <option value="step:Quality Evaluation">
-              Step: Quality Evaluation
-            </option>
-            <option value="step:Checking">Step: Checking</option>
-            <option value="step:S&E Checker">Step: S&E Checker</option>
-            <option value="step:Supervisor">Step: Supervisor</option>
-            <option value="step:S&E Supervisor">Step: S&E Supervisor</option>
-            <option value="step:PRSDD Compliance">
-              Step: PRSDD Compliance
-            </option>
-            <option value="step:Compliance">Step: Compliance</option>
-          </select>
-          <MultiSelect
+          <MultiSelectWithAll
+            allLabel="All steps"
+            noun="steps"
+            options={STEP_OPTIONS.map((s) => ({ value: s, label: s }))}
+            selected={draftSteps}
+            onChange={setDraftSteps}
+            colors={colors}
+            buttonStyle={btn}
+          />
+          <MultiSelectWithAll
             allLabel="All app types"
             noun="app types"
             options={(data?.app_types || []).map((t) => ({
               value: t,
               label: t,
             }))}
-            selected={appTypeFilter}
-            onChange={setAppTypeFilter}
+            selected={draftAppTypes}
+            onChange={setDraftAppTypes}
             colors={colors}
             buttonStyle={btn}
           />
-          <MultiSelect
+          <MultiSelectWithAll
             allLabel="All entry types"
             noun="entry types"
             options={(data?.entry_types || []).map((t) => ({
               value: t,
               label: t,
             }))}
-            selected={entryTypeFilter}
-            onChange={setEntryTypeFilter}
+            selected={draftEntryTypes}
+            onChange={setDraftEntryTypes}
             colors={colors}
             buttonStyle={btn}
           />
-          <button onClick={load} disabled={loading} style={btn}>
+          <button
+            onClick={applyFilters}
+            disabled={loading || (hasSearched && !filtersDirty)}
+            title={
+              !hasSearched || filtersDirty
+                ? "Apply the selected filters"
+                : "No filter changes"
+            }
+            style={{
+              ...btn,
+              background:
+                !hasSearched || filtersDirty ? colors.accent : "transparent",
+              borderColor:
+                !hasSearched || filtersDirty
+                  ? colors.accent
+                  : colors.cardBorder,
+              color:
+                !hasSearched || filtersDirty ? "#fff" : colors.textSecondary,
+              opacity: loading || (hasSearched && !filtersDirty) ? 0.6 : 1,
+            }}
+          >
+            🔍 Search
+          </button>
+          <button onClick={load} disabled={loading || !hasSearched} style={btn}>
             {loading ? "Refreshing…" : "↻ Refresh"}
           </button>
           <button
@@ -1341,7 +1612,17 @@ export default function ReleasedPerWeekView({ darkMode }) {
         <div style={{ color: colors.bad, fontSize: "0.8rem" }}>⚠️ {error}</div>
       )}
 
-      {loading && !data ? (
+      {!hasSearched ? (
+        <div
+          style={{
+            padding: "2rem",
+            textAlign: "center",
+            color: colors.textTertiary,
+          }}
+        >
+          Choose your filters, then click Search to load the data.
+        </div>
+      ) : loading && !data ? (
         <div
           style={{
             padding: "2rem",
