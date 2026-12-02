@@ -71,6 +71,10 @@ export default function GMPDashboardView({ darkMode, ui, isMobile }) {
   const [postEvalLoading, setPostEvalLoading] = useState(true);
   const [postEvalError, setPostEvalError] = useState(null);
   const [showPostEvalModal, setShowPostEvalModal] = useState(false);
+  // Released applications the user worked on, and which list the See-all popup
+  // opens on (undefined = the whole list, "released" = the released list).
+  const [postEvalReleased, setPostEvalReleased] = useState(0);
+  const [postEvalBucket, setPostEvalBucket] = useState(undefined);
 
   // ── Fetches ───────────────────────────────────────────────────────────────
   const fetchStats = useCallback(async () => {
@@ -151,12 +155,14 @@ export default function GMPDashboardView({ darkMode, ui, isMobile }) {
         getGMPPostEvalStatusRows({ page_size: POST_EVAL_CARD_ROWS }),
       ]);
       setPostEvalBreakdown(summary.breakdown);
+      setPostEvalReleased(summary.released ?? 0);
       setPostEvalRows(rows.data);
     } catch (err) {
       setPostEvalError(
         err?.response?.data?.detail || err.message || "Failed to load",
       );
       setPostEvalBreakdown([]);
+      setPostEvalReleased(0);
       setPostEvalRows([]);
     } finally {
       setPostEvalLoading(false);
@@ -303,7 +309,9 @@ export default function GMPDashboardView({ darkMode, ui, isMobile }) {
             loading={postEvalLoading}
             error={postEvalError}
             onRetry={fetchPostEvalStatus}
-            onSeeAll={() => setShowPostEvalModal(true)}
+            released={postEvalReleased}
+            onOpenReleased={() => { setPostEvalBucket("released"); setShowPostEvalModal(true); }}
+            onSeeAll={() => { setPostEvalBucket(undefined); setShowPostEvalModal(true); }}
             onRowClick={handleRowClick}
           />
         </div>
@@ -338,6 +346,7 @@ export default function GMPDashboardView({ darkMode, ui, isMobile }) {
       )}
       {showPostEvalModal && (
         <GMPPostEvalStatusModal
+          initialBucket={postEvalBucket}
           onClose={() => setShowPostEvalModal(false)}
           onRowClick={handleRowClick}
           ui={ui}

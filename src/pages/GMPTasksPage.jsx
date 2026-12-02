@@ -15,7 +15,7 @@ import WorkflowModal from "../components/gmp/tasks/WorkflowModal";
 import GMPBulkEndorseModal, { GMP_BULK_ENDORSE_CONFIG } from "../components/gmp/tasks/GMPBulkEndorseModal";
 import GMPClaimModal from "../components/gmp/tasks/GMPClaimModal";
 import GMPBulkDeckModal from "../components/gmp/queue/GMPBulkDeckModal";
-import { parseDtnSearch, handleMultilinePaste, DtnSearchSummary } from "../components/gmp/shared/dtnSearch";
+import { parseDtnSearch, cleanSearchText, handleMultilinePaste, DtnSearchSummary } from "../components/gmp/shared/dtnSearch";
 import DoctrackModal from "../components/reports/actions/DoctrackModal";
 import GMPDocumentsModal from "../components/gmp/queue/GMPDocumentsModal";
 import { GQ_BUTTON_ANIM_CSS } from "../components/gmp/shared/buttonAnim";
@@ -424,9 +424,14 @@ export default function GMPTasksPage({ darkMode = false }) {
   }, [collapsed]);
 
   // Debounce the search box (mirrors GMPQueuePage) — 300 ms after the last
-  // keystroke, commit it to `search` and jump back to page 1.
+  // keystroke, commit it to `search` and jump back to page 1. A PASTE is applied
+  // at once (a pasted DTN list is final, nothing more is coming), so the table
+  // never sits showing everything while the wait runs out.
+  const pastedRef = useRef(false);
   useEffect(() => {
-    const t = setTimeout(() => { setSearch(searchInput); setCurrentPage(1); }, 300);
+    const wait = pastedRef.current ? 0 : 300;
+    pastedRef.current = false;
+    const t = setTimeout(() => { setSearch(cleanSearchText(searchInput)); setCurrentPage(1); }, wait);
     return () => clearTimeout(t);
   }, [searchInput]);
 
@@ -732,6 +737,19 @@ export default function GMPTasksPage({ darkMode = false }) {
     return viewData.filter((r) => matchesTableFilters(r) && matchesQuick(r, activeQuick));
   }, [viewData, filters, activeQuick, search, originFilter, activeTab, returnFilter]);
 
+  // Text / single-DTN search only: this tab shows nothing for it — but is it in
+  // one of the user's other tabs? [[tab, how many], …]. Search is per tab, so an
+  // empty table would otherwise look like "no such application".
+  const searchElsewhere = useMemo(() => {
+    if (dtnList || !search.trim()) return [];
+    const counts = {};
+    allStepsData.forEach((t) => {
+      const tab = getTabKey(t);
+      if (tab !== activeTab && taskMatchesSearch(t, search)) counts[tab] = (counts[tab] ?? 0) + 1;
+    });
+    return Object.entries(counts);
+  }, [dtnList, search, allStepsData, activeTab]);
+
   // Multi-DTN search only: which requested DTNs are in this tab's results,
   // and how many of the rest are waiting in one of the user's other tabs.
   const foundDtns = useMemo(
@@ -1005,6 +1023,7 @@ export default function GMPTasksPage({ darkMode = false }) {
             refreshKey={allStepsData}
             onSeeAll={() => { setPostEvalBucket(null); setShowPostEvalModal(true); }}
             onOpenForward={(step) => { setPostEvalBucket(step || null); setShowPostEvalModal(true); }}
+            onOpenReleased={(bucket) => { setPostEvalBucket(bucket); setShowPostEvalModal(true); }}
             onPickReturn={handlePickReturn}
             activeReturn={returnFilter?.step}
             busyReturn={returnBusy}
@@ -1096,7 +1115,12 @@ export default function GMPTasksPage({ darkMode = false }) {
                 🔍
               </span>
               <input value={searchInput} onChange={(e) => setSearchInput(e.target.value)}
-                onPaste={(e) => handleMultilinePaste(e, searchInput, setSearchInput)}
+                onPaste={(e) => {
+                  pastedRef.current = true;
+                  // if the paste changes nothing (same text), the flag must not linger and skip the wait for the next keystroke
+                  setTimeout(() => { pastedRef.current = false; }, 600);
+                  handleMultilinePaste(e, searchInput, setSearchInput);
+                }}
                 placeholder="Search any field, or paste several DTNs (one per line or comma-separated)…"
                 style={{
                   width: "100%", padding: "6px 26px 6px 30px", fontSize: "0.72rem",
@@ -1435,6 +1459,14 @@ export default function GMPTasksPage({ darkMode = false }) {
                 ? (isUnclaimedView ? "No unclaimed tasks right now" : "No tasks assigned yet")
                 : "No tasks match your filters"}
             </p>
+            {viewData.length > 0 && searchElsewhere.length > 0 && (
+              <p style={{ fontSize: "0.76rem", color: colors.textTertiary, margin: 0 }}>
+                Not in this tab. Found in your other tab{searchElsewhere.length > 1 ? "s" : ""}:{" "}
+                <b style={{ color: colors.textPrimary }}>
+                  {searchElsewhere.map(([tab, n]) => `${tab} (${n})`).join(", ")}
+                </b>
+              </p>
+            )}
             {viewData.length > 0 && (activeQuickChips.length > 0 || searchInput || filters.nearDeadline || filters.beyond || filters.starredOnly || filters.sentBy || originFilter !== "all") && (
               <button
                 onClick={() => {

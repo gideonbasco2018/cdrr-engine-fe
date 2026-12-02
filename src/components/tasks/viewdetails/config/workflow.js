@@ -205,7 +205,7 @@ export const DECISION_DOCTRACK = {
   "Endorsed to OD-Releasing": "Signed by CDRR Director, forwarded to OD-Releasing",
   "Returned to LRD": "Returned to LRD",
   "Scanned and Endorsed to Releasing Officer": "", // dynamic — date injected at runtime
-  "Released": "Scanned and stamp, Forwarded to AFO Records",
+  "Released": "Scanned and stamp, Forwarded to ICTMD Records",
   "Draft Recommendation": "Forwarded draft recommendation to checker for cross-evaluation",  
   "Returned to S&E Evaluator": "Returned to S&E Evaluator for clarification",
   "Endorsed to S&E Supervisor": "Forwarded to S&E Supervisor for review",

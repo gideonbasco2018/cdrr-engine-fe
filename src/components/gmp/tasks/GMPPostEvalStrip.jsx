@@ -16,6 +16,12 @@ import { FONT } from "../shared/constants";
 // app/crud/gmp_post_eval_status.py). The "Returned to me" pill uses it as its
 // filter key.
 export const POST_EVAL_ALL_RETURNS = "returned";
+// …and "everything that moved forward": what the "Moved forward" pill opens the
+// See-all popup on (BUCKET_FORWARD in the same file / the popup).
+export const POST_EVAL_ALL_FORWARD = "forward";
+// …and the user's released applications: what the "Released" badge opens the
+// See-all popup on (BUCKET_RELEASED in the popup / the backend).
+export const POST_EVAL_RELEASED = "released";
 
 // Motion for the strip, the "Showing …" note and the table rows on the Tasks
 // page. Render once next to GQ_BUTTON_ANIM_CSS: <style>{GQ_POST_EVAL_ANIM_CSS}</style>
@@ -54,9 +60,12 @@ export const GQ_POST_EVAL_ANIM_CSS = `
 .gq-pe-panel {
   position: fixed; top: 0; left: 0; z-index: 1200; padding-top: 8px;
   opacity: 0; visibility: hidden; transform: translateY(-4px); pointer-events: none;
+  transition: opacity .06s ease, transform .06s ease, visibility .06s;
+}
+.gq-pe-panel[data-open="true"] {
+  opacity: 1; visibility: visible; transform: none; pointer-events: auto;
   transition: opacity .15s ease, transform .15s ease, visibility .15s;
 }
-.gq-pe-panel[data-open="true"] { opacity: 1; visibility: visible; transform: none; pointer-events: auto; }
 .gq-pe-box {
   display: flex; flex-wrap: wrap; gap: 6px; width: max-content; max-width: min(420px, 90vw);
   border-radius: 12px; padding: 9px 10px; box-shadow: 0 8px 24px rgba(0,0,0,.22);
@@ -87,13 +96,13 @@ const CHIP = {
 //   `onClick` runs when the total pill itself is clicked; `toggle` makes it an
 //   on/off button (aria-pressed, ring, ✕) — the "Returned to me" pill, which
 //   filters the table. `activeStep` / `busyStep` mark the step pill whose filter
-//   is on / loading.
+//   is on / loading. `open` / `setOpen` come from the strip, which keeps one panel
+//   open at a time (opening one closes the other at once).
 function SummaryPill({
   icon, label, items, background, color, onClick, toggle, on, busy, delay, panelAlign, hint,
-  isReturn, onPickItem, activeStep, busyStep, colors,
+  isReturn, onPickItem, activeStep, busyStep, colors, open, setOpen,
 }) {
   const total = sum(items);
-  const [open, setOpen] = useState(false);
   const closeTimer = useRef(null);
   // After a click inside the panel it stays shut until the mouse has left and
   // come back, so the panel never hangs over the table the click just changed.
@@ -249,17 +258,27 @@ function SummaryPill({
 // list (those applications are with other people, so the Tasks table cannot
 // show them).
 export default function GMPPostEvalStrip({
-  colors, refreshKey, onSeeAll, onPickReturn, activeReturn, busyReturn, onOpenForward,
+  colors, refreshKey, onSeeAll, onPickReturn, activeReturn, busyReturn, onOpenForward, onOpenReleased,
 }) {
   const [breakdown, setBreakdown] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  // Released applications the user worked on (each counted once) — see
+  // get_released_count in app/crud/gmp_post_eval_status.py.
+  const [released, setReleased] = useState(0);
+  // Which hover panel is open: "returned" | "forward" | null.
+  const [openPanel, setOpenPanel] = useState(null);
+  const panelState = (key) => ({
+    open: openPanel === key,
+    setOpen: (v) => setOpenPanel((cur) => (v ? key : cur === key ? null : cur)),
+  });
 
   const load = useCallback(async () => {
     setError(false);
     try {
       const summary = await getGMPPostEvalStatusSummary();
       setBreakdown(summary?.breakdown ?? []);
+      setReleased(summary?.released ?? 0);
     } catch (e) {
       console.error("Failed to load Post-Evaluation Status", e);
       setError(true);
@@ -340,7 +359,7 @@ export default function GMPPostEvalStrip({
             Retry
           </button>
         </span>
-      ) : breakdown.length === 0 ? (
+      ) : breakdown.length === 0 && released === 0 ? (
         <span style={{ fontSize: "0.68rem", color: colors.textTertiary }}>
           Nothing waiting on another step.
         </span>
@@ -348,6 +367,7 @@ export default function GMPPostEvalStrip({
         <>
           {returned.length > 0 && (
             <SummaryPill
+              {...panelState("returned")}
               icon="↩"
               label="Returned to me"
               items={returned}
@@ -369,18 +389,48 @@ export default function GMPPostEvalStrip({
           )}
           {forward.length > 0 && (
             <SummaryPill
+              {...panelState("forward")}
               icon="➜"
               label="Moved forward"
               items={forward}
               background="rgba(245,158,11,0.18)"
               color="#d9791a"
-              onClick={() => onOpenForward?.()}
+              onClick={() => onOpenForward?.(POST_EVAL_ALL_FORWARD)}
               delay={55}
               panelAlign="right"
               onPickItem={(step) => onOpenForward?.(step)}
               hint="Click a pill to open that list"
               colors={colors}
             />
+          )}
+          {released > 0 && (
+            // Applications you worked on that have been released, each counted
+            // once however many steps or times you handled it. Click: the list.
+            <button
+              type="button"
+              className="gq-chip gq-pe-released"
+              title="Released applications you worked on (each counted once). Click to see the list."
+              aria-label={`Released ${released}. Applications you worked on that are released, each counted once. Click to see the list.`}
+              onClick={() => onOpenReleased?.(POST_EVAL_RELEASED)}
+              style={{
+                ...CHIP,
+                gap: 6,
+                fontSize: "0.72rem",
+                padding: "3px 11px",
+                flexShrink: 0,
+                background: "rgba(16,185,129,0.16)",
+                color: "#0d9a6b",
+                border: "1.5px solid transparent",
+                cursor: "pointer",
+                "--gq-d": "110ms",
+              }}
+            >
+              <span aria-hidden="true">✔</span>
+              Released
+              <b className="gq-bump" key={released} style={{ fontVariantNumeric: "tabular-nums", fontWeight: 800 }}>
+                {released}
+              </b>
+            </button>
           )}
         </>
       )}

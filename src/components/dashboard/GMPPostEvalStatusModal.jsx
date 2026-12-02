@@ -23,6 +23,9 @@ const PAGE_SIZE = 15;
 // (see get_rows in app/crud/gmp_post_eval_status.py).
 const BUCKET_ALL = "all";
 const BUCKET_RETURNED = "returned";
+const BUCKET_FORWARD = "forward";
+// The released applications the user worked on — its own list, not part of "All".
+const BUCKET_RELEASED = "released";
 
 function fmtDay(iso) {
   if (!iso) return "—";
@@ -200,6 +203,7 @@ function StepPill({ label, isReturn }) {
 // The colour a filter chip is drawn in. Returns carry their solid fill;
 // forward steps carry their own GMP_STEPS colour.
 function chipAccent(chip, ui) {
+  if (chip.accent) return chip.accent;
   if (chip.neutral) return ui.textPrimary;
   const isReturn = chip.group === POST_EVAL_GROUP_RETURNED;
   const tone = postEvalChipTone(chip.label, isReturn);
@@ -256,7 +260,7 @@ function FilterRow({ ui, heading, chips, active, onPick, disabled }) {
                 color: on ? "#fff" : accent,
               }}
             >
-              {chip.neutral ? null : `${tone.icon} `}
+              {chip.icon ? `${chip.icon} ` : chip.neutral ? null : `${tone.icon} `}
               {chip.label}{" "}
               <b style={{ fontVariantNumeric: "tabular-nums", fontWeight: 800 }}>
                 {chip.count}
@@ -280,6 +284,8 @@ export default function GMPPostEvalStatusModal({ onClose, onRowClick, ui, initia
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
   const [breakdown, setBreakdown] = useState([]);
+  // Released applications the user worked on (each counted once) — summary.released.
+  const [releasedCount, setReleasedCount] = useState(0);
   // Skeletons are for the first load only. Switching filters afterwards dims
   // the rows already on screen instead of tearing them down and rebuilding —
   // the table swapping to placeholders on every chip click is what made this
@@ -341,9 +347,14 @@ export default function GMPPostEvalStatusModal({ onClose, onRowClick, ui, initia
       .then((res) => {
         if (!alive) return;
         setBreakdown(res.breakdown);
+        setReleasedCount(res.released ?? 0);
         setExportSel(res.breakdown.map((b) => b.step));
       })
-      .catch(() => alive && setBreakdown([]));
+      .catch(() => {
+        if (!alive) return;
+        setBreakdown([]);
+        setReleasedCount(0);
+      });
     return () => {
       alive = false;
     };
@@ -367,6 +378,7 @@ export default function GMPPostEvalStatusModal({ onClose, onRowClick, ui, initia
   const forwardChips = breakdown.filter((b) => b.group !== POST_EVAL_GROUP_RETURNED);
   const allCount = breakdown.reduce((sum, b) => sum + b.count, 0);
   const returnedCount = returnedChips.reduce((sum, b) => sum + b.count, 0);
+  const forwardCount = forwardChips.reduce((sum, b) => sum + b.count, 0);
 
   const toChip = (b) => ({ key: b.step, label: b.step, count: b.count, group: b.group });
 
@@ -474,8 +486,8 @@ export default function GMPPostEvalStatusModal({ onClose, onRowClick, ui, initia
               <p style={{ margin: 0, fontSize: "0.75rem", color: ui.textSub }}>
                 {loading
                   ? "Loading…"
-                  : bucket === BUCKET_ALL
-                    ? `${total.toLocaleString()} application${total !== 1 ? "s" : ""}`
+                  : bucket === BUCKET_ALL || bucket === BUCKET_RELEASED
+                    ? `${total.toLocaleString()} ${bucket === BUCKET_RELEASED ? "released " : ""}application${total !== 1 ? "s" : ""}`
                     : `${total.toLocaleString()} of ${allCount.toLocaleString()} application${allCount !== 1 ? "s" : ""}`}
               </p>
             </div>
@@ -483,7 +495,7 @@ export default function GMPPostEvalStatusModal({ onClose, onRowClick, ui, initia
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             {/* Plain on/off for the chip panel — it shows or hides the chips,
                 nothing more. Picking a chip leaves the panel open. */}
-            {breakdown.length > 0 && (
+            {(breakdown.length > 0 || releasedCount > 0) && (
               <button
                 type="button"
                 className="pe-chip"
@@ -537,7 +549,7 @@ export default function GMPPostEvalStatusModal({ onClose, onRowClick, ui, initia
 
         {/* Filters — same two headings as the card, plus an "everything" row.
             Collapsed until the Filter button asks for them. */}
-        {breakdown.length > 0 && showFilters && (
+        {(breakdown.length > 0 || releasedCount > 0) && showFilters && (
           <div
             className="pe-row"
             style={{
@@ -562,7 +574,19 @@ export default function GMPPostEvalStatusModal({ onClose, onRowClick, ui, initia
             <FilterRow
               ui={ui}
               heading="Moved forward"
-              chips={forwardChips.map(toChip)}
+              chips={
+                forwardChips.length > 0
+                  ? [
+                      {
+                        key: BUCKET_FORWARD,
+                        label: "Any moved forward",
+                        count: forwardCount,
+                        neutral: true,
+                      },
+                      ...forwardChips.map(toChip),
+                    ]
+                  : []
+              }
               active={bucket}
               onPick={setBucket}
             />
@@ -580,6 +604,17 @@ export default function GMPPostEvalStatusModal({ onClose, onRowClick, ui, initia
                       },
                       ...returnedChips.map(toChip),
                     ]
+                  : []
+              }
+              active={bucket}
+              onPick={setBucket}
+            />
+            <FilterRow
+              ui={ui}
+              heading="Released"
+              chips={
+                releasedCount > 0
+                  ? [{ key: BUCKET_RELEASED, label: "Released", count: releasedCount, accent: "#0d9a6b", icon: "✔" }]
                   : []
               }
               active={bucket}
@@ -734,7 +769,9 @@ export default function GMPPostEvalStatusModal({ onClose, onRowClick, ui, initia
                 textAlign: "center", color: ui.textMuted, fontSize: "0.84rem",
               }}
             >
-              {bucket === BUCKET_ALL
+              {bucket === BUCKET_RELEASED
+                ? "None of the applications you worked on have been released yet."
+                : bucket === BUCKET_ALL
                 ? "Nothing here — everything you've finished has already moved to release, or nothing's been completed yet."
                 : "Nothing under this filter."}
             </div>
@@ -811,10 +848,22 @@ export default function GMPPostEvalStatusModal({ onClose, onRowClick, ui, initia
                           {fmtDay(row.completed_date)}
                         </td>
                         <td style={{ padding: "9px 12px", borderBottom: border, whiteSpace: "nowrap" }}>
-                          <StepPill
-                            label={row.return_reason || row.current_step}
-                            isReturn={Boolean(row.return_reason)}
-                          />
+                          {bucket === BUCKET_RELEASED ? (
+                            <span
+                              style={{
+                                display: "inline-block", padding: "3px 10px", borderRadius: 99,
+                                fontSize: "0.73rem", fontWeight: 700, whiteSpace: "nowrap",
+                                color: "#0d9a6b", background: "rgba(16,185,129,0.16)",
+                              }}
+                            >
+                              ✔ Released{row.released_date ? ` ${fmtDay(row.released_date)}` : ""}
+                            </span>
+                          ) : (
+                            <StepPill
+                              label={row.return_reason || row.current_step}
+                              isReturn={Boolean(row.return_reason)}
+                            />
+                          )}
                         </td>
                       </tr>
                     );

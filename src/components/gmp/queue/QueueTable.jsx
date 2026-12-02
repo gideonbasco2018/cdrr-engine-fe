@@ -5,6 +5,7 @@ import { ArrowUpDown, ChevronUp, X } from "lucide-react";
 import { FONT, GMP_STATUS_COLORS, GMP_STEPS, GMP_FIELD_ACCENTS } from "../shared/constants";
 import StepProgress from "../shared/StepProgress";
 import StatusTimelineBadge, { rowTimelineTint, effectiveTimelineDays } from "../shared/StatusTimelineBadge";
+import DocumentsButton from "../shared/DocumentsFileButton"; // file icon + count badge, like the CPR Files button
 
 
 const ACCENT = "#6366f1";
@@ -95,33 +96,6 @@ const TRUNCATE_FIELDS = new Set([
 ]);
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-// How many files are uploaded for the record's DTN — click opens the Documents
-// popup (same as Documents in the row menu).
-function DocumentsButton({ count, onClick, colors, darkMode }) {
-  const has = count > 0;
-  return (
-    <button
-      onClick={(e) => { e.stopPropagation(); onClick?.(); }}
-      title={has ? `${count} document${count > 1 ? "s" : ""} — click to open` : "No documents yet — click to open / add"}
-      className="gq-doc"
-      style={{
-        display: "inline-flex", alignItems: "center", gap: 5, padding: "4px 13px",
-        borderRadius: 99, fontFamily: FONT, fontSize: "0.7rem", fontWeight: 600, cursor: "pointer",
-        // Soft solid gray pill: no outline, a faint shadow. Hover/press go a
-        // shade DARKER (see .gq-doc in shared/buttonAnim.js), never whiter.
-        "--gq-doc-bg":    darkMode ? "#34373c" : "#eceef1",
-        "--gq-doc-hover": darkMode ? "#43464c" : "#dcdfe4",
-        "--gq-doc-press": darkMode ? "#4d5057" : "#cfd3d9",
-        border: "none",
-        background: "var(--gq-doc-bg)",
-        boxShadow: darkMode ? "0 1px 2px rgba(0,0,0,0.35)" : "0 1px 3px rgba(15,23,42,0.10)",
-        color: has ? (darkMode ? "#d1d5db" : "#4b5563") : colors.textTertiary,
-      }}>
-      📎 {count}
-    </button>
-  );
-}
-
 function StatusBadge({ value }) {
   if (!value) return <span style={{ color: "#94a3b8" }}>—</span>;
   const upper = value.toUpperCase();
