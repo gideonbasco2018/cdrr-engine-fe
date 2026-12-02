@@ -282,7 +282,236 @@ function RankBars({ title, items, selected, onToggle, colors, go }) {
     </div>
   );
 }
+// Month calendar with the number of finished logs per day (badge).
+// Clicking a day filters the table to that day; click again to clear.
+function DayCalendar({ dailyCounts, selected, onSelect, colors }) {
+  const counts = useMemo(
+    () => new Map((dailyCounts || []).map((d) => [d.day, d.count])),
+    [dailyCounts],
+  );
+  const dayKeys = useMemo(() => [...counts.keys()].sort(), [counts]);
+  const first = dayKeys[0];
+  const last = dayKeys[dayKeys.length - 1];
+  const maxCount = Math.max(1, ...counts.values());
 
+  const [view, setView] = useState(null); // { y, m } (m = 0-11)
+  useEffect(() => {
+    if (!last) return;
+    const [y, m] = last.split("-").map(Number);
+    setView({ y, m: m - 1 });
+  }, [last]);
+
+  if (!view || !first) return null;
+
+  const ym = (k) => {
+    const [y, m] = k.split("-").map(Number);
+    return y * 12 + (m - 1);
+  };
+  const cur = view.y * 12 + view.m;
+  const canPrev = cur > ym(first);
+  const canNext = cur < ym(last);
+  const shift = (delta) => {
+    const t = view.y * 12 + view.m + delta;
+    setView({ y: Math.floor(t / 12), m: t % 12 });
+  };
+
+  const pad = (n) => String(n).padStart(2, "0");
+  const lead = new Date(view.y, view.m, 1).getDay(); // Sunday first
+  const daysInMonth = new Date(view.y, view.m + 1, 0).getDate();
+  const cells = [
+    ...Array(lead).fill(null),
+    ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
+  ];
+  const keyOf = (d) => `${view.y}-${pad(view.m + 1)}-${pad(d)}`;
+  const monthTotal = Array.from(
+    { length: daysInMonth },
+    (_, i) => counts.get(keyOf(i + 1)) || 0,
+  ).reduce((s, n) => s + n, 0);
+  const monthName = new Date(view.y, view.m, 1).toLocaleDateString("en-US", {
+    month: "long",
+    year: "numeric",
+  });
+
+  const navBtn = (enabled) => ({
+    width: 24,
+    height: 24,
+    borderRadius: 6,
+    border: `1px solid ${colors.cardBorder}`,
+    background: "transparent",
+    color: colors.textSecondary,
+    cursor: enabled ? "pointer" : "default",
+    opacity: enabled ? 1 : 0.35,
+  });
+
+  return (
+    <div>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "baseline",
+          marginBottom: 8,
+        }}
+      >
+        <span
+          style={{
+            fontSize: "0.68rem",
+            fontWeight: 700,
+            textTransform: "uppercase",
+            letterSpacing: "0.03em",
+            color: colors.textTertiary,
+          }}
+        >
+          By completed date
+        </span>
+        <span
+          style={{
+            fontSize: "0.72rem",
+            fontWeight: 700,
+            color: colors.textPrimary,
+          }}
+        >
+          {monthTotal} in month
+        </span>
+      </div>
+
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          marginBottom: 6,
+        }}
+      >
+        <button
+          type="button"
+          disabled={!canPrev}
+          onClick={() => shift(-1)}
+          style={navBtn(canPrev)}
+        >
+          ‹
+        </button>
+        <span
+          style={{
+            fontSize: "0.78rem",
+            fontWeight: 700,
+            color: colors.textPrimary,
+          }}
+        >
+          {monthName}
+        </span>
+        <button
+          type="button"
+          disabled={!canNext}
+          onClick={() => shift(1)}
+          style={navBtn(canNext)}
+        >
+          ›
+        </button>
+      </div>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(7, 1fr)",
+          gap: 3,
+        }}
+      >
+        {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
+          <div
+            key={i}
+            style={{
+              textAlign: "center",
+              fontSize: "0.6rem",
+              fontWeight: 700,
+              color: colors.textTertiary,
+            }}
+          >
+            {d}
+          </div>
+        ))}
+        {cells.map((d, i) => {
+          if (d === null) return <div key={`e${i}`} />;
+          const k = keyOf(d);
+          const n = counts.get(k) || 0;
+          const active = selected === k;
+          return (
+            <button
+              key={k}
+              type="button"
+              disabled={!n}
+              onClick={() => onSelect(k)}
+              title={n ? `${k}: ${n} finished` : k}
+              style={{
+                position: "relative",
+                height: 38,
+                borderRadius: 6,
+                padding: 0,
+                cursor: n ? "pointer" : "default",
+                border: `1px solid ${active ? colors.accent : "transparent"}`,
+                background: n
+                  ? `rgba(34,197,94,${0.1 + 0.4 * (n / maxCount)})`
+                  : "transparent",
+                color: n ? colors.textPrimary : colors.textTertiary,
+              }}
+            >
+              <span
+                style={{
+                  position: "absolute",
+                  top: 3,
+                  left: 5,
+                  fontSize: "0.62rem",
+                  fontWeight: 600,
+                }}
+              >
+                {d}
+              </span>
+              {n > 0 && (
+                <span
+                  style={{
+                    position: "absolute",
+                    bottom: 3,
+                    right: 4,
+                    minWidth: 16,
+                    padding: "0 4px",
+                    borderRadius: 9999,
+                    fontSize: "0.62rem",
+                    fontWeight: 800,
+                    lineHeight: "14px",
+                    background: active ? colors.accent : "#facc15",
+                    color: active ? "#fff" : "#111",
+                  }}
+                >
+                  {n}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {selected && (
+        <button
+          type="button"
+          onClick={() => onSelect(selected)}
+          style={{
+            marginTop: 8,
+            padding: "3px 10px",
+            borderRadius: 6,
+            border: `1px solid ${colors.cardBorder}`,
+            background: "transparent",
+            color: colors.accent,
+            fontSize: "0.68rem",
+            fontWeight: 700,
+            cursor: "pointer",
+          }}
+        >
+          ✕ Clear day ({selected})
+        </button>
+      )}
+    </div>
+  );
+}
 // ══════════════════════════════════════════════════════════════════
 // Popup: applications behind a clicked number
 //   drill = { mode?: "completed", weekStart?, evaluatorId?, evaluatorName?,
@@ -316,6 +545,7 @@ function ReleasedModal({
   // completed mode only: Action / Step filters + the two graphs
   const [actionSel, setActionSel] = useState([]);
   const [stepSel, setStepSel] = useState([]);
+  const [daySel, setDaySel] = useState(null); // "YYYY-MM-DD" or null
   const actionParam = actionSel.join("|");
   const stepParam = stepSel.join("|");
   const [summary, setSummary] = useState(null);
@@ -369,6 +599,7 @@ function ReleasedModal({
         ...scopeParams,
         action: actionParam || undefined,
         step: stepParam || undefined,
+        day: daySel || undefined,
       }
     : {
         weeks: drill.weeks,
@@ -407,7 +638,7 @@ function ReleasedModal({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [drill, page, pageSize, debouncedSearch, actionParam, stepParam]);
+  }, [drill, page, pageSize, debouncedSearch, actionParam, stepParam, daySel]);
 
   // Graph data (completed mode)
   useEffect(() => {
@@ -1072,6 +1303,16 @@ function ReleasedModal({
                   </div>
                 </div>
               )}
+
+              <DayCalendar
+                dailyCounts={summary?.daily_counts || []}
+                selected={daySel}
+                onSelect={(d) => {
+                  setDaySel((prev) => (prev === d ? null : d));
+                  setPage(1);
+                }}
+                colors={colors}
+              />
             </aside>
           )}
         </div>

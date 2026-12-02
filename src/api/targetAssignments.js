@@ -672,6 +672,7 @@ export const getCompletedTasks = async ({
   credit,
   action,
   step,
+  day,
 } = {}) => {
   try {
     const response = await API.get(
@@ -689,6 +690,7 @@ export const getCompletedTasks = async ({
           credit: credit || undefined,
           action: action || undefined,
           step: step || undefined,
+          day: day || undefined,
         },
       }
     );
