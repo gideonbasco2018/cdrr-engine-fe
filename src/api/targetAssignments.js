@@ -670,6 +670,8 @@ export const getCompletedTasks = async ({
   appType,
   entryType,
   credit,
+  action,
+  step,
 } = {}) => {
   try {
     const response = await API.get(
@@ -685,6 +687,8 @@ export const getCompletedTasks = async ({
           app_type: appType || undefined,
           entry_type: entryType || undefined,
           credit: credit || undefined,
+          action: action || undefined,
+          step: step || undefined,
         },
       }
     );
@@ -694,6 +698,41 @@ export const getCompletedTasks = async ({
       error.response?.data?.detail ||
       error.message ||
       "Failed to fetch completed tasks";
+    throw new Error(errorMessage);
+  }
+};
+
+
+// GET /api/target_assignments/lead-assignments/all-teams/completed-summary
+// Counts per action and per step for the completed popup graphs.
+export const getCompletedSummary = async ({
+  weeks = 12,
+  weekStart,
+  userId,
+  appType,
+  entryType,
+  credit,
+} = {}) => {
+  try {
+    const response = await API.get(
+      "/target_assignments/lead-assignments/all-teams/completed-summary",
+      {
+        params: {
+          weeks,
+          week_start: weekStart || undefined,
+          user_id: userId || undefined,
+          app_type: appType || undefined,
+          entry_type: entryType || undefined,
+          credit: credit || undefined,
+        },
+      }
+    );
+    return response.data;
+  } catch (error) {
+    const errorMessage =
+      error.response?.data?.detail ||
+      error.message ||
+      "Failed to fetch completed summary";
     throw new Error(errorMessage);
   }
 };

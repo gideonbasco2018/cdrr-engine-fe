@@ -14,6 +14,7 @@ import {
   getReleasedByWeek,
   getReleasedTasks,
   getCompletedTasks,
+  getCompletedSummary,
 } from "../../../api/targetAssignments";
 import { getUploadReports } from "../../../api/reports.js";
 import { mapDataItem } from "../../reports/utils.js";
@@ -120,12 +121,120 @@ const completedRowsForSheet = (all) =>
     "Brand Name": t.brand_name || "",
     Person: t.user_name || "",
     Step: t.step || "",
+    Action: t.action || "",
     "App Type": t.app_type || "",
     "Entry Type": t.entry_type || "",
     "Product Class": t.prod_class_prescrip || "",
     "Processing Type": t.processing_type || "",
     "Date Received Central": t.date_received_center || "",
   }));
+
+// Clickable horizontal ranking bars (used for By action / By step)
+function RankBars({ title, items, selected, onToggle, colors, go }) {
+  const total = items.reduce((s, x) => s + x.count, 0);
+  const max = items[0]?.count || 0;
+  return (
+    <div>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "baseline",
+          marginBottom: 8,
+        }}
+      >
+        <span
+          style={{
+            fontSize: "0.68rem",
+            fontWeight: 700,
+            textTransform: "uppercase",
+            letterSpacing: "0.03em",
+            color: colors.textTertiary,
+          }}
+        >
+          {title}
+        </span>
+        <span
+          style={{
+            fontSize: "0.72rem",
+            fontWeight: 700,
+            color: colors.textPrimary,
+          }}
+        >
+          {total} total
+        </span>
+      </div>
+      {items.length === 0 && (
+        <div style={{ fontSize: "0.74rem", color: colors.textTertiary }}>
+          No data.
+        </div>
+      )}
+      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        {items.map((s, i) => {
+          const active = selected.includes(s.label);
+          const pct = max ? Math.round((s.count / max) * 100) : 0;
+          return (
+            <div
+              key={s.label}
+              onClick={() => onToggle(s.label)}
+              title="Click to filter the table"
+              style={{
+                cursor: "pointer",
+                padding: "4px 6px",
+                borderRadius: 6,
+                border: `1px solid ${active ? colors.accent : "transparent"}`,
+                background: active ? "rgba(59,130,246,0.12)" : "transparent",
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  gap: 8,
+                  fontSize: "0.72rem",
+                  marginBottom: 3,
+                }}
+              >
+                <span
+                  style={{
+                    color: active ? colors.accent : colors.textSecondary,
+                    fontWeight: active ? 700 : 500,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {s.label}
+                </span>
+                <span style={{ fontWeight: 800, color: colors.textPrimary }}>
+                  {s.count}
+                </span>
+              </div>
+              <div
+                style={{
+                  height: 6,
+                  borderRadius: 4,
+                  background: colors.rowHover,
+                  overflow: "hidden",
+                }}
+              >
+                <div
+                  style={{
+                    width: go ? `${pct}%` : 0,
+                    height: "100%",
+                    borderRadius: 4,
+                    background: i === 0 ? "#eb6834" : colors.accent,
+                    transition: `width 0.8s cubic-bezier(.2,.8,.2,1) ${i * 0.05}s`,
+                  }}
+                />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 // ══════════════════════════════════════════════════════════════════
 // Popup: applications behind a clicked number
@@ -157,6 +266,21 @@ function ReleasedModal({
   const isCompleted = drill.mode === "completed";
   const fetchPage = isCompleted ? getCompletedTasks : getReleasedTasks;
 
+  // completed mode only: Action / Step filters + the two graphs
+  const [actionSel, setActionSel] = useState([]);
+  const [stepSel, setStepSel] = useState([]);
+  const actionParam = actionSel.join("|");
+  const stepParam = stepSel.join("|");
+  const [summary, setSummary] = useState(null);
+  const [summaryLoading, setSummaryLoading] = useState(false);
+  const [go, setGo] = useState(false);
+  const toggleIn = (setter) => (label) => {
+    setter((prev) =>
+      prev.includes(label) ? prev.filter((x) => x !== label) : [...prev, label],
+    );
+    setPage(1);
+  };
+
   useEffect(() => {
     if (suspendKeys) return;
     const onKey = (e) => e.key === "Escape" && onClose();
@@ -164,14 +288,20 @@ function ReleasedModal({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose, suspendKeys]);
 
+  // scope of the clicked number (the graphs depend only on this)
+  const scopeParams = {
+    weeks: drill.weeks,
+    weekStart: drill.weekStart,
+    userId: drill.evaluatorId,
+    credit: drill.credit,
+    appType: drill.appType || undefined,
+    entryType: drill.entryType || undefined,
+  };
   const baseParams = isCompleted
     ? {
-        weeks: drill.weeks,
-        weekStart: drill.weekStart,
-        userId: drill.evaluatorId,
-        credit: drill.credit,
-        appType: drill.appType || undefined,
-        entryType: drill.entryType || undefined,
+        ...scopeParams,
+        action: actionParam || undefined,
+        step: stepParam || undefined,
       }
     : {
         weeks: drill.weeks,
@@ -210,7 +340,35 @@ function ReleasedModal({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [drill, page, pageSize, debouncedSearch]);
+  }, [drill, page, pageSize, debouncedSearch, actionParam, stepParam]);
+
+  // Graph data (completed mode)
+  useEffect(() => {
+    if (!isCompleted) return;
+    let cancelled = false;
+    (async () => {
+      setSummaryLoading(true);
+      try {
+        const s = await getCompletedSummary(scopeParams);
+        if (!cancelled) setSummary(s);
+      } catch (err) {
+        if (!cancelled) setError(err.message);
+      } finally {
+        if (!cancelled) setSummaryLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drill]);
+
+  // re-run the bar animation when the graph data changes
+  useEffect(() => {
+    setGo(false);
+    const id = setTimeout(() => setGo(true), 40);
+    return () => clearTimeout(id);
+  }, [summary]);
 
   const exportExcel = async () => {
     setExporting(true);
@@ -270,6 +428,7 @@ function ReleasedModal({
         "DTN",
         "Person",
         "Step",
+        "Action",
         "App Type",
         "Entry Type",
         "Product Class",
@@ -333,7 +492,7 @@ function ReleasedModal({
           background: colors.cardBg,
           border: `1px solid ${colors.cardBorder}`,
           borderRadius: 12,
-          width: 1300,
+          width: isCompleted ? 1500 : 1300,
           maxWidth: "96vw",
           maxHeight: "85vh",
           display: "flex",
@@ -388,6 +547,32 @@ function ReleasedModal({
                 width: 190,
               }}
             />
+            {isCompleted && (
+              <MultiSelect
+                allLabel="All actions"
+                noun="actions"
+                options={(summary?.by_action || []).map((a) => ({
+                  value: a.label,
+                  label: `${a.label} (${a.count})`,
+                }))}
+                selected={actionSel}
+                onChange={(v) => {
+                  setActionSel(v);
+                  setPage(1);
+                }}
+                colors={colors}
+                buttonStyle={{
+                  padding: "5px 12px",
+                  borderRadius: 6,
+                  border: `1px solid ${colors.cardBorder}`,
+                  background: "transparent",
+                  color: colors.textSecondary,
+                  fontSize: "0.74rem",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                }}
+              />
+            )}
             <button
               type="button"
               onClick={exportExcel}
@@ -436,177 +621,223 @@ function ReleasedModal({
           </div>
         )}
 
-        {/* Table */}
-        <div style={{ flex: 1, minHeight: 0, overflow: "auto" }}>
-          {loading && rows.length === 0 ? (
-            <div
-              style={{
-                padding: "1.5rem",
-                textAlign: "center",
-                color: colors.textTertiary,
-                fontSize: "0.82rem",
-              }}
-            >
-              Loading…
-            </div>
-          ) : (
-            <div
-              style={{
-                opacity: loading ? 0.5 : 1,
-                transition: "opacity 0.15s",
-              }}
-            >
-              <table
+        {/* Table (+ graphs on the right in completed mode) */}
+        <div style={{ flex: 1, minHeight: 0, display: "flex" }}>
+          <div style={{ flex: 1, minWidth: 0, minHeight: 0, overflow: "auto" }}>
+            {loading && rows.length === 0 ? (
+              <div
                 style={{
-                  width: "100%",
-                  borderCollapse: "collapse",
-                  fontSize: "0.8rem",
+                  padding: "1.5rem",
+                  textAlign: "center",
+                  color: colors.textTertiary,
+                  fontSize: "0.82rem",
                 }}
               >
-                <thead>
-                  <tr
-                    style={{
-                      background: colors.rowHover,
-                      textAlign: "left",
-                      position: "sticky",
-                      top: 0,
-                      zIndex: 1,
-                    }}
-                  >
-                    {headers.map((h) => (
-                      <th
-                        key={h}
-                        style={{
-                          padding: "8px 12px",
-                          whiteSpace: "nowrap",
-                          color: colors.textPrimary,
-                        }}
-                      >
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((t, i) => (
+                Loading…
+              </div>
+            ) : (
+              <div
+                style={{
+                  opacity: loading ? 0.5 : 1,
+                  transition: "opacity 0.15s",
+                }}
+              >
+                <table
+                  style={{
+                    width: "100%",
+                    borderCollapse: "collapse",
+                    fontSize: "0.8rem",
+                  }}
+                >
+                  <thead>
                     <tr
-                      key={`${t.main_db_id}-${i}`}
-                      style={{ borderTop: `1px solid ${colors.cardBorder}` }}
+                      style={{
+                        background: colors.rowHover,
+                        textAlign: "left",
+                        position: "sticky",
+                        top: 0,
+                        zIndex: 1,
+                      }}
                     >
-                      <td style={{ ...cell, whiteSpace: "nowrap" }}>
-                        {String(
-                          (isCompleted ? t.completed_at : t.released_at) || "",
-                        ).slice(0, 10)}
-                      </td>
-                      <td style={{ padding: "8px 12px", fontWeight: 600 }}>
-                        <button
-                          type="button"
-                          onClick={() => onDoctrack(t)}
-                          title="Open Doctrack"
+                      {headers.map((h) => (
+                        <th
+                          key={h}
                           style={{
-                            background: "transparent",
-                            border: "none",
-                            padding: 0,
-                            font: "inherit",
-                            fontWeight: 600,
-                            color: colors.accent,
-                            cursor: "pointer",
-                            textDecoration: "underline",
+                            padding: "8px 12px",
+                            whiteSpace: "nowrap",
+                            color: colors.textPrimary,
                           }}
                         >
-                          {t.dtn}
-                        </button>
-                        <div
-                          style={{
-                            fontSize: "0.7rem",
-                            fontWeight: 400,
-                            color: colors.textSecondary,
-                          }}
-                        >
-                          {t.brand_name}
-                        </div>
-                      </td>
-
-                      {isCompleted ? (
-                        <>
-                          <td
-                            style={{
-                              ...cell,
-                              fontWeight: 600,
-                              color: colors.textPrimary,
-                            }}
-                          >
-                            {t.user_name}
-                          </td>
-                          <td style={cell}>{t.step || "—"}</td>
-                          <td style={cell}>{t.app_type || "—"}</td>
-                          <td style={cell}>{t.entry_type || "—"}</td>
-                          <td style={cell}>{t.prod_class_prescrip || "—"}</td>
-                          <td style={cell}>{t.processing_type || "—"}</td>
-                        </>
-                      ) : (
-                        <>
-                          <td
-                            style={{
-                              ...cell,
-                              fontWeight: 600,
-                              color:
-                                t.evaluator_id == null
-                                  ? colors.textTertiary
-                                  : colors.textPrimary,
-                            }}
-                          >
-                            {t.evaluator_name}
-                          </td>
-                          <td style={cell}>{t.checker_name || "—"}</td>
-                          <td style={cell}>{t.supervisor_name || "—"}</td>
-                          <td style={cell}>{t.app_type || "—"}</td>
-                          <td style={cell}>{t.entry_type || "—"}</td>
-                          <td style={cell}>{t.prod_class_prescrip || "—"}</td>
-                          <td style={cell}>{t.processing_type || "—"}</td>
-                          <td style={cell}>{t.tat_days ?? "—"}</td>
-                        </>
-                      )}
-
-                      <td style={{ padding: "8px 12px", whiteSpace: "nowrap" }}>
-                        <div style={{ display: "flex", gap: 6 }}>
-                          <button
-                            type="button"
-                            onClick={() => onDetails(t)}
-                            style={actionBtn}
-                          >
-                            👁 Details
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onLogs(t)}
-                            style={actionBtn}
-                          >
-                            📋 Logs
-                          </button>
-                        </div>
-                      </td>
+                          {h}
+                        </th>
+                      ))}
                     </tr>
-                  ))}
-                  {rows.length === 0 && !loading && (
-                    <tr>
-                      <td
-                        colSpan={headers.length}
-                        style={{
-                          padding: "1.25rem",
-                          textAlign: "center",
-                          color: colors.textTertiary,
-                        }}
+                  </thead>
+                  <tbody>
+                    {rows.map((t, i) => (
+                      <tr
+                        key={`${t.main_db_id}-${i}`}
+                        style={{ borderTop: `1px solid ${colors.cardBorder}` }}
                       >
-                        {isCompleted
-                          ? "No completed tasks found."
-                          : "No released applications found."}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+                        <td style={{ ...cell, whiteSpace: "nowrap" }}>
+                          {String(
+                            (isCompleted ? t.completed_at : t.released_at) ||
+                              "",
+                          ).slice(0, 10)}
+                        </td>
+                        <td style={{ padding: "8px 12px", fontWeight: 600 }}>
+                          <button
+                            type="button"
+                            onClick={() => onDoctrack(t)}
+                            title="Open Doctrack"
+                            style={{
+                              background: "transparent",
+                              border: "none",
+                              padding: 0,
+                              font: "inherit",
+                              fontWeight: 600,
+                              color: colors.accent,
+                              cursor: "pointer",
+                              textDecoration: "underline",
+                            }}
+                          >
+                            {t.dtn}
+                          </button>
+                          <div
+                            style={{
+                              fontSize: "0.7rem",
+                              fontWeight: 400,
+                              color: colors.textSecondary,
+                            }}
+                          >
+                            {t.brand_name}
+                          </div>
+                        </td>
+
+                        {isCompleted ? (
+                          <>
+                            <td
+                              style={{
+                                ...cell,
+                                fontWeight: 600,
+                                color: colors.textPrimary,
+                              }}
+                            >
+                              {t.user_name}
+                            </td>
+                            <td style={cell}>{t.step || "—"}</td>
+                            <td style={cell}>{t.action || "—"}</td>
+                            <td style={cell}>{t.app_type || "—"}</td>
+                            <td style={cell}>{t.entry_type || "—"}</td>
+                            <td style={cell}>{t.prod_class_prescrip || "—"}</td>
+                            <td style={cell}>{t.processing_type || "—"}</td>
+                          </>
+                        ) : (
+                          <>
+                            <td
+                              style={{
+                                ...cell,
+                                fontWeight: 600,
+                                color:
+                                  t.evaluator_id == null
+                                    ? colors.textTertiary
+                                    : colors.textPrimary,
+                              }}
+                            >
+                              {t.evaluator_name}
+                            </td>
+                            <td style={cell}>{t.checker_name || "—"}</td>
+                            <td style={cell}>{t.supervisor_name || "—"}</td>
+                            <td style={cell}>{t.app_type || "—"}</td>
+                            <td style={cell}>{t.entry_type || "—"}</td>
+                            <td style={cell}>{t.prod_class_prescrip || "—"}</td>
+                            <td style={cell}>{t.processing_type || "—"}</td>
+                            <td style={cell}>{t.tat_days ?? "—"}</td>
+                          </>
+                        )}
+
+                        <td
+                          style={{ padding: "8px 12px", whiteSpace: "nowrap" }}
+                        >
+                          <div style={{ display: "flex", gap: 6 }}>
+                            <button
+                              type="button"
+                              onClick={() => onDetails(t)}
+                              style={actionBtn}
+                            >
+                              👁 Details
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onLogs(t)}
+                              style={actionBtn}
+                            >
+                              📋 Logs
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                    {rows.length === 0 && !loading && (
+                      <tr>
+                        <td
+                          colSpan={headers.length}
+                          style={{
+                            padding: "1.25rem",
+                            textAlign: "center",
+                            color: colors.textTertiary,
+                          }}
+                        >
+                          {isCompleted
+                            ? "No completed tasks found."
+                            : "No released applications found."}
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {isCompleted && (
+            <aside
+              style={{
+                width: 300,
+                flexShrink: 0,
+                overflowY: "auto",
+                borderLeft: `1px solid ${colors.cardBorder}`,
+                padding: "0.8rem 0.9rem",
+                background: colors.pageBg,
+                display: "flex",
+                flexDirection: "column",
+                gap: "1.3rem",
+              }}
+            >
+              {summaryLoading && !summary && (
+                <div
+                  style={{ fontSize: "0.74rem", color: colors.textTertiary }}
+                >
+                  Loading…
+                </div>
+              )}
+              <RankBars
+                title="By action"
+                items={summary?.by_action || []}
+                selected={actionSel}
+                onToggle={toggleIn(setActionSel)}
+                colors={colors}
+                go={go}
+              />
+              <RankBars
+                title="By step"
+                items={summary?.by_step || []}
+                selected={stepSel}
+                onToggle={toggleIn(setStepSel)}
+                colors={colors}
+                go={go}
+              />
+            </aside>
           )}
         </div>
 
