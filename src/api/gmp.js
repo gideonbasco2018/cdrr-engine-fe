@@ -36,6 +36,17 @@ export async function getGMPStepHolders(step) {
   return res.data?.holders ?? [];
 }
 
+// Every recommendation showing in the Queue's Recommendation column, with how
+// many applications have it — feeds the Queue's Recommendation filter. With a
+// step and/or a person given, only their applications are counted.
+export async function getGMPRecommendationOptions({ step, holderUserId } = {}) {
+  const params = {};
+  if (step) params.current_step = step;
+  if (holderUserId) params.holder_user_id = holderUserId;
+  const res = await API.get("/gmp/recommendation-options", { params });
+  return res.data?.options ?? [];
+}
+
 // Distinct GMP_EVALUATOR values — populates the Application Monitoring
 // table's evaluator filter dropdown.
 export async function getGMPEvaluatorOptions() {

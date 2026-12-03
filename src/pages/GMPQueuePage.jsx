@@ -2,7 +2,7 @@
 // GMP Queue — Decker view. Owns all state, data fetching, and modals.
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
-import { getGMPRecords, getGMPFilterCounts, getGMPStepHolders, downloadGMPTemplate, exportFilteredGMPRecords } from "../api/gmp";
+import { getGMPRecords, getGMPFilterCounts, getGMPStepHolders, getGMPRecommendationOptions, downloadGMPTemplate, exportFilteredGMPRecords } from "../api/gmp";
 import { getColorScheme } from "../components/gmp/shared/colorScheme";
 import { TopTabs, QuickFilterSidebar } from "../components/gmp/queue/QueueFilters";
 import QueueTable, { COLUMNS as GMP_QUEUE_COLUMNS } from "../components/gmp/queue/QueueTable";
@@ -71,6 +71,8 @@ const ADV_DEFAULTS = {
   // Who has it now: the step it is at, and the person holding that open task
   // (id + the name to show on the chip).
   current_step: "all", holder_user_id: "", holder_label: "",
+  // The latest recommendation on the application (the Recommendation column).
+  recommendation: "all",
   related_dtn: "", transaction_type: "all", est_category: "all", type_of_issuance: "all", lto_company: "",
   uploaded_by: "", upload_date_from: "", upload_date_to: "",
   date_received_from: "", date_received_to: "",
@@ -92,7 +94,7 @@ const QUICK_LABEL_MAP = {
 };
 
 const ADV_LABEL_MAP = {
-  current_step: "Current Step", holder_user_id: "Held by",
+  current_step: "Current Step", holder_user_id: "Held by", recommendation: "Recommendation",
   related_dtn: "Related DTN", transaction_type: "Entry Type", est_category: "Est. Category",
   type_of_issuance: "Issuance Type",
   lto_company: "LTO Company", uploaded_by: "Uploaded By",
@@ -271,6 +273,28 @@ function AdvancedFilterModal({ open, draft, onChange, onApply, onCancel, onReset
     return () => { alive = false; };
   }, [open, pickedStep]);
 
+  // Recommendations to pick from, with how many applications each has. They
+  // follow the picked step / person (only their applications are counted); with
+  // neither picked, every application is counted.
+  const [recOptions, setRecOptions] = useState(null); // null = loading
+  const pickedHolder = draft.holder_user_id;
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    setRecOptions(null);
+    getGMPRecommendationOptions({ step: pickedStep !== "all" ? pickedStep : undefined, holderUserId: pickedHolder || undefined })
+      .then((o) => {
+        if (!alive) return;
+        const list = o ?? [];
+        setRecOptions(list);
+        // A recommendation picked earlier that this step / person doesn't have is dropped.
+        onChange((prev) => (prev.recommendation !== "all" && !list.some((x) => x.value === prev.recommendation)
+          ? { ...prev, recommendation: "all" } : prev));
+      })
+      .catch(() => { if (alive) setRecOptions([]); });
+    return () => { alive = false; };
+  }, [open, pickedStep, pickedHolder]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e) => { if (e.key === "Escape") onCancel(); };
@@ -392,8 +416,8 @@ function AdvancedFilterModal({ open, draft, onChange, onApply, onCancel, onReset
       style={{
         position: "fixed", inset: 0, zIndex: 10000,
         background: "rgba(15,23,42,0.45)",
-        display: "flex", alignItems: "flex-start", justifyContent: "center",
-        padding: "64px 20px", overflowY: "auto",
+        display: "flex", alignItems: "center", justifyContent: "center",
+        padding: "20px", overflow: "hidden",
       }}>
       <div
         onClick={(e) => e.stopPropagation()}
@@ -403,6 +427,8 @@ function AdvancedFilterModal({ open, draft, onChange, onApply, onCancel, onReset
           borderRadius: 14,
           boxShadow: "0 20px 60px rgba(0,0,0,0.3)",
           overflow: "hidden",
+          // Fits the window: the header and footer stay put, only the form scrolls.
+          maxHeight: "calc(100vh - 40px)", display: "flex", flexDirection: "column",
         }}>
         {/* Header */}
         <div style={{
@@ -423,12 +449,12 @@ function AdvancedFilterModal({ open, draft, onChange, onApply, onCancel, onReset
         </div>
 
         {/* Body */}
-        <div style={{ padding: "18px 20px", maxHeight: "70vh", overflowY: "auto" }}>
+        <div style={{ padding: "18px 20px", flex: "1 1 auto", minHeight: 0, overflowY: "auto" }}>
           <div style={{
             fontSize: "0.62rem", fontWeight: 800, textTransform: "uppercase",
             letterSpacing: "0.06em", color: colors.textTertiary, marginBottom: 12,
           }}>
-            Step &amp; Handler
+            Step, Handler &amp; Recommendation
           </div>
           <div style={{
             display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 12,
@@ -460,8 +486,21 @@ function AdvancedFilterModal({ open, draft, onChange, onApply, onCancel, onReset
                 {holderOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             </div>
+            <div>
+              <label style={advLabelSt(colors)}>Recommendation</label>
+              <select
+                value={draft.recommendation}
+                disabled={recOptions == null}
+                onChange={(e) => set("recommendation", e.target.value)}
+                style={{ ...advInputSt(colors), cursor: recOptions == null ? "wait" : "pointer" }}>
+                <option value="all">{recOptions == null ? "Loading…" : "All recommendations"}</option>
+                {(recOptions ?? []).map((o) => (
+                  <option key={o.value} value={o.value}>{o.value} ({o.count.toLocaleString()})</option>
+                ))}
+              </select>
+            </div>
             <div style={{ gridColumn: "1 / -1", fontSize: "0.7rem", color: colors.textTertiary, marginTop: -2 }}>
-              Shows applications whose open task is at that step and with that person right now. Pick a person to see everything they hold; add a step to narrow it.
+              Step &amp; person: applications whose open task is at that step and with that person right now. Recommendation: the latest recommendation shown in the Recommendation column — its counts follow the step and person you picked (all applications when none is picked).
             </div>
           </div>
 
@@ -873,6 +912,7 @@ export default function GMPQueuePage({ darkMode = false }) {
     ...(activeQuick.type_of_issuance && activeQuick.type_of_issuance !== "all" && { type_of_issuance: activeQuick.type_of_issuance }),
     ...(advFilters.current_step !== "all" && { current_step: advFilters.current_step }),
     ...(advFilters.holder_user_id && { holder_user_id: advFilters.holder_user_id }),
+    ...(advFilters.recommendation !== "all" && { recommendation: advFilters.recommendation }),
     ...(advFilters.related_dtn && { related_dtn: advFilters.related_dtn }),
     ...(advFilters.transaction_type !== "all" && { transaction_type: advFilters.transaction_type }),
     ...(advFilters.est_category !== "all" && { est_category: advFilters.est_category }),
