@@ -738,3 +738,19 @@ export const getCompletedSummary = async ({
     throw new Error(errorMessage);
   }
 };
+
+// GET /api/target_assignments/lead-assignments/all-teams/released-filter-options
+export const getReleasedFilterOptions = async () => {
+  try {
+    const response = await API.get(
+      "/target_assignments/lead-assignments/all-teams/released-filter-options"
+    );
+    return response.data;
+  } catch (error) {
+    const errorMessage =
+      error.response?.data?.detail ||
+      error.message ||
+      "Failed to fetch filter options";
+    throw new Error(errorMessage);
+  }
+};

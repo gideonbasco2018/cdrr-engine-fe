@@ -383,6 +383,7 @@ export default function MetricDetailModal({
 
     return {
       dtn: r.dtn ?? "N/A",
+      ltoEmail: r.lto_email ?? "N/A",
       oldDtn: r.old_rsn ?? "N/A",
       dateReceived: r.date_received_fdac ?? "N/A",
       typeOfLetter: r.entry_type ?? "N/A",
@@ -396,6 +397,7 @@ export default function MetricDetailModal({
     dtn: r.dtn ?? "N/A",
     ltoCompany: r.lto_company ?? "N/A",
     ltoAdd: r.lto_address ?? "N/A",
+    ltoEmail: r.lto_email ?? "N/A",
     secpa: r.secpa ?? "N/A",
     appType: r.app_type ?? "N/A",
     regNo: r.reg_no ?? "N/A",
@@ -1121,6 +1123,7 @@ export default function MetricDetailModal({
                       { label: "#", align: "center", width: 40 },
                       { label: "DTN", align: "left", sortable: true },
                       { label: "Company", align: "left" },
+                      { label: "Email", align: "left" },
                       { label: "Brand Name", align: "left" },
                       { label: "Generic Name", align: "left" },
                       { label: "Entry Type", align: "left" },
@@ -1278,6 +1281,28 @@ export default function MetricDetailModal({
                             {row.lto_company || "—"}
                           </span>
                         </td>
+                        <td
+                          style={{
+                            padding: "9px 12px",
+                            color: ui.textSub,
+                            borderBottom: border,
+                            maxWidth: 220,
+                          }}
+                        >
+                          <span
+                            title={row.lto_email || ""}
+                            style={{
+                              display: "block",
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              whiteSpace: "nowrap",
+                              fontSize: "0.76rem",
+                            }}
+                          >
+                            {row.lto_email || "—"}
+                          </span>
+                        </td>
+
                         <td
                           style={{
                             padding: "9px 12px",
