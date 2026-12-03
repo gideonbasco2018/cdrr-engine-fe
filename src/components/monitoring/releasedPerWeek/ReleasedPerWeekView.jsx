@@ -15,6 +15,7 @@ import {
   getReleasedTasks,
   getCompletedTasks,
   getCompletedSummary,
+  getReleasedFilterOptions,
 } from "../../../api/targetAssignments";
 import { getUploadReports } from "../../../api/reports.js";
 import { mapDataItem } from "../../reports/utils.js";
@@ -284,7 +285,14 @@ function RankBars({ title, items, selected, onToggle, colors, go }) {
 }
 // Month calendar with the number of finished logs per day (badge).
 // Clicking a day filters the table to that day; click again to clear.
-function DayCalendar({ dailyCounts, selected, onSelect, colors }) {
+function DayCalendar({
+  dailyCounts,
+  selected,
+  onSelect,
+  colors,
+  title = "By completed date",
+  unit = "finished",
+}) {
   const counts = useMemo(
     () => new Map((dailyCounts || []).map((d) => [d.day, d.count])),
     [dailyCounts],
@@ -362,7 +370,7 @@ function DayCalendar({ dailyCounts, selected, onSelect, colors }) {
             color: colors.textTertiary,
           }}
         >
-          By completed date
+          {title}
         </span>
         <span
           style={{
@@ -441,7 +449,7 @@ function DayCalendar({ dailyCounts, selected, onSelect, colors }) {
               type="button"
               disabled={!n}
               onClick={() => onSelect(k)}
-              title={n ? `${k}: ${n} finished` : k}
+              title={n ? `${k}: ${n} ${unit}` : k}
               style={{
                 position: "relative",
                 height: 38,
@@ -512,6 +520,116 @@ function DayCalendar({ dailyCounts, selected, onSelect, colors }) {
     </div>
   );
 }
+
+// Date shown in the table: completed date or released date
+const rowDay = (t, isCompleted) =>
+  String((isCompleted ? t.completed_at : t.released_at) || "").slice(0, 10);
+
+// Sidebar table: count per user, highest first, with the overall total
+function UserSummary({ rows, isCompleted, loading, day, colors }) {
+  const people = useMemo(() => {
+    const map = new Map();
+    for (const t of rows) {
+      const id = (isCompleted ? t.user_id : t.evaluator_id) ?? "none";
+      const name = (isCompleted ? t.user_name : t.evaluator_name) || "Unknown";
+      if (!map.has(id)) map.set(id, { id, name, count: 0, dtns: new Set() });
+      const p = map.get(id);
+      p.count += 1;
+      p.dtns.add(String(t.dtn));
+    }
+    return [...map.values()].sort(
+      (a, b) => b.count - a.count || a.name.localeCompare(b.name),
+    );
+  }, [rows, isCompleted]);
+
+  const uniqueDtns = new Set(rows.map((t) => String(t.dtn))).size;
+  const cell = {
+    padding: "5px 6px",
+    borderBottom: `1px solid ${colors.cardBorder}`,
+    textAlign: "left",
+  };
+  const num = { ...cell, textAlign: "right", whiteSpace: "nowrap" };
+  const totalCell = {
+    fontWeight: 800,
+    color: colors.headText,
+    background: colors.headBg,
+  };
+
+  return (
+    <div>
+      <div
+        style={{
+          fontSize: "0.68rem",
+          fontWeight: 700,
+          textTransform: "uppercase",
+          letterSpacing: "0.03em",
+          color: colors.textTertiary,
+          marginBottom: 8,
+        }}
+      >
+        Summary per user{day ? ` · ${day}` : ""}
+      </div>
+
+      {loading ? (
+        <div style={{ fontSize: "0.74rem", color: colors.textTertiary }}>
+          Loading…
+        </div>
+      ) : people.length === 0 ? (
+        <div style={{ fontSize: "0.74rem", color: colors.textTertiary }}>
+          No data.
+        </div>
+      ) : (
+        <table
+          style={{
+            width: "100%",
+            borderCollapse: "collapse",
+            fontSize: "0.72rem",
+            color: colors.textSecondary,
+          }}
+        >
+          <thead>
+            <tr style={{ color: colors.textPrimary }}>
+              <th style={cell}>#</th>
+              <th style={cell}>User</th>
+              <th style={num}>{isCompleted ? "Logs" : "Released"}</th>
+              {isCompleted && <th style={num}>DTNs</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {people.map((p, i) => (
+              <tr key={p.id}>
+                <td style={cell}>{i + 1}</td>
+                <td style={cell}>{p.name}</td>
+                <td
+                  style={{
+                    ...num,
+                    fontWeight: 800,
+                    color: colors.textPrimary,
+                  }}
+                >
+                  {p.count}
+                </td>
+                {isCompleted && <td style={num}>{p.dtns.size}</td>}
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colSpan={2} style={{ ...cell, ...totalCell }}>
+                Total
+              </td>
+              <td style={{ ...num, ...totalCell }}>{rows.length}</td>
+              {isCompleted && (
+                <td style={{ ...num, ...totalCell }}>{uniqueDtns}</td>
+              )}
+            </tr>
+          </tfoot>
+        </table>
+      )}
+    </div>
+  );
+}
+
 // ══════════════════════════════════════════════════════════════════
 // Popup: applications behind a clicked number
 //   drill = { mode?: "completed", weekStart?, evaluatorId?, evaluatorName?,
@@ -532,9 +650,9 @@ function ReleasedModal({
   const debouncedSearch = useDebouncedValue(search, 350);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
-  const [rows, setRows] = useState([]);
-  const [total, setTotal] = useState(0);
-  const [totalPages, setTotalPages] = useState(0);
+  const [serverRows, setServerRows] = useState([]);
+  const [serverTotal, setServerTotal] = useState(0);
+  const [serverPages, setServerPages] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [exporting, setExporting] = useState(false);
@@ -550,6 +668,37 @@ function ReleasedModal({
   const stepParam = stepSel.join("|");
   const [summary, setSummary] = useState(null);
   const [summaryLoading, setSummaryLoading] = useState(false);
+
+  // every row in scope (no day filter): used by the calendar and summary
+  const [allRows, setAllRows] = useState([]);
+  const [allLoading, setAllLoading] = useState(true);
+
+  const dayRows = useMemo(
+    () =>
+      daySel
+        ? allRows.filter((t) => rowDay(t, isCompleted) === daySel)
+        : allRows,
+    [allRows, daySel, isCompleted],
+  );
+
+  const releasedDailyCounts = useMemo(() => {
+    const m = new Map();
+    for (const t of allRows) {
+      const d = rowDay(t, false);
+      m.set(d, (m.get(d) || 0) + 1);
+    }
+    return [...m].map(([day, count]) => ({ day, count }));
+  }, [allRows]);
+
+  // the released endpoint has no day filter, so paginate that case here
+  const useLocalPage = !isCompleted && !!daySel;
+  const rows = useLocalPage
+    ? dayRows.slice((page - 1) * pageSize, page * pageSize)
+    : serverRows;
+  const total = useLocalPage ? dayRows.length : serverTotal;
+  const totalPages = useLocalPage
+    ? Math.ceil(dayRows.length / pageSize)
+    : serverPages;
 
   // Duplicate-DTN highlight (completed mode)
   const [highlightDup, setHighlightDup] = useState(false);
@@ -625,9 +774,9 @@ function ReleasedModal({
           dtn: debouncedSearch,
         });
         if (cancelled) return;
-        setRows(res.data);
-        setTotal(res.total);
-        setTotalPages(res.total_pages);
+        setServerRows(res.data);
+        setServerTotal(res.total);
+        setServerPages(res.total_pages);
       } catch (err) {
         if (!cancelled) setError(err.message);
       } finally {
@@ -639,6 +788,29 @@ function ReleasedModal({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drill, page, pageSize, debouncedSearch, actionParam, stepParam, daySel]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setAllLoading(true);
+    fetchAllPages(fetchPage, {
+      ...baseParams,
+      day: undefined,
+      dtn: debouncedSearch,
+    })
+      .then((all) => {
+        if (!cancelled) setAllRows(all);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.message);
+      })
+      .finally(() => {
+        if (!cancelled) setAllLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drill, debouncedSearch, actionParam, stepParam]);
 
   // Graph data (completed mode)
   useEffect(() => {
@@ -673,10 +845,12 @@ function ReleasedModal({
     setError(null);
     try {
       const XLSX = await import("xlsx");
-      const all = await fetchAllPages(fetchPage, {
-        ...baseParams,
-        dtn: debouncedSearch,
-      });
+      const all = useLocalPage
+        ? dayRows
+        : await fetchAllPages(fetchPage, {
+            ...baseParams,
+            dtn: debouncedSearch,
+          });
       if (all.length === 0) {
         setError("Nothing to export.");
         return;
@@ -793,7 +967,7 @@ function ReleasedModal({
           background: colors.cardBg,
           border: `1px solid ${colors.cardBorder}`,
           borderRadius: 12,
-          width: isCompleted ? 1500 : 1300,
+          width: 1600,
           maxWidth: "96vw",
           maxHeight: "85vh",
           display: "flex",
@@ -1313,6 +1487,54 @@ function ReleasedModal({
                 }}
                 colors={colors}
               />
+              <UserSummary
+                rows={dayRows}
+                isCompleted
+                loading={allLoading}
+                day={daySel}
+                colors={colors}
+              />
+            </aside>
+          )}
+
+          {!isCompleted && (
+            <aside
+              style={{
+                width: 300,
+                flexShrink: 0,
+                overflowY: "auto",
+                borderLeft: `1px solid ${colors.cardBorder}`,
+                padding: "0.8rem 0.9rem",
+                background: colors.pageBg,
+              }}
+            >
+              {allLoading && allRows.length === 0 && (
+                <div
+                  style={{ fontSize: "0.74rem", color: colors.textTertiary }}
+                >
+                  Loading…
+                </div>
+              )}
+              <DayCalendar
+                title="By released date"
+                unit="released"
+                dailyCounts={releasedDailyCounts}
+                selected={daySel}
+                onSelect={(d) => {
+                  setDaySel((prev) => (prev === d ? null : d));
+                  setPage(1);
+                }}
+                colors={colors}
+              />
+              <div style={{ marginTop: "1.3rem" }}>
+                <UserSummary
+                  rows={dayRows}
+                  isCompleted={false}
+                  loading={allLoading}
+                  day={daySel}
+                  colors={colors}
+                />
+              </div>
             </aside>
           )}
         </div>
@@ -1396,6 +1618,140 @@ function ReleasedModal({
   );
 }
 
+// Loading styles shared by the skeleton and the refresh bar
+const LOADING_CSS = `
+@keyframes rpwSpin { to { transform: rotate(360deg); } }
+@keyframes rpwShimmer { to { background-position: -200% 0; } }
+@keyframes rpwSlide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(350%); }
+}
+`;
+
+// Thin moving bar, shown while old data is still on screen
+function LoadingBar({ colors }) {
+  return (
+    <div
+      role="progressbar"
+      aria-label="Refreshing data"
+      style={{
+        height: 3,
+        borderRadius: 3,
+        overflow: "hidden",
+        background: colors.rowHover,
+      }}
+    >
+      <style>{LOADING_CSS}</style>
+      <div
+        style={{
+          width: "30%",
+          height: "100%",
+          background: colors.accent,
+          animation: "rpwSlide 1.2s ease-in-out infinite",
+        }}
+      />
+    </div>
+  );
+}
+
+// First load: placeholder shaped like the real report
+function LoadingSkeleton({ colors, weeks }) {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setSeconds((s) => s + 1), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  const card = {
+    background: colors.cardBg,
+    border: `1px solid ${colors.cardBorder}`,
+    borderRadius: 12,
+    padding: "0.8rem 1rem",
+  };
+  const bone = (width, height, delay = 0) => (
+    <div
+      style={{
+        width,
+        height,
+        borderRadius: 6,
+        background: `linear-gradient(90deg, ${colors.rowHover} 25%, ${colors.cardBorder} 50%, ${colors.rowHover} 75%)`,
+        backgroundSize: "200% 100%",
+        animation: `rpwShimmer 1.4s linear ${delay}s infinite`,
+      }}
+    />
+  );
+
+  return (
+    <div
+      role="status"
+      style={{ display: "flex", flexDirection: "column", gap: "0.9rem" }}
+    >
+      <style>{LOADING_CSS}</style>
+
+      {/* Spinner + message */}
+      <div style={{ ...card, display: "flex", alignItems: "center", gap: 12 }}>
+        <div
+          style={{
+            width: 26,
+            height: 26,
+            flexShrink: 0,
+            borderRadius: "50%",
+            border: `3px solid ${colors.cardBorder}`,
+            borderTopColor: colors.accent,
+            animation: "rpwSpin 0.8s linear infinite",
+          }}
+        />
+        <div>
+          <div
+            style={{
+              fontSize: "0.85rem",
+              fontWeight: 700,
+              color: colors.textPrimary,
+            }}
+          >
+            Loading released per week…
+          </div>
+          <div style={{ fontSize: "0.72rem", color: colors.textTertiary }}>
+            Last {weeks} weeks · {seconds}s elapsed
+          </div>
+        </div>
+      </div>
+
+      {/* KPI tiles */}
+      <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} style={{ ...card, flex: "1 1 180px" }}>
+            {bone("50%", 10, i * 0.1)}
+            <div style={{ margin: "10px 0" }}>{bone("35%", 26, i * 0.1)}</div>
+            {bone("65%", 9, i * 0.1)}
+          </div>
+        ))}
+      </div>
+
+      {/* Week cards */}
+      <div style={{ ...card, display: "flex", gap: 10, overflow: "hidden" }}>
+        {Array.from({ length: Math.min(weeks, 12) }, (_, i) => (
+          <div key={i} style={{ flex: "0 0 118px" }}>
+            {bone("100%", 72, i * 0.07)}
+          </div>
+        ))}
+      </div>
+
+      {/* Table rows */}
+      <div
+        style={{ ...card, display: "flex", flexDirection: "column", gap: 10 }}
+      >
+        {bone("100%", 30)}
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} style={{ display: "flex", gap: 12 }}>
+            {bone(220, 18, i * 0.1)}
+            <div style={{ flex: 1 }}>{bone("100%", 18, i * 0.1)}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 // ══════════════════════════════════════════════════════════════════
 // MAIN
 // ══════════════════════════════════════════════════════════════════
@@ -1439,6 +1795,25 @@ export default function ReleasedPerWeekView({ darkMode }) {
   // nothing is fetched until the Search button is clicked once
   const [hasSearched, setHasSearched] = useState(false);
   const [error, setError] = useState(null);
+  // dropdown options are loaded on mount, independent of Search
+  const [filterOptions, setFilterOptions] = useState({
+    app_types: [],
+    entry_types: [],
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    getReleasedFilterOptions()
+      .then((res) => {
+        if (!cancelled) setFilterOptions(res);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.message);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [exporting, setExporting] = useState(false);
   const [drill, setDrill] = useState(null);
   const [go, setGo] = useState(false);
@@ -1786,7 +2161,7 @@ export default function ReleasedPerWeekView({ darkMode }) {
           <MultiSelectWithAll
             allLabel="All app types"
             noun="app types"
-            options={(data?.app_types || []).map((t) => ({
+            options={filterOptions.app_types.map((t) => ({
               value: t,
               label: t,
             }))}
@@ -1798,7 +2173,7 @@ export default function ReleasedPerWeekView({ darkMode }) {
           <MultiSelectWithAll
             allLabel="All entry types"
             noun="entry types"
-            options={(data?.entry_types || []).map((t) => ({
+            options={filterOptions.entry_types.map((t) => ({
               value: t,
               label: t,
             }))}
@@ -1853,6 +2228,8 @@ export default function ReleasedPerWeekView({ darkMode }) {
         <div style={{ color: colors.bad, fontSize: "0.8rem" }}>⚠️ {error}</div>
       )}
 
+      {loading && data && <LoadingBar colors={colors} />}
+
       {!hasSearched ? (
         <div
           style={{
@@ -1864,15 +2241,7 @@ export default function ReleasedPerWeekView({ darkMode }) {
           Choose your filters, then click Search to load the data.
         </div>
       ) : loading && !data ? (
-        <div
-          style={{
-            padding: "2rem",
-            textAlign: "center",
-            color: colors.textTertiary,
-          }}
-        >
-          Loading released per week…
-        </div>
+        <LoadingSkeleton colors={colors} weeks={weeks} />
       ) : (
         data && (
           <>
