@@ -31,6 +31,7 @@ export const COLUMNS = [
   { key: "decision",                      label: "Decision",                                  width: 110 },
   { key: "status",                        label: "Status",                                    width: 120, isStatus: true },
   { key: "evaluator",                     label: "Evaluator",                                 width: 140 },
+  { key: "recommendation",                label: "Recommendation",                            width: 180 },
   { key: "released_date",                 label: "Released Date",                             width: 110 },
   { key: "processed_time",                label: "Processed Time",                            width: 120 },
   { key: "end_date",                      label: "End Date",                                  width: 110 },
@@ -130,6 +131,23 @@ function getEffectiveStatus(row) {
   if (raw && GMP_TERMINAL_STATUSES.has(raw)) return row.status;
   if (row.current_step) return "IN PROGRESS";
   return row.status;
+}
+
+// The latest recommendation on the application (what the last step picked, e.g.
+// the Checker's "For Approval"), with the step that gave it underneath. Same
+// wording as the Recommendation column on the Tasks page.
+function RecommendationCell({ value, by, colors }) {
+  if (!value) return <span style={{ color: "#94a3b8" }}>—</span>;
+  return (
+    <div title={by ? `${value} — from ${by}` : value} style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", gap: 2 }}>
+      <span style={{
+        fontSize: "0.68rem", fontWeight: 600, padding: "3px 9px", borderRadius: 6,
+        background: "rgba(99,102,241,0.12)", color: "#6366f1",
+        display: "inline-block", maxWidth: "100%", whiteSpace: "normal", lineHeight: 1.3,
+      }}>{value}</span>
+      {by && <span style={{ fontSize: "0.62rem", color: colors.textTertiary }}>from {by}</span>}
+    </div>
+  );
 }
 
 function DtnPill({ value }) {
@@ -592,6 +610,7 @@ export default function QueueTable({
                     const hasSiblings = r.all_issuances && r.all_issuances.length > 0;
                     if (col.key === "dtn") cell = <td key={col.key} style={rowTdSt}><DtnPill value={val} /></td>;
                     else if (col.key === "related_dtn") cell = <td key={col.key} style={rowTdSt}><DtnPill value={val} /></td>;
+                    else if (col.key === "recommendation") cell = <td key={col.key} style={rowTdSt}><RecommendationCell value={val} by={r.recommendation_by} colors={colors} /></td>;
                     else if (col.key === "documents") cell = <td key={col.key} style={rowTdSt}><DocumentsButton count={r.document_count ?? 0} onClick={() => onOpenDocuments?.(r)} colors={colors} darkMode={darkMode} /></td>;
                     else if (col.key === "reference_no") {
                       cell = (

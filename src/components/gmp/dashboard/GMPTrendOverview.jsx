@@ -1,11 +1,11 @@
 // src/components/gmp/dashboard/GMPTrendOverview.jsx
 // FGMP's Trend Overview — same smooth-line look as CPR's, with its own Year and
-// Month pickers. The lines have one point per DAY (the records received that
-// day, split by where they stand now); the hover works per MONTH — a shaded
-// band over the month and a tooltip with its totals. With a single month
-// picked there is nothing to group, so the hover goes back to day by day.
+// Month pickers. The lines have one point per MONTH (the number of applications
+// received that month, split by where they stand now), so the numbers on the
+// left axis are the same kind of number the hover shows. With a single month
+// picked there is nothing to group, so it goes back to one point per day.
 // Interactive:
-//   • hover         — the month under the cursor: band + tooltip of its totals
+//   • hover         — the month under the cursor: tooltip of its totals
 //   • legend        — click a name to hide / show that line (the scale re-fits)
 //   • click a month — zooms in: All years → that year, a year → that month
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -120,25 +120,31 @@ export default function GMPTrendOverview({ ui, darkMode, years, pageYear, pageMo
     return out;
   }, [data, oneMonth]);
   const canZoom = !oneMonth && (groups?.length ?? 0) > 1;
-  const hovGroup = groups && hov != null ? groups.find((g) => hov >= g.start && hov <= g.end) : null;
+
+  // What is drawn: one point per month (its totals), or one per day for a single month.
+  const plot = useMemo(
+    () => (groups ? groups.map((g) => ({ label: g.label, key: g.key, ...g.totals })) : data),
+    [groups, data],
+  );
+  const hovGroup = groups && hov != null ? groups[hov] : null;
 
   const shown = SERIES.filter((s) => !hidden[s.key]);
   const tickStep = useMemo(
-    () => niceStep(Math.max(...data.flatMap((d) => shown.map((s) => d[s.key] ?? 0)), 1)),
-    [data, hidden], // eslint-disable-line react-hooks/exhaustive-deps
+    () => niceStep(Math.max(...plot.flatMap((d) => shown.map((s) => d[s.key] ?? 0)), 1)),
+    [plot, hidden], // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const toX = (i) => PAD.left + (data.length > 1 ? (i / (data.length - 1)) * cW : cW / 2);
+  const toX = (i) => PAD.left + (plot.length > 1 ? (i / (plot.length - 1)) * cW : cW / 2);
   const maxVal = tickStep * 4;
   const toY = (v) => PAD.top + cH - (v / maxVal) * cH;
   const yticks = [0, 1, 2, 3, 4].map((i) => i * tickStep);
 
   const handleMove = (e) => {
     const el = svgRef.current;
-    if (!el || !data.length) return;
+    if (!el || !plot.length) return;
     const rect = el.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width) * W;
-    const idx = data.length > 1 ? Math.round(((x - PAD.left) / cW) * (data.length - 1)) : 0;
-    setHov(Math.max(0, Math.min(data.length - 1, idx)));
+    const idx = plot.length > 1 ? Math.round(((x - PAD.left) / cW) * (plot.length - 1)) : 0;
+    setHov(Math.max(0, Math.min(plot.length - 1, idx)));
   };
 
   const toggle = (key) => setHidden((h) => {
@@ -175,10 +181,9 @@ export default function GMPTrendOverview({ ui, darkMode, years, pageYear, pageMo
     </div>
   );
 
-  // Where the hover sits: the middle of the month's band, or the day itself.
-  const stepX = data.length > 1 ? cW / (data.length - 1) : cW;
-  const hovX = hovGroup ? (toX(hovGroup.start) + toX(hovGroup.end)) / 2 : hov != null ? toX(hov) : 0;
-  const tip = hovGroup ? { label: hovGroup.label, values: hovGroup.totals } : hov != null && data[hov] ? { label: data[hov].label, values: data[hov] } : null;
+  // Where the hover sits: on the month's (or the day's) point.
+  const hovX = hov != null ? toX(hov) : 0;
+  const tip = hov != null && plot[hov] ? { label: plot[hov].label, values: plot[hov] } : null;
   const tipLeft = hovX > W * 0.62;
   const gridCol = darkMode ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)";
 
@@ -186,7 +191,7 @@ export default function GMPTrendOverview({ ui, darkMode, years, pageYear, pageMo
     <GMPSectionCard
       title="Trend Overview"
       icon="📈"
-      subtitle="Grouped by day"
+      subtitle={oneMonth ? "Applications per day" : "Applications per month"}
       action={select}
       ui={ui}
       darkMode={darkMode}
@@ -234,21 +239,25 @@ export default function GMPTrendOverview({ ui, darkMode, years, pageYear, pageMo
                 ))}
 
                 {shown.map((s) => {
-                  const pts = data.map((d, i) => [toX(i), toY(d[s.key] ?? 0)]);
+                  const pts = plot.map((d, i) => [toX(i), toY(d[s.key] ?? 0)]);
                   return pts.length > 1 ? (
-                    <path key={`${s.key}-${year}-${month}`} className="gmp-draw" pathLength={1} d={smoothPath(pts)} fill="none" stroke={s.color} strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" />
+                    <g key={`${s.key}-${year}-${month}`}>
+                      <path className="gmp-draw" pathLength={1} d={smoothPath(pts)} fill="none" stroke={s.color} strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" />
+                      {/* A dot on every month, so each one reads as a count. */}
+                      {groups && pts.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={3} fill={ui.cardBg} stroke={s.color} strokeWidth={1.6} />)}
+                    </g>
                   ) : (
                     <circle key={s.key} cx={pts[0][0]} cy={pts[0][1]} r={4} fill={s.color} />
                   );
                 })}
 
                 {groups ? groups.map((g, gi) => {
-                  // One label per month, centred under it (thinned out if there are many).
+                  // One label per month, under its point (thinned out if there are many).
                   const every = Math.ceil(groups.length / 12);
-                  if (groups.length > 12 && gi % every !== 0 && hovGroup !== g) return null;
-                  const on = hovGroup === g;
+                  if (groups.length > 12 && gi % every !== 0 && hov !== gi) return null;
+                  const on = hov === gi;
                   return (
-                    <text key={g.key} x={(toX(g.start) + toX(g.end)) / 2} y={H - 6} textAnchor="middle" fill={on ? ui.textPrimary : ui.textMuted} fontSize={9} fontWeight={on ? 700 : 500}>
+                    <text key={g.key} x={toX(gi)} y={H - 6} textAnchor="middle" fill={on ? ui.textPrimary : ui.textMuted} fontSize={9} fontWeight={on ? 700 : 500}>
                       {g.label}
                     </text>
                   );
@@ -265,16 +274,10 @@ export default function GMPTrendOverview({ ui, darkMode, years, pageYear, pageMo
 
                 {tip && (
                   <g pointerEvents="none">
-                    {hovGroup ? (
-                      <rect x={toX(hovGroup.start) - stepX / 2} y={PAD.top} width={toX(hovGroup.end) - toX(hovGroup.start) + stepX} height={cH} fill={ui.textMuted} opacity={0.09} rx={4} />
-                    ) : (
-                      <>
-                        <line x1={hovX} y1={PAD.top} x2={hovX} y2={PAD.top + cH} stroke={ui.textMuted} strokeWidth={1} strokeDasharray="3 3" opacity={0.5} />
-                        {shown.map((s) => (
-                          <circle key={s.key} cx={hovX} cy={toY(tip.values[s.key] ?? 0)} r={4.5} fill={s.color} stroke={ui.cardBg} strokeWidth={2} />
-                        ))}
-                      </>
-                    )}
+                    <line x1={hovX} y1={PAD.top} x2={hovX} y2={PAD.top + cH} stroke={ui.textMuted} strokeWidth={1} strokeDasharray="3 3" opacity={0.5} />
+                    {shown.map((s) => (
+                      <circle key={s.key} cx={hovX} cy={toY(tip.values[s.key] ?? 0)} r={4.5} fill={s.color} stroke={ui.cardBg} strokeWidth={2} />
+                    ))}
                     {(() => {
                       const bw = 136, bh = 24 + shown.length * 17;
                       const bx = Math.max(PAD.left, Math.min(W - PAD.right - bw, tipLeft ? hovX - bw - 12 : hovX + 12));

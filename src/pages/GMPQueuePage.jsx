@@ -2,7 +2,7 @@
 // GMP Queue — Decker view. Owns all state, data fetching, and modals.
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
-import { getGMPRecords, getGMPFilterCounts, downloadGMPTemplate, exportFilteredGMPRecords } from "../api/gmp";
+import { getGMPRecords, getGMPFilterCounts, getGMPStepHolders, downloadGMPTemplate, exportFilteredGMPRecords } from "../api/gmp";
 import { getColorScheme } from "../components/gmp/shared/colorScheme";
 import { TopTabs, QuickFilterSidebar } from "../components/gmp/queue/QueueFilters";
 import QueueTable, { COLUMNS as GMP_QUEUE_COLUMNS } from "../components/gmp/queue/QueueTable";
@@ -16,6 +16,7 @@ import FieldAuditModal from "../components/gmp/tasks/FieldAuditModal";
 import DoctrackModal from "../components/reports/actions/DoctrackModal";
 import GMPReassignmentModal from "../components/gmp/queue/GMPReassignmentModal";
 import GMPRerouteModal from "../components/gmp/queue/GMPRerouteModal";
+import GMPBulkReassignModal from "../components/gmp/queue/GMPBulkReassignModal";
 import GMPApplicationInfoModal from "../components/gmp/queue/GMPApplicationInfoModal";
 import GMPDocumentsModal from "../components/gmp/queue/GMPDocumentsModal";
 import AnimatedPopup from "../components/gmp/shared/AnimatedPopup";
@@ -27,7 +28,7 @@ import {
   generateGMPTransmittalExcel,
   generateGMPTransmittal,
 } from "../components/tasks/DataTable/TransmittalGenerator";
-import { FONT } from "../components/gmp/shared/constants";
+import { FONT, GMP_STEPS } from "../components/gmp/shared/constants";
 import { getCurrentUser } from "../api/auth";
 
 const ACCENT = "#6366f1";
@@ -50,7 +51,7 @@ function userInAllowedGroups(user, allowedNames) {
 // (see the visibleColumns initializer). Move a key out of NEW once everyone has
 // had a release cycle to see it.
 const GMP_QUEUE_COL_KEYS = GMP_QUEUE_COLUMNS.map((c) => c.key);
-const GMP_QUEUE_NEW_COL_KEYS = ["status_timeline", "evaluator", "documents"];
+const GMP_QUEUE_NEW_COL_KEYS = ["status_timeline", "evaluator", "documents", "recommendation"];
 
 // Default queue sort — also what "reset sort" (QueueTable's ✕ next to the
 // active sort arrow) returns to.
@@ -67,6 +68,9 @@ const DBL_CLICK_OPTIONS = [
 ];
 
 const ADV_DEFAULTS = {
+  // Who has it now: the step it is at, and the person holding that open task
+  // (id + the name to show on the chip).
+  current_step: "all", holder_user_id: "", holder_label: "",
   related_dtn: "", transaction_type: "all", est_category: "all", type_of_issuance: "all", lto_company: "",
   uploaded_by: "", upload_date_from: "", upload_date_to: "",
   date_received_from: "", date_received_to: "",
@@ -88,6 +92,7 @@ const QUICK_LABEL_MAP = {
 };
 
 const ADV_LABEL_MAP = {
+  current_step: "Current Step", holder_user_id: "Held by",
   related_dtn: "Related DTN", transaction_type: "Entry Type", est_category: "Est. Category",
   type_of_issuance: "Issuance Type",
   lto_company: "LTO Company", uploaded_by: "Uploaded By",
@@ -172,6 +177,8 @@ function mapGMPRecord(r) {
     uploaded_date:                dateWithTime(r.GMP_DATE_EXCEL_UPLOAD),
     uploaded_by:                  r.GMP_USER_UPLOADER,
     evaluator:                   r.latest_evaluator,
+    recommendation:              r.latest_recommendation,
+    recommendation_by:           r.latest_recommendation_by,
     document_count:              r.document_count ?? 0,
     current_step:                r.GMP_CURRENT_STEP,
     is_decked:                   r.GMP_CURRENT_STEP !== null,
@@ -251,6 +258,19 @@ const advLabelSt = (colors) => ({
 });
 
 function AdvancedFilterModal({ open, draft, onChange, onApply, onCancel, onReset, sidebarFilters, colors, darkMode }) {
+  // People holding open tasks (for "Held by"), narrowed to the picked step.
+  const [holders, setHolders] = useState(null); // null = loading
+  const pickedStep = draft.current_step;
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    setHolders(null);
+    getGMPStepHolders(pickedStep !== "all" ? pickedStep : undefined)
+      .then((h) => { if (alive) setHolders(h ?? []); })
+      .catch(() => { if (alive) setHolders([]); });
+    return () => { alive = false; };
+  }, [open, pickedStep]);
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e) => { if (e.key === "Escape") onCancel(); };
@@ -268,6 +288,26 @@ function AdvancedFilterModal({ open, draft, onChange, onApply, onCancel, onReset
     const group = (sidebarFilters ?? []).find((g) => g.key === groupKey);
     return group ? group.items.filter((i) => i.value !== "all") : [];
   };
+
+  // One option per person (several steps are added together when no step is
+  // picked), with how many applications they hold right now.
+  const holderOptions = (() => {
+    const byUser = new Map();
+    (holders ?? []).forEach((h) => {
+      const cur = byUser.get(h.user_id) ?? { ...h, count: 0, steps: [] };
+      cur.count += h.count;
+      cur.steps.push(h.step);
+      byUser.set(h.user_id, cur);
+    });
+    return [...byUser.values()].map((h) => {
+      const name = [h.username, h.full_name, h.alias ? `(${h.alias})` : null].filter(Boolean).join(" · ");
+      return {
+        value: String(h.user_id), name,
+        label: `${name} — ${h.count.toLocaleString()} application${h.count === 1 ? "" : "s"}${pickedStep === "all" && h.steps.length ? ` · ${h.steps.join(", ")}` : ""}`,
+      };
+    });
+  })();
+  const holderGone = !!draft.holder_user_id && holders != null && !holderOptions.some((o) => o.value === String(draft.holder_user_id));
 
   const fields = [
     { key: "related_dtn",      label: "Related DTN",  type: "text",   placeholder: "Enter related DTN" },
@@ -388,6 +428,47 @@ function AdvancedFilterModal({ open, draft, onChange, onApply, onCancel, onReset
             fontSize: "0.62rem", fontWeight: 800, textTransform: "uppercase",
             letterSpacing: "0.06em", color: colors.textTertiary, marginBottom: 12,
           }}>
+            Step &amp; Handler
+          </div>
+          <div style={{
+            display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 12,
+            padding: "12px 14px", borderRadius: 10, marginBottom: 18,
+            background: darkMode ? "rgba(99,102,241,0.08)" : "#f5f6ff", border: `1px solid ${ACCENT}30`,
+          }}>
+            <div>
+              <label style={advLabelSt(colors)}>Current Step</label>
+              <select
+                value={draft.current_step}
+                onChange={(e) => onChange((prev) => ({ ...prev, current_step: e.target.value, holder_user_id: "", holder_label: "" }))}
+                style={{ ...advInputSt(colors), cursor: "pointer" }}>
+                <option value="all">All steps</option>
+                {GMP_STEPS.map((st) => <option key={st.id} value={st.id}>{st.icon} {st.label}</option>)}
+              </select>
+            </div>
+            <div>
+              <label style={advLabelSt(colors)}>Held by (who has it now)</label>
+              <select
+                value={draft.holder_user_id}
+                disabled={holders == null}
+                onChange={(e) => {
+                  const o = holderOptions.find((x) => x.value === e.target.value);
+                  onChange((prev) => ({ ...prev, holder_user_id: e.target.value, holder_label: o?.name ?? "" }));
+                }}
+                style={{ ...advInputSt(colors), cursor: holders == null ? "wait" : "pointer" }}>
+                <option value="">{holders == null ? "Loading…" : pickedStep === "all" ? "Anyone" : `Anyone at ${pickedStep}`}</option>
+                {holderGone && <option value={draft.holder_user_id}>{draft.holder_label || draft.holder_user_id} — holds none here</option>}
+                {holderOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            </div>
+            <div style={{ gridColumn: "1 / -1", fontSize: "0.7rem", color: colors.textTertiary, marginTop: -2 }}>
+              Shows applications whose open task is at that step and with that person right now. Pick a person to see everything they hold; add a step to narrow it.
+            </div>
+          </div>
+
+          <div style={{
+            fontSize: "0.62rem", fontWeight: 800, textTransform: "uppercase",
+            letterSpacing: "0.06em", color: colors.textTertiary, marginBottom: 12,
+          }}>
             General Filters
           </div>
           {renderFieldGrid(fields)}
@@ -491,8 +572,12 @@ function ActiveFiltersNotice({ activeQuick, advFilters, onRemoveQuick, onRemoveA
     .map(([key, val]) => ({ key, label: `${QUICK_LABEL_MAP[key] ?? key}: ${val}`, source: "quick" }));
 
   const advChips = Object.entries(advFilters)
-    .filter(([key, v]) => v && v !== ADV_DEFAULTS[key])
-    .map(([key, val]) => ({ key, label: `${ADV_LABEL_MAP[key] ?? key}: ${val}`, source: "adv" }));
+    .filter(([key, v]) => key !== "holder_label" && v && v !== ADV_DEFAULTS[key])
+    .map(([key, val]) => ({
+      key,
+      label: `${ADV_LABEL_MAP[key] ?? key}: ${key === "holder_user_id" ? (advFilters.holder_label || val) : val}`,
+      source: "adv",
+    }));
 
   const chips = [...quickChips, ...advChips];
   if (chips.length === 0) return null;
@@ -723,6 +808,7 @@ export default function GMPQueuePage({ darkMode = false }) {
   const [closeRows,    setCloseRows]    = useState(null);   // Close Task (Final)
   const [reassignRecord, setReassignRecord] = useState(null);
   const [rerouteRecord,  setRerouteRecord]  = useState(null);
+  const [bulkMove, setBulkMove] = useState(null);   // { mode: "reassign" | "reroute", rows } — bulk re-assign / re-route
   const [infoRecord, setInfoRecord] = useState(null);
   const [updateInfoRecord, setUpdateInfoRecord] = useState(null);
   const [docsRecord, setDocsRecord] = useState(null);
@@ -785,6 +871,8 @@ export default function GMPQueuePage({ darkMode = false }) {
     ...(activeQuick.est_category     && activeQuick.est_category     !== "all" && { est_category:     activeQuick.est_category }),
     ...(activeQuick.transaction_type && activeQuick.transaction_type !== "all" && { transaction_type: activeQuick.transaction_type }),
     ...(activeQuick.type_of_issuance && activeQuick.type_of_issuance !== "all" && { type_of_issuance: activeQuick.type_of_issuance }),
+    ...(advFilters.current_step !== "all" && { current_step: advFilters.current_step }),
+    ...(advFilters.holder_user_id && { holder_user_id: advFilters.holder_user_id }),
     ...(advFilters.related_dtn && { related_dtn: advFilters.related_dtn }),
     ...(advFilters.transaction_type !== "all" && { transaction_type: advFilters.transaction_type }),
     ...(advFilters.est_category !== "all" && { est_category: advFilters.est_category }),
@@ -933,7 +1021,7 @@ export default function GMPQueuePage({ darkMode = false }) {
 
   const removeQuickFilter = (key) => handleSidebarSelect(key, "all");
   const removeAdvFilter   = (key) => {
-    setAdvFilters((prev) => ({ ...prev, [key]: ADV_DEFAULTS[key] }));
+    setAdvFilters((prev) => ({ ...prev, [key]: ADV_DEFAULTS[key], ...(key === "holder_user_id" && { holder_label: "" }) }));
     setPage(1);
   };
   const clearAllFilters = () => {
@@ -1465,6 +1553,35 @@ export default function GMPQueuePage({ darkMode = false }) {
                 📄 Generate Transmittal
               </button>
               )}
+              {/* Bulk Re-assignment / Re-route — same people as the one-at-a-time
+                  actions in the row menu (canEditInfo). */}
+              {canEditInfo && [
+                { mode: "reassign", label: "🔄 Re-assign", from: "#7c3aed", to: "#6d28d9", glow: "124,58,237" },
+                { mode: "reroute",  label: "🔀 Re-route",  from: "#0891b2", to: "#0e7490", glow: "8,145,178" },
+              ].map((b) => (
+                <button
+                  key={b.mode}
+                  onClick={() => setBulkMove({ mode: b.mode, rows: rows.filter((r) => selected.includes(r.id)) })}
+                  style={{
+                    padding: "8px 18px", fontSize: "0.8rem", fontWeight: 700,
+                    fontFamily: FONT, borderRadius: 10, cursor: "pointer",
+                    border: "none",
+                    background: `linear-gradient(135deg,${b.from},${b.to})`,
+                    color: "#fff", display: "flex", alignItems: "center", gap: 7, whiteSpace: "nowrap",
+                    boxShadow: `0 3px 10px rgba(${b.glow},0.4)`,
+                    transition: "transform 0.12s, box-shadow 0.12s",
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.transform = "translateY(-1px)";
+                    e.currentTarget.style.boxShadow = `0 5px 14px rgba(${b.glow},0.5)`;
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.transform = "translateY(0)";
+                    e.currentTarget.style.boxShadow = `0 3px 10px rgba(${b.glow},0.4)`;
+                  }}>
+                  {b.label}
+                </button>
+              ))}
               {/* Close Task (Final) — permanently closes every reference of the
                   selected DTNs (FGMP's version of CPR's red button). */}
               <button
@@ -1585,6 +1702,16 @@ export default function GMPQueuePage({ darkMode = false }) {
           record={reassignRecord}
           onClose={() => setReassignRecord(null)}
           onSuccess={async () => { setReassignRecord(null); await fetchRecords(); }}
+          colors={colors} darkMode={darkMode}
+        />
+      )}
+      {bulkMove && (
+        <GMPBulkReassignModal
+          mode={bulkMove.mode}
+          records={bulkMove.rows}
+          onClose={() => setBulkMove(null)}
+          // Reload only when the result is dismissed; the ones that failed stay selected.
+          onDone={async (failedIds) => { setBulkMove(null); setSelected(failedIds ?? []); await Promise.all([fetchRecords(), loadFilterCounts()]); }}
           colors={colors} darkMode={darkMode}
         />
       )}

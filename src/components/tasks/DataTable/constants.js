@@ -81,7 +81,7 @@ export const DECISION_DOCTRACK_MAP = {
   "Endorsed to OD-Releasing": "Signed by CDRR Director, forwarded to OD-Releasing",
 
   // OD-Releasing — built dynamically from signed date (see BulkDeckModal)
-  "Stamped and Scanned, forwarded to ICTMD Records": "",
+  "Signed and Stamped, forwarded to ICTMD Records": "",
 
   // Releasing Officer
   "Released": "Stamped and Scanned, forwarded to ICTMD Records",
@@ -166,7 +166,7 @@ export const BULK_DECK_CONFIG = {
     modalTitle: "OD-Releasing — End Task",
     defaultDoctrack: "", // built dynamically from signed date
     requiresSignedDate: true,
-    availableDecisions: ["Stamped and Scanned, forwarded to ICTMD Records", "Signed and Scanned, forwarded to ICTMD Records",],
+    availableDecisions: ["Signed and Stamped, forwarded to ICTMD Records", "Signed, forwarded to ICTMD Records",],
     decisionDoctrackMap: DECISION_DOCTRACK_MAP,
   },
   "Releasing Officer": {

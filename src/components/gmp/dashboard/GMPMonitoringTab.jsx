@@ -6,7 +6,8 @@
 import { useState } from "react";
 import { FadeSlideIn } from "../../monitoring/analytics/KpiCard";
 import { GMPSectionCard } from "./GMPSectionCard";
-import { GMPKpiCard } from "./GMPKpiCard";
+import { GMPKpiTile } from "./GMPKpiCard";
+import GMPTrendOverview from "./GMPTrendOverview";
 import ApplicationMonitoringTable from "./ApplicationMonitoringTable";
 import GMPStepRecordsModal from "./GMPStepRecordsModal";
 import { SectionHeading, SkeletonBox } from "./gmpAnalyticsShared";
@@ -16,7 +17,7 @@ export default function GMPMonitoringTab({
   ui, darkMode, loading,
   kpiView, kpis, dtnKpis,
   workload, byStep, aging, nodKpis, summary, stepTiming,
-  year = "All", month = "All",
+  year = "All", month = "All", years = ["All"],
 }) {
   // The step whose applications are listed in the popup (null = closed).
   const [openStep, setOpenStep] = useState(null);
@@ -29,12 +30,18 @@ export default function GMPMonitoringTab({
           <div style={{ fontSize: "0.74rem", fontWeight: 600, color: ui.textMuted, marginBottom: 8 }}>
             By reference record — each issuance counted separately
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(128px, 1fr))", gap: 10, marginBottom: 16 }}>
-            {loading || !kpis.length
-              ? Array.from({ length: 5 }).map((_, i) => <SkeletonBox key={i} height={78} borderRadius={12} ui={ui} />)
-              : kpis.map((k, i) => (
-                  <GMPKpiCard key={k.label} icon={k.icon} label={k.label} value={k.value} sub={k.sub} sparkline={k.sparkline} sparkLabels={k.sparkLabels} sparkUnit={k.sparkUnit} delta={k.delta} color={k.color} ui={ui} animDelay={i * 60} />
-                ))}
+          {/* Tiles stacked on the left, the trend chart beside them (same layout as CPR Analytics). */}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 14, alignItems: "stretch", marginBottom: 16 }}>
+            <div style={{ flex: "0 0 190px", display: "flex", flexDirection: "column", gap: 10 }}>
+              {loading || !kpis.length
+                ? Array.from({ length: 5 }).map((_, i) => <SkeletonBox key={i} height={84} borderRadius={12} ui={ui} />)
+                : kpis.map((k, i) => (
+                    <GMPKpiTile key={k.label} icon={k.icon} label={k.label} value={k.value} sub={k.sub} color={k.color} ui={ui} animDelay={i * 60} />
+                  ))}
+            </div>
+            <div style={{ flex: "1 1 420px", minWidth: 0 }}>
+              <GMPTrendOverview ui={ui} darkMode={darkMode} years={years} pageYear={year} pageMonth={month} />
+            </div>
           </div>
         </>
       )}
@@ -44,11 +51,11 @@ export default function GMPMonitoringTab({
           <div style={{ fontSize: "0.74rem", fontWeight: 600, color: ui.textMuted, marginBottom: 8 }}>
             By DTN — "Completed" only once every issuance under it is terminal
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(128px, 1fr))", gap: 10, marginBottom: 16 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 10, marginBottom: 16 }}>
             {loading || !dtnKpis.length
-              ? Array.from({ length: 5 }).map((_, i) => <SkeletonBox key={i} height={78} borderRadius={12} ui={ui} />)
+              ? Array.from({ length: 5 }).map((_, i) => <SkeletonBox key={i} height={84} borderRadius={12} ui={ui} />)
               : dtnKpis.map((k, i) => (
-                  <GMPKpiCard key={k.label} icon={k.icon} label={k.label} value={k.value} sub={k.sub} color={k.color} ui={ui} animDelay={i * 60} />
+                  <GMPKpiTile key={k.label} icon={k.icon} label={k.label} value={k.value} sub={k.sub} color={k.color} ui={ui} animDelay={i * 60} />
                 ))}
           </div>
         </>
@@ -103,11 +110,11 @@ export default function GMPMonitoringTab({
       <div style={{ marginTop: 28 }}>
         <SectionHeading index={5} icon="📋" title="Compliance status" subtitle="Notice of Deficiency load, right now" ui={ui} />
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(128px, 1fr))", gap: 10 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 10 }}>
         {loading || !nodKpis.length
-          ? Array.from({ length: 4 }).map((_, i) => <SkeletonBox key={i} height={78} borderRadius={12} ui={ui} />)
+          ? Array.from({ length: 4 }).map((_, i) => <SkeletonBox key={i} height={84} borderRadius={12} ui={ui} />)
           : nodKpis.map((k, i) => (
-              <GMPKpiCard key={k.label} icon={k.icon} label={k.label} value={k.value} sub={k.sub} color={k.color} ui={ui} animDelay={i * 60} />
+              <GMPKpiTile key={k.label} icon={k.icon} label={k.label} value={k.value} sub={k.sub} color={k.color} ui={ui} animDelay={i * 60} />
             ))}
       </div>
     </div>

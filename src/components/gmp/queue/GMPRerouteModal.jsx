@@ -5,10 +5,11 @@ import { getUsersByGroup } from "../../../api/auth";
 import { getGMPRecordLogs, rerouteGMPStep } from "../../../api/gmp";
 import { GMP_STEPS, GMP_STEP_MAP, FONT } from "../shared/constants";
 
-const REASONS = [
+export const REROUTE_REASONS = [
   "Missing documents", "Incorrect classification", "Additional evaluation needed",
   "Compliance issue", "Director directive", "Applicant request", "System correction", "Others",
 ];
+const REASONS = REROUTE_REASONS;
 
 // Show a user the FGMP way: username, full name, alias — all keyed on id.
 function userLine(u) {
