@@ -25,6 +25,7 @@ import {
   getAnalyticsTrendRecords,
   getAnalyticsTrendTimeline,
   getAnalyticsCountryRecords,
+  getAnalyticsInProgressAsOf,
 } from "../../../api/analytics.js";
 
 import DoctrackModal from "../../reports/actions/DoctrackModal.jsx";
@@ -1333,6 +1334,184 @@ function RRTrendChart({ data, ui, darkMode, onPointClick }) {
   );
 }
 
+// ── In Progress comparison (2 controllable "as of" dates) ──
+function InProgressCompare({ year, ui, darkMode }) {
+  const today = new Date().toISOString().slice(0, 10);
+  const [baseDate, setBaseDate] = useState("2026-11-02");
+  const [cmpDate, setCmpDate] = useState(today);
+  const [res, setRes] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const line = darkMode ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.12)";
+  const invalid = !baseDate || !cmpDate || baseDate > cmpDate;
+
+  useEffect(() => {
+    if (invalid) {
+      setRes(null);
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    getAnalyticsInProgressAsOf({ year, date_a: baseDate, date_b: cmpDate })
+      .then((r) => !cancelled && setRes(r))
+      .catch(() => !cancelled && setRes(null))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [year, baseDate, cmpDate, invalid]);
+
+  const fmt = (d, withYear = true) =>
+    new Date(`${d}T00:00:00`).toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      ...(withYear ? { year: "numeric" } : {}),
+    });
+
+  const a = res?.a ?? 0;
+  const b = res?.b ?? 0;
+  const reduced = a - b;
+  const rate = a > 0 ? (reduced / a) * 100 : 0;
+  const good = reduced >= 0;
+
+  const dateSt = {
+    background: neuCardBg(darkMode),
+    border: `1px solid ${line}`,
+    borderRadius: 8,
+    padding: "4px 8px",
+    fontSize: "0.72rem",
+    color: ui.textPrimary,
+    outline: "none",
+    fontFamily: font,
+    colorScheme: darkMode ? "dark" : "light",
+  };
+  const th = {
+    padding: "8px 10px",
+    textAlign: "center",
+    fontSize: "0.65rem",
+    fontWeight: 700,
+    textTransform: "uppercase",
+    letterSpacing: "0.06em",
+    color: ui.textMuted,
+    border: `1px solid ${line}`,
+  };
+  const td = {
+    padding: "10px",
+    textAlign: "center",
+    fontSize: "0.95rem",
+    fontWeight: 800,
+    color: ui.textPrimary,
+    border: `1px solid ${line}`,
+  };
+  const sub = {
+    display: "block",
+    fontSize: "0.6rem",
+    fontWeight: 500,
+    textTransform: "none",
+    letterSpacing: 0,
+    marginTop: 2,
+  };
+
+  return (
+    <div style={{ padding: "10px 18px", borderBottom: `1px solid ${line}` }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          flexWrap: "wrap",
+          marginBottom: 8,
+          fontSize: "0.68rem",
+          color: ui.textMuted,
+        }}
+      >
+        <b style={{ textTransform: "uppercase", letterSpacing: "0.06em" }}>
+          In Progress as of
+        </b>
+        <input
+          type="date"
+          value={baseDate}
+          max={cmpDate || undefined}
+          onChange={(e) => setBaseDate(e.target.value)}
+          style={dateSt}
+        />
+        <span>vs</span>
+        <input
+          type="date"
+          value={cmpDate}
+          min={baseDate || undefined}
+          max={today}
+          onChange={(e) => setCmpDate(e.target.value)}
+          style={dateSt}
+        />
+        <button
+          onClick={() => setCmpDate(today)}
+          style={{ ...dateSt, cursor: "pointer" }}
+        >
+          Today
+        </button>
+        {invalid && (
+          <span style={{ color: "#e02020" }}>
+            Baseline must be on or before the compare date
+          </span>
+        )}
+      </div>
+
+      <table
+        style={{
+          width: "100%",
+          borderCollapse: "collapse",
+          opacity: loading ? 0.5 : 1,
+          transition: "opacity 0.2s",
+        }}
+      >
+        <thead>
+          <tr>
+            <th style={th}>Year</th>
+            <th style={th}>
+              In Progress
+              <span style={sub}>As of {baseDate ? fmt(baseDate) : "—"}</span>
+            </th>
+            <th style={th}>
+              In Progress
+              <span style={sub}>As of {cmpDate ? fmt(cmpDate) : "—"}</span>
+            </th>
+            <th style={th}>
+              Reduced
+              <span style={sub}>
+                {baseDate && cmpDate
+                  ? `${fmt(baseDate, false)} – ${fmt(cmpDate, false)}`
+                  : "—"}
+              </span>
+            </th>
+            <th style={th}>
+              Reduction Rate
+              <span style={sub}>
+                Reduced ÷ {baseDate ? fmt(baseDate, false) : "baseline"} × 100
+              </span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style={td}>{year}</td>
+            <td style={td}>{res ? a.toLocaleString() : "—"}</td>
+            <td style={td}>{res ? b.toLocaleString() : "—"}</td>
+            <td
+              style={{
+                ...td,
+                color: res ? (good ? "#36a420" : "#e02020") : ui.textPrimary,
+              }}
+            >
+              {res ? reduced.toLocaleString() : "—"}
+            </td>
+            <td style={td}>{res ? `${rate.toFixed(1)}%` : "—"}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
   const [rows, setRows] = useState([]);
   const [total, setTotal] = useState(0);
@@ -2088,6 +2267,10 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
               </button>
             </div>
           </div>
+
+          {target.kind === "in_progress" && typeof target.year === "number" && (
+            <InProgressCompare year={target.year} ui={ui} darkMode={darkMode} />
+          )}
 
           {/* Body: table column (+ trend panel on the right) */}
           <div style={{ display: "flex", flex: 1, minHeight: 0 }}>

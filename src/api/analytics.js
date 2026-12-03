@@ -236,3 +236,8 @@ export const getAnalyticsCountryRecords = async (params = {}) => {
     const res = await API.get("/analytics/top-countries/records", { params });
     return res.data;
 };
+
+export const getAnalyticsInProgressAsOf = async (params = {}) => {
+    const res = await API.get("/analytics/in-progress-as-of", { params });
+    return res.data;
+};
