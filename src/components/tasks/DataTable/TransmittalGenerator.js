@@ -46,7 +46,7 @@ export const generateExcel = async (selectedData, activeTab) => {
     ["TRANSMITTAL SLIP — FDA Center for Drug Regulation and Research (CDRR)"],
     [
       `Generated: ${dateStr} ${timeStr}`,
-      "", "", "", "", "", "", "", "", "", "", "",
+      "", "", "", "", "", "", "", "", "", "", "", "",
       `Total Records: ${selectedData.length}`,
     ],
     [],
@@ -57,6 +57,7 @@ export const generateExcel = async (selectedData, activeTab) => {
       "Entry Type",
       "Company Name",
       "Company Address",
+      "Email Address",
       "SECPA Number",
       "Application Type",
       "Registration Number",
@@ -74,6 +75,7 @@ export const generateExcel = async (selectedData, activeTab) => {
       clean(r.entryType),
       clean(r.ltoCompany),
       clean(r.ltoAdd),
+      clean(r.ltoEmail),
       clean(r.secpa),
       clean(r.appType),
       clean(r.regNo),
@@ -84,10 +86,12 @@ export const generateExcel = async (selectedData, activeTab) => {
   });
 
   const ws = window.XLSX.utils.aoa_to_sheet(wsData);
-  ws["!cols"] = [4, 26, 22, 18, 32, 40, 20, 22, 22, 22, 28, 18].map((wch) => ({
-    wch,
-  }));
-  ws["!merges"] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 11 } }];
+  ws["!cols"] = [4, 26, 22, 18, 32, 40, 32, 20, 22, 22, 22, 28, 18].map(
+    (wch) => ({
+      wch,
+    }),
+  );
+  ws["!merges"] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 12 } }];
 
   const wb = window.XLSX.utils.book_new();
   window.XLSX.utils.book_append_sheet(wb, ws, "Transmittal");
@@ -192,6 +196,7 @@ export const generatePDF = async (selectedData, activeTab) => {
     { header: "Entry Type",          dataKey: "entryType"       },
     { header: "Company Name",        dataKey: "ltoCompany"      },
     { header: "Company Address",     dataKey: "ltoAdd"          },
+    { header: "Email Address",       dataKey: "ltoEmail"        },
     { header: "SECPA Number",        dataKey: "secpa"           },
     { header: "Application Type",    dataKey: "appType"         },
     { header: "Registration Number", dataKey: "regNo"           },
@@ -207,6 +212,7 @@ export const generatePDF = async (selectedData, activeTab) => {
     entryType:       clean(r.entryType),
     ltoCompany:      clean(r.ltoCompany),
     ltoAdd:          clean(r.ltoAdd),
+    ltoEmail:        clean(r.ltoEmail),
     secpa:           clean(r.secpa),
     appType:         clean(r.appType),
     regNo:           clean(r.regNo),
@@ -246,19 +252,21 @@ export const generatePDF = async (selectedData, activeTab) => {
     },
     alternateRowStyles: { fillColor: [240, 247, 255] },
     margin: { left: 5, right: 5 },
+    // Total width = 286mm (usable width is 287mm on landscape A4 with 5mm margins)
     columnStyles: {
-      _no:             { halign: "center", cellWidth: 10,  valign: "middle" },
-      dtn:             { cellWidth: 31,    halign: "center", valign: "middle", fontStyle: "bold" },
-      oldRsnDtn:       { cellWidth: 31,    halign: "center", valign: "middle" },
-      entryType:       { cellWidth: 27,    halign: "center", valign: "middle" },
-      ltoCompany:      { cellWidth: 31,    valign: "middle" },
-      ltoAdd:          { cellWidth: 35,    valign: "middle" },
-      secpa:           { cellWidth: 20,    halign: "center", valign: "middle" },
-      appType:         { cellWidth: 18,    valign: "middle" },
-      regNo:           { cellWidth: 18,    halign: "center", valign: "middle" },
-      typeDocReleased: { cellWidth: 18,    valign: "middle" },
-      attaReleased:    { cellWidth: 24,    valign: "middle" },
-      dateReleased:    { cellWidth: 20,    halign: "center", valign: "middle" },
+      _no:             { halign: "center", cellWidth: 8,   valign: "middle" },
+      dtn:             { cellWidth: 28,    halign: "center", valign: "middle", fontStyle: "bold" },
+      oldRsnDtn:       { cellWidth: 28,    halign: "center", valign: "middle" },
+      entryType:       { cellWidth: 22,    halign: "center", valign: "middle" },
+      ltoCompany:      { cellWidth: 28,    valign: "middle" },
+      ltoAdd:          { cellWidth: 30,    valign: "middle" },
+      ltoEmail:        { cellWidth: 38,    valign: "middle", overflow: "linebreak" },
+      secpa:           { cellWidth: 18,    halign: "center", valign: "middle" },
+      appType:         { cellWidth: 16,    valign: "middle" },
+      regNo:           { cellWidth: 16,    halign: "center", valign: "middle" },
+      typeDocReleased: { cellWidth: 16,    valign: "middle" },
+      attaReleased:    { cellWidth: 20,    valign: "middle" },
+      dateReleased:    { cellWidth: 18,    halign: "center", valign: "middle" },
     },
     didParseCell: (h) => {
       // Suppress the default text render for DTN and Other DTN cells — we
@@ -274,7 +282,7 @@ export const generatePDF = async (selectedData, activeTab) => {
       if (h.section === "body" && h.column.dataKey === "dtn") {
         const cell = h.cell;
         const rowData = rows[h.row.index];
-        if (!rowData) return;   // ← GUARD: iwas crash kung walang matching row
+        if (!rowData) return; // guard: avoid crash when there is no matching row
 
         const img = barcodeImages[h.row.index];
         const dtnText = rowData.dtn;
@@ -304,7 +312,7 @@ export const generatePDF = async (selectedData, activeTab) => {
       if (h.section === "body" && h.column.dataKey === "oldRsnDtn") {
         const cell = h.cell;
         const rowData = rows[h.row.index];
-        if (!rowData) return;   // ← GUARD: iwas crash kung walang matching row
+        if (!rowData) return; // guard: avoid crash when there is no matching row
 
         const img = oldRsnBarcodeImages[h.row.index];
         const text = rowData.oldRsnDtn;
@@ -404,8 +412,6 @@ export const generateTransmittal = async (selectedData, activeTab) => {
   await generateExcel(selectedData, activeTab);
 };
 
-
-
 /* ================================================================== */
 /*  CORRECTION / RECONSTRUCTION TRANSMITTAL                           */
 /* ================================================================== */
@@ -489,6 +495,7 @@ export const generateCorrectionTransmittal = async (selectedData, activeTab) => 
     { header: "Barcode",        dataKey: "_barcode"     },
     { header: "DTN",            dataKey: "dtn"          },
     { header: "Old DTN",        dataKey: "oldDtn"       },
+    { header: "Email Address",  dataKey: "ltoEmail"     },
     { header: "Date Received",  dataKey: "dateReceived" },
     { header: "Type of Letter", dataKey: "typeOfLetter" },
     { header: "Subject",        dataKey: "subject"      },
@@ -501,11 +508,12 @@ export const generateCorrectionTransmittal = async (selectedData, activeTab) => 
     _barcode:     "",
     dtn:          clean(r.dtn),
     oldDtn:       clean(r.oldDtn),
+    ltoEmail:     clean(r.ltoEmail),
     dateReceived: clean(r.dateReceived),
     typeOfLetter: clean(r.typeOfLetter),
     subject:      clean(r.subject),
-    evaluator:    r.evaluator || "",  
-    remarks:      "",    
+    evaluator:    r.evaluator || "",
+    remarks:      "",
   }));
 
   const ROW_H = 11;
@@ -539,16 +547,18 @@ export const generateCorrectionTransmittal = async (selectedData, activeTab) => 
     },
     alternateRowStyles: { fillColor: [240, 247, 255] },
     margin: { left: 5, right: 5 },
+    // Total width = 287mm (full usable width on landscape A4 with 5mm margins)
     columnStyles: {
       _no:          { halign: "center", cellWidth: 6,  valign: "middle" },
       _barcode:     { cellWidth: 27,    halign: "center", valign: "middle" },
       dtn:          { cellWidth: 27,    halign: "center", valign: "middle", fontStyle: "bold" },
       oldDtn:       { cellWidth: 27,    halign: "center", valign: "middle" },
+      ltoEmail:     { cellWidth: 36,    valign: "middle", overflow: "linebreak" },
       dateReceived: { cellWidth: 22,    halign: "center", valign: "middle" },
       typeOfLetter: { cellWidth: 25,    valign: "middle" },
-      subject:      { cellWidth: 68,    valign: "top",    overflow: "linebreak", fontStyle: "normal" },
-      evaluator:    { cellWidth: 30,    valign: "middle" },
-      remarks:      { cellWidth: 38,    valign: "middle" },
+      subject:      { cellWidth: 56,    valign: "top",    overflow: "linebreak", fontStyle: "normal" },
+      evaluator:    { cellWidth: 29,    valign: "middle" },
+      remarks:      { cellWidth: 32,    valign: "middle" },
     },
     didDrawCell: (h) => {
       if (h.section === "body" && h.column.dataKey === "_barcode") {
@@ -647,7 +657,7 @@ export const generateCorrectionExcel = async (selectedData, activeTab) => {
     ],
     [
       `Generated: ${dateStr} ${timeStr}`,
-      "", "", "", "", "",
+      "", "", "", "", "", "",
       `Total Records: ${selectedData.length}`,
     ],
     [],
@@ -655,6 +665,7 @@ export const generateCorrectionExcel = async (selectedData, activeTab) => {
       "#",
       "DTN",
       "Old DTN",
+      "Email Address",
       "Date Received",
       "Type of Letter",
       "Subject",
@@ -668,6 +679,7 @@ export const generateCorrectionExcel = async (selectedData, activeTab) => {
       i + 1,
       clean(r.dtn),
       clean(r.oldDtn),
+      clean(r.ltoEmail),
       clean(r.dateReceived),
       clean(r.typeOfLetter),
       clean(r.subject),
@@ -677,8 +689,8 @@ export const generateCorrectionExcel = async (selectedData, activeTab) => {
   });
 
   const ws = window.XLSX.utils.aoa_to_sheet(wsData);
-  ws["!cols"] = [4, 26, 26, 18, 22, 50, 24, 30].map((wch) => ({ wch }));
-  ws["!merges"] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 7 } }];
+  ws["!cols"] = [4, 26, 26, 32, 18, 22, 50, 24, 30].map((wch) => ({ wch }));
+  ws["!merges"] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 8 } }];
 
   const wb = window.XLSX.utils.book_new();
   window.XLSX.utils.book_append_sheet(wb, ws, "Correction Transmittal");
