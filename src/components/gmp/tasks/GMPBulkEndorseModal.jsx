@@ -180,10 +180,10 @@ export const GMP_BULK_ENDORSE_CONFIG = {
     isEndTask: true,
     actions: [
       {
-        action: "Scanned, Stamped and Forwarded to ICTMD Records",
+        action: "Stamped and Forwarded to ICTMD Records",
         // What the Action dropdown shows. The `action` above is the value the
         // backend routes on and logs — it must stay exactly as it is.
-        label: "Signed by CDRR Director; Scanned, Stamped and Forwarded to ICTMD Records",
+        label: "Signed by CDRR Director; Stamped and Forwarded to ICTMD Records",
         nextNull: true,
         authorityGroupId: 7,
         authorityLabel: "Decision Authority (Signer)",
@@ -265,7 +265,7 @@ function fmtSignedDate(iso) {
 }
 function buildOdReleasingDoctrack(iso) {
   const d = fmtSignedDate(iso);
-  return `Signed${d ? ` (${d})` : ""} by CDRR Director; Scanned, Stamped and Forwarded to ICTMD Records`;
+  return `Signed${d ? ` (${d})` : ""} by CDRR Director; Stamped and Forwarded to ICTMD Records`;
 }
 function displayName(u) {
   return `${u.first_name ?? ""} ${u.surname ?? u.last_name ?? ""}`.trim();

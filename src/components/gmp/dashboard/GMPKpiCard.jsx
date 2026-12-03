@@ -109,6 +109,47 @@ function Sparkline({ points, labels, color, unit = "", ui }) {
   );
 }
 
+// Compact tile in the same look as CPR's Analytics tiles: colored top line,
+// small label with the icon on the right, a big number, a short note under it.
+// Meant to sit in a column (or a row) next to a chart — no sparkline of its own.
+export function GMPKpiTile({ icon, label, value, color, sub, ui, animDelay = 0 }) {
+  const animated = useFormattedCountUp(value);
+  const [hov, setHov] = useState(false);
+  const dark = isDarkUI(ui);
+  return (
+    <FadeSlideIn delay={animDelay}>
+      <div
+        onMouseEnter={() => setHov(true)}
+        onMouseLeave={() => setHov(false)}
+        style={{
+          background: ui.cardBg,
+          border: dark ? `1px solid ${ui.cardBorder}` : "1px solid transparent",
+          borderTop: `2px solid ${color}`,
+          borderRadius: 14,
+          boxShadow: gmpCardShadow(dark),
+          padding: "9px 14px 11px",
+          boxSizing: "border-box",
+          height: "100%",
+          minHeight: 84,
+          transform: hov ? "translateY(-2px)" : "none",
+          transition: "transform 0.2s ease",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+          <span style={{ fontSize: "0.62rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: ui.textMuted }}>
+            {label}
+          </span>
+          <span style={{ fontSize: "0.85rem", flexShrink: 0 }}>{icon}</span>
+        </div>
+        <div style={{ fontSize: "1.45rem", fontWeight: 800, color, lineHeight: 1.2, margin: "3px 0 1px", fontVariantNumeric: "tabular-nums" }}>
+          {animated}
+        </div>
+        {sub && <div style={{ fontSize: "0.62rem", color: ui.textMuted, lineHeight: 1.35 }}>{sub}</div>}
+      </div>
+    </FadeSlideIn>
+  );
+}
+
 export function GMPKpiCard({ icon, label, value, color, sub, sparkline, sparkLabels, sparkUnit, delta, ui, animDelay = 0 }) {
   const animated = useFormattedCountUp(value);
   const [hov, setHov] = useState(false);

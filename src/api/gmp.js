@@ -29,6 +29,13 @@ export async function getGMPWorksheetCommentCounts(dtn) {
   return res.data;
 }
 
+// People holding open (IN PROGRESS) tasks, with how many applications each —
+// feeds the Queue's "Held by" filter. Pass a step to list only that step's holders.
+export async function getGMPStepHolders(step) {
+  const res = await API.get("/gmp/step-holders", { params: step ? { step } : {} });
+  return res.data?.holders ?? [];
+}
+
 // Distinct GMP_EVALUATOR values — populates the Application Monitoring
 // table's evaluator filter dropdown.
 export async function getGMPEvaluatorOptions() {

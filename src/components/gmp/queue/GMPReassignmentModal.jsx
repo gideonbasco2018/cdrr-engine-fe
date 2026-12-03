@@ -14,7 +14,7 @@ function userLine(u) {
     .filter(Boolean).join(" · ");
 }
 
-const REASONS = [
+export const REASSIGN_REASONS = [
   "Evaluator on leave",
   "Workload balancing",
   "Expertise mismatch",
@@ -22,6 +22,7 @@ const REASONS = [
   "Supervisory directive",
   "Others",
 ];
+const REASONS = REASSIGN_REASONS;
 
 function UserSelect({ value, onChange, users, colors, darkMode }) {
   const [search, setSearch] = useState("");

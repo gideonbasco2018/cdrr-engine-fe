@@ -62,8 +62,8 @@ const ACTION_CONFIG = {
     options: ["Signed and forwarded to OD-Receiving"],
     warning: "Action is required when endorsing to OD-Receiving.",
   },
-  "OD-Releasing_Stamped and Scanned, forwarded to ICTMD Records": {
-    options: ["Stamped and Scanned, forwarded to ICTMD Records"],
+  "OD-Releasing_Signed and Stamped, forwarded to ICTMD Records": {
+    options: ["Signed and Stamped, forwarded to ICTMD Records"],
     warning: "Action is required.",
   },
   "Releasing Officer_Released": {
@@ -78,8 +78,8 @@ const ACTION_CONFIG = {
     options: ["Returned to LRD for Clarification"],
     warning: "Recommendation is required when returning to LRD.",
   },
-  "OD-Releasing_Signed and Scanned, forwarded to ICTMD Records": {
-    options: ["Signed and Scanned, forwarded to ICTMD Records"],
+  "OD-Releasing_Signed, forwarded to ICTMD Records": {
+    options: ["Signed, forwarded to ICTMD Records"],
     warning: "Action is required.",
   },
   "OD-Receiving_Endorsed to CDRR Director for signature": {
@@ -147,8 +147,8 @@ const formatSignedDate = (dateStr) => {
 
 const buildODReleasingDoctrack = (dateStr, decision = "") => {
   const formatted = formatSignedDate(dateStr);
-  if (decision === "Signed and Scanned, forwarded to ICTMD Records") {
-    return `Signed (${formatted}) by CDRR Director and scanned, forwarded to ICTMD Records`;
+  if (decision === "Signed, forwarded to ICTMD Records") {
+    return `Signed (${formatted}) by CDRR Director, forwarded to ICTMD Records`;
   }
   return `Signed (${formatted}) by CDRR Director, stamped and forwarded to ICTMD Records`;
 };
@@ -339,7 +339,7 @@ export function BulkDeckModal({
   const isCPRStep =
     (config.currentStep === "Releasing Officer" && decision === "Released") ||
     (config.currentStep === "OD-Releasing" &&
-      decision === "Stamped and Scanned, forwarded to ICTMD Records");
+      decision === "Signed and Stamped, forwarded to ICTMD Records");
 
   const cprEligibleRecords = useMemo(
     () => (selectedRecords ?? []).filter(isRecordCPR),

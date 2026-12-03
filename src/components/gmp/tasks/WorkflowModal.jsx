@@ -470,7 +470,7 @@ const GMP_OD_RECEIVING_SIGN_TRIGGER_ACTION = "Endorsed to CDRR Director for sign
 const GMP_OD_RECEIVING_DECISION_OPTIONS = ["For Signature"];
 
 // ── OD Releasing: single Action → single Decision ("Signed") ────────────────
-const GMP_OD_RELEASING_ACTION = "Scanned, Stamped and Forwarded to ICTMD Records";
+const GMP_OD_RELEASING_ACTION = "Stamped and Forwarded to ICTMD Records";
 const GMP_OD_RELEASING_DECISION_OPTIONS = ["Signed"];
 
 // ── Required "assign to next group" dropdown for every forwarding action ────
@@ -3221,7 +3221,7 @@ export default function WorkflowModal({ record: recordProp, log: task, onClose, 
   };
   const buildOdReleasingDoctrack = (dateStr) => {
     const datePart = fmtSignedDate(dateStr);
-    return `Signed${datePart ? ` (${datePart})` : ""} by CDRR Director; Scanned, Stamped and Forwarded to ICTMD Records`;
+    return `Signed${datePart ? ` (${datePart})` : ""} by CDRR Director; Stamped and Forwarded to ICTMD Records`;
   };
   const handleOdReleasingDecisionChange = (val) => {
     setOdReleasingDecision(val);
