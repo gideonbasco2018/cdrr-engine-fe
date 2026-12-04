@@ -3950,6 +3950,7 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
       released_filled: t.released_filled + r.released_filled,
       doc_expected: t.doc_expected + (r.doc_expected ?? 0),
       doc_filled: t.doc_filled + (r.doc_filled ?? 0),
+      timeline_filled: t.timeline_filled + (r.timeline_filled ?? 0),
       complete: t.complete + r.complete,
     }),
     {
@@ -3959,6 +3960,7 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
       released_filled: 0,
       doc_expected: 0,
       doc_filled: 0,
+      timeline_filled: 0,
       complete: 0,
     },
   );
@@ -3966,6 +3968,7 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
     received: qualityTotals.total - qualityTotals.received_filled,
     released: qualityTotals.release_expected - qualityTotals.released_filled,
     doc: qualityTotals.doc_expected - qualityTotals.doc_filled,
+    timeline: qualityTotals.total - qualityTotals.timeline_filled,
     incomplete: qualityTotals.total - qualityTotals.complete,
   };
 
@@ -4050,6 +4053,7 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
       missing_received: "Missing Date Received",
       missing_released: "Missing Date Released",
       missing_doc: "Missing Type of Doc Released",
+      missing_timeline: "Missing Timeline (Citizen Charter)",
       incomplete: "Incomplete records",
       complete: "Complete records",
     };
@@ -4868,8 +4872,13 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
                     <li>
                       A record is <b>complete</b> when its Date Received
                       (Center) is valid, its Date Released is valid if it is
-                      expected to have one, and its Type of Doc Released is
-                      filled if it is expected to have one.
+                      expected to have one, its Type of Doc Released is filled
+                      if it is expected to have one, and it has a Citizen
+                      Charter <b>Timeline</b>.
+                    </li>
+                    <li>
+                      <b>Timeline is expected</b> on every record. Blank and
+                      "N/A" count as missing.
                     </li>
                     <li>
                       <b>Date Released is expected</b> only when the status is
@@ -4956,6 +4965,14 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
                     missing: qualityMissing.doc,
                     missingText: "missing",
                     issue: "missing_doc",
+                  },
+                  {
+                    label: "Timeline filled",
+                    p: pct(qualityTotals.timeline_filled, qualityTotals.total),
+                    sub: `${qualityTotals.timeline_filled.toLocaleString()} of ${qualityTotals.total.toLocaleString()} records`,
+                    missing: qualityMissing.timeline,
+                    missingText: "missing",
+                    issue: "missing_timeline",
                   },
                 ].map((t) => (
                   <div
@@ -5086,6 +5103,18 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
                       >
                         Doc Type · Missing
                       </th>
+                      <th
+                        style={ysTh()}
+                        title="Records with a Citizen Charter timeline"
+                      >
+                        Timeline · Filled
+                      </th>
+                      <th
+                        style={ysTh()}
+                        title="No Citizen Charter timeline (blank or N/A)"
+                      >
+                        Timeline · Missing
+                      </th>
                       <th style={ysTh()}>Complete</th>
                       <th
                         style={ysTh()}
@@ -5142,6 +5171,12 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
                           </td>
                           <td style={ysTd()}>
                             {miss(r.missing_doc ?? 0, "missing_doc")}
+                          </td>
+                          <td style={ysTd()}>
+                            {(r.timeline_filled ?? 0).toLocaleString()}
+                          </td>
+                          <td style={ysTd()}>
+                            {miss(r.missing_timeline ?? 0, "missing_timeline")}
                           </td>
                           <td style={ysTd()}>{r.complete.toLocaleString()}</td>
                           <td
@@ -5218,6 +5253,12 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
                       </td>
                       <td style={{ ...ysTd(), ...totalCell }}>
                         {qualityMissing.doc.toLocaleString()}
+                      </td>
+                      <td style={{ ...ysTd(), ...totalCell }}>
+                        {qualityTotals.timeline_filled.toLocaleString()}
+                      </td>
+                      <td style={{ ...ysTd(), ...totalCell }}>
+                        {qualityMissing.timeline.toLocaleString()}
                       </td>
                       <td style={{ ...ysTd(), ...totalCell }}>
                         {qualityTotals.complete.toLocaleString()}
