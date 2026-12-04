@@ -1,6 +1,7 @@
 import { useState, useMemo, useRef, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { startImpersonation, stopImpersonation } from "../api/auth";
+import BacklogProjectionView from "../components/monitoring/backlogProjection/BacklogProjectionView";
 
 // ── Child Views ───────────────────────────────────────────────────────────────
 
@@ -1069,6 +1070,8 @@ function renderContent(
       return <GenericDrugsView ui={ui} darkMode={darkMode} />;
     case "hiringimpact":
       return <HiringImpactView ui={ui} darkMode={darkMode} />;
+    case "backlogprojection":
+      return <BacklogProjectionView ui={ui} darkMode={darkMode} />;
     default:
       return null;
   }
@@ -1352,6 +1355,13 @@ function MonitoringPage({ darkMode }) {
       group: "tracking",
       label: "Capacity Impact",
       subtitle: "Released & backlog before/after change",
+    },
+
+    {
+      key: "backlogprojection",
+      group: "tracking",
+      label: "Backlog Projection",
+      subtitle: "When the backlog reaches zero",
     },
     // Applicants & Companies
     {
