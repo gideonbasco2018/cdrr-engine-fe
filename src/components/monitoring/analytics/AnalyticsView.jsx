@@ -1554,6 +1554,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
   const [userSearch, setUserSearch] = useState("");
   const [expandedUsers, setExpandedUsers] = useState({}); // user name -> true
   const [stepFilter, setStepFilter] = useState(null); // step name (works with userFilter)
+  const [stepOnly, setStepOnly] = useState(null); // step name, across ALL users
   // ── Entry type filter (multi-select) ──
   const [entryFilter, setEntryFilter] = useState([]);
   const [entryCounts, setEntryCounts] = useState([]);
@@ -2079,6 +2080,33 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
       };
     })
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+
+  // Totals per step across all users (an app counts once per step)
+  const stepStats = (() => {
+    const counts = {};
+    Object.values(userRows)
+      .flat()
+      .filter((r, i, arr) => arr.findIndex((x) => x.db_id === r.db_id) === i)
+      .forEach((r) => {
+        new Set((currentUsers[r.db_id] ?? []).map((c) => c.step)).forEach(
+          (s) => {
+            counts[s] = (counts[s] || 0) + 1;
+          },
+        );
+      });
+    return Object.entries(counts)
+      .map(([step, count]) => ({ step, count }))
+      .sort((a, b) => b.count - a.count || a.step.localeCompare(b.step));
+  })();
+  const stepOnlyList = stepOnly
+    ? Object.values(userRows)
+        .flat()
+        .filter((r, i, arr) => arr.findIndex((x) => x.db_id === r.db_id) === i)
+        .filter((r) =>
+          (currentUsers[r.db_id] ?? []).some((c) => c.step === stepOnly),
+        )
+    : null;
+
   const userList = userFilter
     ? (userRows[userFilter] ?? []).filter(
         (r) =>
@@ -2088,9 +2116,10 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
           ),
       )
     : null;
-  const shownTotal = userList ? userList.length : total;
-  const shownRows = userList
-    ? userList.slice((page - 1) * RECORDS_PAGE_SIZE, page * RECORDS_PAGE_SIZE)
+  const activeList = userList ?? stepOnlyList;
+  const shownTotal = activeList ? activeList.length : total;
+  const shownRows = activeList
+    ? activeList.slice((page - 1) * RECORDS_PAGE_SIZE, page * RECORDS_PAGE_SIZE)
     : rows;
   const totalPages = Math.max(Math.ceil(shownTotal / RECORDS_PAGE_SIZE), 1);
   const start = shownTotal === 0 ? 0 : (page - 1) * RECORDS_PAGE_SIZE + 1;
@@ -2167,7 +2196,9 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
     const size = 200;
     const pages = Math.ceil(total / size);
     let all = [];
-    if (userFilter) {
+    if (!userFilter && stepOnlyList) {
+      all = stepOnlyList;
+    } else if (userFilter) {
       all = (userRows[userFilter] ?? []).filter(
         (r) =>
           !stepFilter ||
@@ -2486,6 +2517,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                   setShowUsers((v) => !v);
                   setUserFilter(null);
                   setStepFilter(null);
+                  setStepOnly(null);
                   setPage(1);
                 }}
                 title="Count of applications per current user"
@@ -3121,6 +3153,97 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                       ? "Counting…"
                       : `${userStats.length} user(s) · click a name to filter the table`}
                   </div>
+                  {stepStats.length > 0 && (
+                    <div
+                      style={{
+                        margin: "4px 0 12px",
+                        padding: "8px 10px",
+                        borderRadius: 10,
+                        background: darkMode
+                          ? "rgba(255,255,255,0.03)"
+                          : "rgba(0,0,0,0.025)",
+                        border: `1px solid ${line}`,
+                      }}
+                    >
+                      <div
+                        style={{
+                          fontSize: "0.65rem",
+                          fontWeight: 700,
+                          textTransform: "uppercase",
+                          letterSpacing: "0.06em",
+                          color: ui.textMuted,
+                          marginBottom: 6,
+                        }}
+                      >
+                        📋 By Step · click to filter
+                      </div>
+                      {stepStats.map((s) => {
+                        const active = stepOnly === s.step && !userFilter;
+                        const maxS = stepStats[0]?.count || 1;
+                        return (
+                          <div
+                            key={s.step}
+                            onClick={() => {
+                              setUserFilter(null);
+                              setStepFilter(null);
+                              setStepOnly(active ? null : s.step);
+                              setPage(1);
+                            }}
+                            title="Click to show all apps currently on this step"
+                            style={{
+                              padding: "4px 6px",
+                              marginBottom: 2,
+                              borderRadius: 6,
+                              cursor: "pointer",
+                              border: `1px solid ${active ? "#f59e0b" : "transparent"}`,
+                              background: active ? "#f59e0b18" : "transparent",
+                              opacity: stepOnly && !active ? 0.5 : 1,
+                            }}
+                          >
+                            <div
+                              style={{
+                                display: "flex",
+                                justifyContent: "space-between",
+                                gap: 8,
+                                fontSize: "0.72rem",
+                              }}
+                            >
+                              <span
+                                style={{
+                                  color: active ? "#f59e0b" : ui.textPrimary,
+                                  fontWeight: active ? 800 : 600,
+                                }}
+                              >
+                                {s.step}
+                              </span>
+                              <b style={{ color: "#f59e0b" }}>
+                                {s.count.toLocaleString()}
+                              </b>
+                            </div>
+                            <div
+                              style={{
+                                height: 3,
+                                borderRadius: 99,
+                                marginTop: 3,
+                                background: darkMode
+                                  ? "rgba(255,255,255,0.08)"
+                                  : "rgba(0,0,0,0.07)",
+                                overflow: "hidden",
+                              }}
+                            >
+                              <div
+                                style={{
+                                  width: `${Math.max((s.count / maxS) * 100, 2)}%`,
+                                  height: "100%",
+                                  background: "#f59e0b",
+                                }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                   <input
                     type="text"
                     value={userSearch}
@@ -3139,11 +3262,36 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                       fontFamily: font,
                     }}
                   />
+
+                  {stepOnly && !userFilter && (
+                    <button
+                      onClick={() => {
+                        setStepOnly(null);
+                        setPage(1);
+                      }}
+                      style={{
+                        marginBottom: 8,
+                        padding: "3px 10px",
+                        borderRadius: 99,
+                        border: "1px solid #f59e0b",
+                        background: "#f59e0b22",
+                        color: "#f59e0b",
+                        fontSize: "0.7rem",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                        fontFamily: font,
+                      }}
+                    >
+                      Step: {stepOnly} ✕
+                    </button>
+                  )}
+
                   {userFilter && (
                     <button
                       onClick={() => {
                         setUserFilter(null);
                         setStepFilter(null);
+                        setStepOnly(null);
                         setPage(1);
                       }}
                       style={{
@@ -3187,6 +3335,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                           onClick={() => {
                             setUserFilter(active ? null : u.name);
                             setStepFilter(null);
+                            setStepOnly(null);
                             setPage(1);
                           }}
                           title="Click to filter the table"
@@ -3306,6 +3455,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                                       } else {
                                         setUserFilter(u.name);
                                         setStepFilter(s.step);
+                                        setStepOnly(null);
                                       }
                                       setPage(1);
                                     }}
