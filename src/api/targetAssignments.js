@@ -754,3 +754,95 @@ export const getReleasedFilterOptions = async () => {
     throw new Error(errorMessage);
   }
 };
+
+
+// ─────────────────────────────────────────────
+// GET /api/target_assignments/lead-assignments/all-teams/lrd-accomplishment
+// Per-team accomplishment (evaluator output) vs received, plus the two
+// supervisor periods. Read-only.
+// ─────────────────────────────────────────────
+export const getLrdAccomplishment = async ({
+  dateFrom,
+  dateTo,
+  p1From,
+  p1To,
+  p2From,
+  p2To,
+} = {}) => {
+  try {
+    const response = await API.get(
+      "/target_assignments/lead-assignments/all-teams/lrd-accomplishment",
+      {
+        params: {
+          date_from: dateFrom || undefined,
+          date_to: dateTo || undefined,
+          p1_from: p1From || undefined,
+          p1_to: p1To || undefined,
+          p2_from: p2From || undefined,
+          p2_to: p2To || undefined,
+        },
+      },
+    );
+    return response.data;
+  } catch (error) {
+    const errorMessage =
+      error.response?.data?.detail ||
+      error.message ||
+      "Failed to fetch LRD accomplishment";
+    throw new Error(errorMessage);
+  }
+};
+
+// ─────────────────────────────────────────────
+// GET /api/target_assignments/lead-assignments/all-teams/lrd-accomplishment-tasks
+// Tasks behind a clicked number of the LRD accomplishment report. Read-only.
+// ─────────────────────────────────────────────
+export const getLrdAccomplishmentTasks = async ({
+  metric,
+  unitId,
+  bucket,
+  appType,
+  month,
+  period,
+  dtn,
+  page = 1,
+  pageSize = 20,
+  dateFrom,
+  dateTo,
+  p1From,
+  p1To,
+  p2From,
+  p2To,
+} = {}) => {
+  try {
+    const response = await API.get(
+      "/target_assignments/lead-assignments/all-teams/lrd-accomplishment-tasks",
+      {
+        params: {
+          metric,
+          unit_id: unitId || undefined,
+          bucket: bucket || undefined,
+          app_type: appType || undefined,
+          month: month || undefined,
+          period: period || undefined,
+          dtn: dtn || undefined,
+          page,
+          page_size: pageSize,
+          date_from: dateFrom || undefined,
+          date_to: dateTo || undefined,
+          p1_from: p1From || undefined,
+          p1_to: p1To || undefined,
+          p2_from: p2From || undefined,
+          p2_to: p2To || undefined,
+        },
+      },
+    );
+    return response.data;
+  } catch (error) {
+    const errorMessage =
+      error.response?.data?.detail ||
+      error.message ||
+      "Failed to fetch LRD tasks";
+    throw new Error(errorMessage);
+  }
+};
