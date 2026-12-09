@@ -23,6 +23,7 @@ import { mapDataItem } from "../../reports/utils.js";
 import DoctrackModal from "../../reports/actions/DoctrackModal.jsx";
 import ViewDetailsModal from "../../reports/actions/ViewDetailsModal.jsx";
 import ApplicationLogsModal from "../../tasks/ApplicationLogsModal.jsx";
+import LrdAccomplishmentModal from "./LrdAccomplishmentModal.jsx";
 
 // ── Palette (self-contained, so the menu entry only needs darkMode) ──
 function usePalette(darkMode) {
@@ -1513,6 +1514,7 @@ export default function TeamOverviewView({ darkMode }) {
   const [selectedUnitId, setSelectedUnitId] = useState(null);
   const [selectedMemberId, setSelectedMemberId] = useState(null);
   const [unitViewMode, setUnitViewMode] = useState("members"); // "members" | "tasks"
+  const [showLrd, setShowLrd] = useState(false);
 
   // Unit breakdown
   const [unitSummary, setUnitSummary] = useState({});
@@ -2046,15 +2048,42 @@ export default function TeamOverviewView({ darkMode }) {
       <div style={{ flex: 1, overflow: "auto", padding: "1rem" }}>
         <div
           style={{
-            fontSize: "0.68rem",
-            fontWeight: 700,
-            color: colors.textTertiary,
-            textTransform: "uppercase",
-            letterSpacing: "0.03em",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: "0.5rem",
             marginBottom: "0.5rem",
           }}
         >
-          Units overview — click a unit to see its members
+          <div
+            style={{
+              fontSize: "0.68rem",
+              fontWeight: 700,
+              color: colors.textTertiary,
+              textTransform: "uppercase",
+              letterSpacing: "0.03em",
+            }}
+          >
+            Units overview — click a unit to see its members
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowLrd(true)}
+            style={{
+              padding: "5px 12px",
+              borderRadius: 6,
+              border: `1px solid ${colors.selectedBorder}`,
+              background: colors.selectedBorder,
+              color: "#fff",
+              fontSize: "0.72rem",
+              fontWeight: 700,
+              cursor: "pointer",
+              whiteSpace: "nowrap",
+            }}
+          >
+            📈 LRD Accomplishment
+          </button>
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem" }}>
           {units.map((u) => (
@@ -2432,6 +2461,13 @@ export default function TeamOverviewView({ darkMode }) {
           </>
         )}
       </div>
+      {showLrd && (
+        <LrdAccomplishmentModal
+          colors={colors}
+          darkMode={darkMode}
+          onClose={() => setShowLrd(false)}
+        />
+      )}
 
       {doctrackRow && (
         <DoctrackModal

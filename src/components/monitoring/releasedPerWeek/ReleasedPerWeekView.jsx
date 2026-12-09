@@ -174,6 +174,8 @@ const completedRowsForSheet = (all) =>
     "Entry Type": t.entry_type || "",
     "Product Class": t.prod_class_prescrip || "",
     "Processing Type": t.processing_type || "",
+    "Application Status": t.app_status || "",
+    "Current Step": t.current_step || "",
     "Date Received Central": t.date_received_center || "",
   }));
 
@@ -630,6 +632,416 @@ function UserSummary({ rows, isCompleted, loading, day, colors }) {
   );
 }
 
+// Unique applications still in progress, grouped by their current step
+function InProgressStepSummary({ rows, loading, colors, onSelect }) {
+  const { steps, inProgress, completed, cancelled } = useMemo(() => {
+    // one entry per application, even if it has several logs
+    const apps = new Map();
+    for (const t of rows) apps.set(t.main_db_id, t);
+
+    const byStep = new Map();
+    const result = { inProgress: 0, completed: 0, cancelled: 0 };
+    for (const t of apps.values()) {
+      if (t.app_status === "COMPLETED") result.completed += 1;
+      else if (t.app_status === "CANCELLED") result.cancelled += 1;
+      else if (t.app_status === "IN PROGRESS") {
+        result.inProgress += 1;
+        const label = t.current_step || "Unspecified";
+        const key = label.toUpperCase();
+        const item = byStep.get(key) || { label, count: 0 };
+        item.count += 1;
+        byStep.set(key, item);
+      }
+    }
+    return {
+      ...result,
+      steps: [...byStep.values()].sort(
+        (a, b) => b.count - a.count || a.label.localeCompare(b.label),
+      ),
+    };
+  }, [rows]);
+
+  const cell = {
+    padding: "5px 6px",
+    borderBottom: `1px solid ${colors.cardBorder}`,
+    textAlign: "left",
+  };
+  const num = { ...cell, textAlign: "right", whiteSpace: "nowrap" };
+  const totalCell = {
+    fontWeight: 800,
+    color: colors.headText,
+    background: colors.headBg,
+  };
+
+  return (
+    <div>
+      <div
+        style={{
+          fontSize: "0.68rem",
+          fontWeight: 700,
+          textTransform: "uppercase",
+          letterSpacing: "0.03em",
+          color: colors.textTertiary,
+          marginBottom: 4,
+        }}
+      >
+        In progress by current step
+      </div>
+
+      {loading ? (
+        <div style={{ fontSize: "0.74rem", color: colors.textTertiary }}>
+          Loading…
+        </div>
+      ) : (
+        <>
+          <div
+            style={{
+              fontSize: "0.68rem",
+              color: colors.textTertiary,
+              marginBottom: 8,
+            }}
+          >
+            Unique applications · {completed} completed · {cancelled} cancelled
+          </div>
+          {steps.length === 0 ? (
+            <div style={{ fontSize: "0.74rem", color: colors.textTertiary }}>
+              No applications in progress.
+            </div>
+          ) : (
+            <table
+              style={{
+                width: "100%",
+                borderCollapse: "collapse",
+                fontSize: "0.72rem",
+                color: colors.textSecondary,
+              }}
+            >
+              <thead>
+                <tr style={{ color: colors.textPrimary }}>
+                  <th style={cell}>Current Step</th>
+                  <th style={num}>Apps</th>
+                  <th style={num}>%</th>
+                </tr>
+              </thead>
+              <tbody>
+                {steps.map((s) => (
+                  <tr
+                    key={s.label}
+                    onClick={() => onSelect(s.label)}
+                    title="Click to view these applications"
+                    style={{ cursor: "pointer" }}
+                  >
+                    <td style={cell}>{s.label}</td>
+                    <td
+                      style={{
+                        ...num,
+                        fontWeight: 800,
+                        color: colors.textPrimary,
+                      }}
+                    >
+                      {s.count}
+                    </td>
+                    <td style={num}>
+                      {Math.round((s.count / inProgress) * 100)}%
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td style={{ ...cell, ...totalCell }}>Total in progress</td>
+                  <td style={{ ...num, ...totalCell }}>{inProgress}</td>
+                  <td style={{ ...num, ...totalCell }}>100%</td>
+                </tr>
+              </tfoot>
+            </table>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+// Nested popup: one row per application sitting at the selected step
+function CurrentStepModal({
+  stepLabel,
+  rows,
+  colors,
+  onClose,
+  onDoctrack,
+  onDetails,
+  onLogs,
+  suspendKeys,
+}) {
+  const [error, setError] = useState(null);
+
+  // same rule as the report, so the row count matches the clicked number
+  const apps = useMemo(() => {
+    const key = stepLabel.toUpperCase();
+    const map = new Map();
+    for (const t of rows) {
+      if (t.app_status !== "IN PROGRESS") continue;
+      if ((t.current_step || "Unspecified").toUpperCase() !== key) continue;
+      const prev = map.get(t.main_db_id);
+      if (!prev || String(t.completed_at) > String(prev.completed_at))
+        map.set(t.main_db_id, t);
+    }
+    // oldest received first
+    return [...map.values()].sort((a, b) =>
+      String(a.date_received_center || "9999").localeCompare(
+        String(b.date_received_center || "9999"),
+      ),
+    );
+  }, [rows, stepLabel]);
+
+  const daysSince = (value) => {
+    const time = new Date(String(value || "").slice(0, 10)).getTime();
+    return Number.isNaN(time) ? null : Math.floor((Date.now() - time) / 864e5);
+  };
+
+  useEffect(() => {
+    if (suspendKeys) return;
+    const onKey = (e) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose, suspendKeys]);
+
+  const exportExcel = async () => {
+    try {
+      const XLSX = await import("xlsx");
+      const ws = XLSX.utils.json_to_sheet(
+        apps.map((t) => ({
+          DTN: String(t.dtn ?? ""),
+          "Brand Name": t.brand_name || "",
+          "Current Step": t.current_step || "",
+          "App Type": t.app_type || "",
+          "Entry Type": t.entry_type || "",
+          "Product Class": t.prod_class_prescrip || "",
+          "Processing Type": t.processing_type || "",
+          "Date Received Central": t.date_received_center || "",
+          "Days Since Received": daysSince(t.date_received_center) ?? "",
+          "Latest Log Date": String(t.completed_at || "").slice(0, 10),
+          "Latest Log Person": t.user_name || "",
+          "Latest Log Step": t.step || "",
+          "Latest Log Action": t.action || "",
+        })),
+      );
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "In progress");
+      XLSX.writeFile(
+        wb,
+        `in_progress_${stepLabel.replace(/[^\w]+/g, "_")}.xlsx`,
+      );
+    } catch (err) {
+      console.error("Excel export failed:", err);
+      setError("Failed to export Excel.");
+    }
+  };
+
+  const cell = {
+    padding: "8px 12px",
+    color: colors.textSecondary,
+    verticalAlign: "top",
+  };
+  const button = {
+    padding: "3px 10px",
+    borderRadius: 6,
+    border: `1px solid ${colors.cardBorder}`,
+    background: "transparent",
+    color: colors.accent,
+    fontSize: "0.7rem",
+    fontWeight: 700,
+    cursor: "pointer",
+    whiteSpace: "nowrap",
+  };
+
+  return (
+    <div
+      onClick={(e) => {
+        e.stopPropagation();
+        onClose();
+      }}
+      style={{
+        position: "fixed",
+        inset: 0,
+        background: "rgba(0,0,0,0.55)",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        zIndex: 5,
+      }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          width: 1300,
+          maxWidth: "92vw",
+          maxHeight: "75vh",
+          display: "flex",
+          flexDirection: "column",
+          overflow: "hidden",
+          background: colors.cardBg,
+          border: `1px solid ${colors.accent}`,
+          borderRadius: 12,
+          boxShadow: "0 20px 60px rgba(0,0,0,0.4)",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 12,
+            padding: "0.8rem 1rem",
+            borderBottom: `1px solid ${colors.cardBorder}`,
+          }}
+        >
+          <div>
+            <div
+              style={{
+                fontSize: "0.9rem",
+                fontWeight: 700,
+                color: colors.textPrimary,
+              }}
+            >
+              In progress at {stepLabel} ({apps.length})
+            </div>
+            <div style={{ fontSize: "0.72rem", color: colors.textTertiary }}>
+              One row per application · oldest received first
+            </div>
+          </div>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button
+              type="button"
+              onClick={exportExcel}
+              disabled={apps.length === 0}
+              style={button}
+            >
+              ⬇ Export Excel
+            </button>
+            <button type="button" onClick={onClose} style={button}>
+              ✕
+            </button>
+          </div>
+        </div>
+
+        {error && (
+          <div style={{ padding: "0.5rem 1rem", color: colors.bad }}>
+            ⚠️ {error}
+          </div>
+        )}
+
+        <div style={{ overflow: "auto" }}>
+          <table
+            style={{
+              width: "100%",
+              borderCollapse: "collapse",
+              fontSize: "0.78rem",
+              textAlign: "left",
+            }}
+          >
+            <thead>
+              <tr>
+                {[
+                  "#",
+                  "DTN",
+                  "App Type",
+                  "Entry Type",
+                  "Product Class",
+                  "Processing Type",
+                  "Received",
+                  "Days",
+                  "Latest log in this view",
+                  "Actions",
+                ].map((h) => (
+                  <th
+                    key={h}
+                    style={{
+                      padding: "8px 12px",
+                      position: "sticky",
+                      top: 0,
+                      background: colors.rowHover,
+                      color: colors.textPrimary,
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {apps.map((t, i) => (
+                <tr
+                  key={t.main_db_id}
+                  style={{ borderTop: `1px solid ${colors.cardBorder}` }}
+                >
+                  <td style={cell}>{i + 1}</td>
+                  <td style={cell}>
+                    <button
+                      type="button"
+                      onClick={() => onDoctrack(t)}
+                      title="Open Doctrack"
+                      style={{
+                        background: "transparent",
+                        border: "none",
+                        padding: 0,
+                        color: colors.accent,
+                        fontWeight: 600,
+                        textDecoration: "underline",
+                        cursor: "pointer",
+                      }}
+                    >
+                      {t.dtn}
+                    </button>
+                    <div style={{ fontSize: "0.7rem" }}>{t.brand_name}</div>
+                  </td>
+                  <td style={cell}>{t.app_type || "—"}</td>
+                  <td style={cell}>{t.entry_type || "—"}</td>
+                  <td style={cell}>{t.prod_class_prescrip || "—"}</td>
+                  <td style={cell}>{t.processing_type || "—"}</td>
+                  <td style={{ ...cell, whiteSpace: "nowrap" }}>
+                    {t.date_received_center || "—"}
+                  </td>
+                  <td style={{ ...cell, fontWeight: 700 }}>
+                    {daysSince(t.date_received_center) ?? "—"}
+                  </td>
+                  <td style={cell}>
+                    <div style={{ color: colors.textPrimary }}>
+                      {t.user_name} · {t.step || "—"}
+                    </div>
+                    <div style={{ fontSize: "0.7rem" }}>
+                      {String(t.completed_at || "").slice(0, 10)} · {t.action}
+                    </div>
+                  </td>
+                  <td style={{ ...cell, whiteSpace: "nowrap" }}>
+                    <div style={{ display: "flex", gap: 6 }}>
+                      <button
+                        type="button"
+                        onClick={() => onDetails(t)}
+                        style={button}
+                      >
+                        👁 Details
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onLogs(t)}
+                        style={button}
+                      >
+                        📋 Logs
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ══════════════════════════════════════════════════════════════════
 // Popup: applications behind a clicked number
 //   drill = { mode?: "completed", weekStart?, evaluatorId?, evaluatorName?,
@@ -690,6 +1102,9 @@ function ReleasedModal({
     return [...m].map(([day, count]) => ({ day, count }));
   }, [allRows]);
 
+  // current step opened in the nested popup
+  const [stepModal, setStepModal] = useState(null);
+
   // the released endpoint has no day filter, so paginate that case here
   const useLocalPage = !isCompleted && !!daySel;
   const rows = useLocalPage
@@ -699,7 +1114,6 @@ function ReleasedModal({
   const totalPages = useLocalPage
     ? Math.ceil(dayRows.length / pageSize)
     : serverPages;
-
   // Duplicate-DTN highlight (completed mode)
   const [highlightDup, setHighlightDup] = useState(false);
   // key = "<user_id>-<dtn>", so only the SAME person's repeated logs count
@@ -728,11 +1142,11 @@ function ReleasedModal({
   };
 
   useEffect(() => {
-    if (suspendKeys) return;
+    if (suspendKeys || stepModal) return;
     const onKey = (e) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, suspendKeys]);
+  }, [onClose, suspendKeys, stepModal]);
 
   // scope of the clicked number (the graphs depend only on this)
   const scopeParams = {
@@ -908,6 +1322,8 @@ function ReleasedModal({
         "Entry Type",
         "Product Class",
         "Processing Type",
+        "Application Status",
+        "Current Step",
         "Actions",
       ]
     : [
@@ -1250,6 +1666,30 @@ function ReleasedModal({
                             <td style={cell}>{t.entry_type || "—"}</td>
                             <td style={cell}>{t.prod_class_prescrip || "—"}</td>
                             <td style={cell}>{t.processing_type || "—"}</td>
+                            <td style={{ ...cell, whiteSpace: "nowrap" }}>
+                              {t.app_status ? (
+                                <span
+                                  style={{
+                                    padding: "2px 8px",
+                                    borderRadius: 9999,
+                                    fontSize: "0.66rem",
+                                    fontWeight: 800,
+                                    border: "1px solid currentColor",
+                                    color:
+                                      t.app_status === "COMPLETED"
+                                        ? colors.good
+                                        : t.app_status === "CANCELLED"
+                                          ? colors.bad
+                                          : colors.accent,
+                                  }}
+                                >
+                                  {t.app_status}
+                                </span>
+                              ) : (
+                                "—"
+                              )}
+                            </td>
+                            <td style={cell}>{t.current_step || "—"}</td>
                           </>
                         ) : (
                           <>
@@ -1494,6 +1934,12 @@ function ReleasedModal({
                 day={daySel}
                 colors={colors}
               />
+              <InProgressStepSummary
+                rows={dayRows}
+                loading={allLoading}
+                colors={colors}
+                onSelect={setStepModal}
+              />
             </aside>
           )}
 
@@ -1614,6 +2060,18 @@ function ReleasedModal({
           </div>
         )}
       </div>
+      {stepModal && (
+        <CurrentStepModal
+          stepLabel={stepModal}
+          rows={dayRows}
+          colors={colors}
+          onClose={() => setStepModal(null)}
+          onDoctrack={onDoctrack}
+          onDetails={onDetails}
+          onLogs={onLogs}
+          suspendKeys={suspendKeys}
+        />
+      )}
     </div>
   );
 }
