@@ -14,6 +14,8 @@ export default function CheckList({
   footnote,
   allOption, // optional first row: { label, hint, on, onClick } (e.g. "All Roles")
   minWidth = 130,
+  maxHeight, // optional: the open list scrolls past this height
+  allowEmpty = false, // true: the last tick may go too (nothing ticked = all)
   ui,
 }) {
   const { t } = ui;
@@ -79,6 +81,7 @@ export default function CheckList({
             right: 0,
             zIndex: 60,
             minWidth: 250,
+            ...(maxHeight ? { maxHeight, overflowY: "auto" } : {}),
             padding: 6,
             background: t.surface,
             border: `1px solid ${t.line}`,
@@ -107,7 +110,7 @@ export default function CheckList({
             ...options,
           ].map((o) => {
             const on = o.isAll ? o.on : values.includes(o.value);
-            const last = !o.isAll && on && values.length === 1;
+            const last = !allowEmpty && !o.isAll && on && values.length === 1;
             return (
               <button
                 key={o.value}

@@ -16,6 +16,8 @@ export default function YearMonthsModal({
   userId,
   role,
   sources, // "cpr", "fgmp" or "cpr,fgmp"
+  docTypes, // no person only (Analytics tab): "CPR|LOD", or nothing = all
+  entryTypes, // no person only (Analytics tab): "ORIGINAL|APPEAL", or nothing = all
   personName,
   darkMode,
   blocked, // a list of applications is open on top: leave Esc to it
@@ -40,6 +42,8 @@ export default function YearMonthsModal({
       role,
       sources,
       split: "month",
+      doc_types: docTypes || undefined,
+      entry_types: entryTypes || undefined,
     })
       .then((res) => !cancelled && setPeriods(res.periods || []))
       .catch((err) => {
@@ -49,7 +53,7 @@ export default function YearMonthsModal({
     return () => {
       cancelled = true;
     };
-  }, [year, userId, role, sources]);
+  }, [year, userId, role, sources, docTypes, entryTypes]);
 
   // months with nothing received or released are not shown
   const visible = (periods || []).filter((p) => p.received > 0 || p.released > 0);
@@ -218,6 +222,8 @@ export default function YearMonthsModal({
           userId={userId}
           role={role}
           sources={sources}
+          docTypes={docTypes}
+          entryTypes={entryTypes}
           personName={personName}
           darkMode={darkMode}
           blocked={blocked}

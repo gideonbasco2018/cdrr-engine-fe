@@ -613,7 +613,7 @@ const GMP_MODAL_STEP_LABELS = ["Details", "Documents", "Logs", "Action"];
 // area below it.
 function StepTabs({ active, colors, darkMode }) {
   return (
-    <div style={{
+    <div data-tour="wf-steps" style={{
       flexShrink: 0, padding: "7px 20px",
       background: darkMode ? "rgba(255,255,255,0.02)" : "rgba(16,185,129,0.03)",
       borderBottom: `1px solid ${colors.cardBorder}`,
@@ -2418,7 +2418,7 @@ function Step5Fields({ decision, onDecisionChange, remarks, setRemarks,
 
       {isEvalOrChecker && (
         <>
-          <div className="wfFieldBox" style={box}>
+          <div className="wfFieldBox" data-tour="wf-action" style={box}>
             <label style={boxLbl}>Action <span style={{ color: "#ef4444" }}>*</span></label>
             <GmpSelect value={actionValue} onChange={onActionChange} placeholder="Select action…"
               options={actionOptions} colors={colors} ariaLabel="Action" allowClear={false} />
@@ -2605,7 +2605,7 @@ function Step5Fields({ decision, onDecisionChange, remarks, setRemarks,
       )}
 
       {!isEvalOrChecker && !blockedReason && !stepActionsError && (
-        <div className="wfFieldBox" style={box}>
+        <div className="wfFieldBox" data-tour="wf-action" style={box}>
           <label style={boxLbl}>{(isLrdChiefAdmin || isOdReceiving || isOdReleasing || isSignatureFacilitator || isFroo) ? "Action" : "Decision"} <span style={{ color: "#ef4444" }}>*</span></label>
           <GmpSelect value={decision} onChange={onDecisionChange}
             placeholder={`Select ${(isLrdChiefAdmin || isOdReceiving || isOdReleasing || isSignatureFacilitator || isFroo) ? "action" : "decision"}…`}
@@ -2833,7 +2833,7 @@ function Step5Fields({ decision, onDecisionChange, remarks, setRemarks,
         )}
       </div>
 
-      <div className="wfFieldBox" style={box}>
+      <div className="wfFieldBox" data-tour="wf-remarks" style={box}>
         <label style={boxLbl}>Remarks <span style={{ color: colors.textTertiary, fontWeight: 400, textTransform: "none" }}>(optional)</span></label>
         <textarea value={remarks} onChange={e => setRemarks(e.target.value)} rows={3}
           placeholder="Add any notes…"
@@ -2848,7 +2848,7 @@ function Step5Fields({ decision, onDecisionChange, remarks, setRemarks,
         </div>
       )}
 
-      <div className="wfFieldBox" style={box}>
+      <div className="wfFieldBox" data-tour="wf-doctrack" style={box}>
         <label style={{ ...boxLbl, display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
           <span>Doctrack Remarks {doctrackEnabled && <span style={{ color: "#ef4444" }}>*</span>}</span>
           <span
@@ -2940,7 +2940,7 @@ function Step5Fields({ decision, onDecisionChange, remarks, setRemarks,
         const blocked = loading || !!blockedReason || !!submitDisabled ||
           (!isEvalOrChecker && !!stepActionsError);
         return (
-      <button onClick={onSubmit} disabled={blocked}
+      <button data-tour="wf-submit" onClick={onSubmit} disabled={blocked}
         style={{
           width: "100%", padding: "0.75rem", border: "none", borderRadius: 999,
           background: blocked ? `${ACCENT}80` : `linear-gradient(135deg,${ACCENT},#059669)`,
@@ -4099,7 +4099,7 @@ export default function WorkflowModal({ record: recordProp, log: task, onClose, 
           ? `gmpModalOut ${CLOSE_MS}ms cubic-bezier(0.4,0,1,1) forwards`
           : "gmpModalIn 0.28s cubic-bezier(0.34,1.56,0.64,1) forwards",
       }}>
-        <div style={{ padding: "18px 24px", borderBottom: `1px solid ${colors.cardBorder}`,
+        <div data-tour="wf-header" style={{ padding: "18px 24px", borderBottom: `1px solid ${colors.cardBorder}`,
           display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <span style={{
@@ -4122,7 +4122,7 @@ export default function WorkflowModal({ record: recordProp, log: task, onClose, 
             </div>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-            <button onClick={() => setIsFullScreen((v) => !v)} className="gmpIconBtn"
+            <button data-tour="wf-fullscreen" onClick={() => setIsFullScreen((v) => !v)} className="gmpIconBtn"
               aria-label={isFullScreen ? "Exit full screen" : "Full screen"}
               aria-pressed={isFullScreen}
               title={isFullScreen ? "Exit full screen" : "Full screen"}
@@ -4155,7 +4155,7 @@ export default function WorkflowModal({ record: recordProp, log: task, onClose, 
                 )}
               </svg>
             </button>
-            <button onClick={requestClose} data-gmp-close className="gmpIconBtn" aria-label="Close workflow modal" style={{
+            <button data-tour="wf-close" onClick={requestClose} data-gmp-close className="gmpIconBtn" aria-label="Close workflow modal" style={{
             width: 34, height: 34, borderRadius: "50%", border: "none",
             background: darkMode ? "rgba(255,255,255,0.06)" : "rgba(16,24,20,0.05)",
             color: colors.textTertiary, cursor: "pointer",
@@ -4207,7 +4207,7 @@ export default function WorkflowModal({ record: recordProp, log: task, onClose, 
         )}
 
         {/* Step 2 scrolls inside each of its two columns instead of as a whole. */}
-        <div style={
+        <div data-tour={`wf-body-${activeRefTab === "primary" ? activeStep : 0}`} style={
           activeRefTab === "primary" && activeStep === 2
             ? { flex: 1, minHeight: 0, overflow: "hidden", display: "flex", flexDirection: "column" }
             : { flex: 1, overflowY: "auto" }
@@ -4361,7 +4361,7 @@ export default function WorkflowModal({ record: recordProp, log: task, onClose, 
         <div style={{ padding: "14px 22px", borderTop: `1px solid ${colors.cardBorder}`,
           background: darkMode ? "rgba(255,255,255,0.015)" : "rgba(16,185,129,0.02)",
           display: "flex", justifyContent: "space-between", alignItems: "center", flexShrink: 0 }}>
-          <button onClick={() => setActiveStep(s => Math.max(1, s - 1))}
+          <button data-tour="wf-back" onClick={() => setActiveStep(s => Math.max(1, s - 1))}
             disabled={activeStep === 1}
             style={{ padding: "8px 20px", fontFamily: FONT, fontSize: "0.78rem", fontWeight: 600,
               border: "none", borderRadius: 999,
@@ -4371,11 +4371,11 @@ export default function WorkflowModal({ record: recordProp, log: task, onClose, 
               cursor: activeStep === 1 ? "not-allowed" : "pointer", opacity: activeStep === 1 ? 0.4 : 1 }}>
             ← Back
           </button>
-          <span style={{ fontSize: "0.7rem", color: colors.textTertiary, alignSelf: "center" }}>
+          <span data-tour="wf-step-no" data-step={activeStep} style={{ fontSize: "0.7rem", color: colors.textTertiary, alignSelf: "center" }}>
             Step {activeStep} of 4 — {GMP_MODAL_STEP_LABELS[activeStep - 1]}
           </span>
           {activeStep < 4
-            ? <button onClick={() => setActiveStep(s => Math.min(4, s + 1))}
+            ? <button data-tour="wf-next" onClick={() => setActiveStep(s => Math.min(4, s + 1))}
                 style={{ padding: "8px 20px",  fontFamily: FONT, fontSize: "0.78rem", fontWeight: 700,
                   border: "none", borderRadius: 999, background: `linear-gradient(145deg,${ACCENT},#059669)`, color: "#fff",
                   cursor: "pointer", boxShadow: `0 8px 18px -8px ${ACCENT}80` }}>

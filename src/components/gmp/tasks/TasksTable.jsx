@@ -299,6 +299,9 @@ function ActionMenu({ row, onAction, colors, darkMode }) {
   useEffect(() => {
     if (!open) return;
     const handler = (e) => {
+      // clicks on the guided walkthrough's card (it walks through this menu
+      // while it is open) must not close it
+      if (e.target?.closest?.("[data-pt-ui]")) return;
       if (menuRef.current && !menuRef.current.contains(e.target) &&
           btnRef.current  && !btnRef.current.contains(e.target)) {
         setOpen(false);
@@ -334,6 +337,7 @@ function ActionMenu({ row, onAction, colors, darkMode }) {
           }}>
           {TASK_ACTION_ITEMS.map((item) => (
             <button key={item.id}
+              data-tour={`gt-act-${item.id}`}
               onClick={() => { setOpen(false); onAction(item.id, row); }}
               style={{
                 width: "100%", display: "flex", alignItems: "center", gap: 10,
@@ -364,6 +368,7 @@ export default function TasksTable({
   readIds, onMarkAsRead, onToggleStar, onDoubleClickRow,
   isComplianceView = false, visibleColumns,
   sortBy, sortOrder, onSort, isDefaultSort, onResetSort,
+  unclaimed = false, // Unclaimed view: tasks can't be opened (tells the walkthrough)
 }) {
   // Solid (not rgba) so the sticky header stays opaque over scrolled rows.
   const headerBg = darkMode ? "#1c3328" : "#e3f5ea";
@@ -403,7 +408,7 @@ export default function TasksTable({
   const colCount = visibleCols.length + 4 + (isComplianceView ? 1 : 0); // checkbox + star + # + [compliance deadline] + actions
 
   return (
-    <div className="gt-scroll" style={{ flex: 1, overflow: "auto" }}>
+    <div className="gt-scroll" data-tour="gt-table" data-unclaimed={unclaimed ? "" : undefined} style={{ flex: 1, overflow: "auto" }}>
       <style>{`
         .gt-sortable-th:hover .gt-sort-icon { opacity: 0.9 !important; }
         .gt-scroll::-webkit-scrollbar { width: 12px; height: 12px; }
@@ -415,7 +420,7 @@ export default function TasksTable({
       <table style={{ borderCollapse: "separate", borderSpacing: 0, width: "100%", fontSize: "0.76rem" }}>
         <thead>
           <tr>
-            <th style={{ ...thSt, width: 40, position: "sticky", left: 0, zIndex: 2 }}>
+            <th data-tour="gt-select" style={{ ...thSt, width: 40, position: "sticky", left: 0, zIndex: 2 }}>
               <input type="checkbox" checked={allSelected}
                 onChange={(e) => onSelectAll(e.target.checked, filteredIds)}
                 style={{ cursor: "pointer" }} />
@@ -534,6 +539,7 @@ export default function TasksTable({
               const rowTdCompactSt = { ...tdCompactSt, background: rowBg, borderBottom: `1px solid ${colors.divider}` };
               return (
                 <tr key={rowKey}
+                  data-tour={i === 0 ? "gt-row-first" : undefined}
                   onClick={() => { if (onMarkAsRead && !isRead) onMarkAsRead(r.id); }}
                   onDoubleClick={() => onDoubleClickRow?.(r)}
                   style={{ cursor: onMarkAsRead ? "pointer" : "default", background: rowBg }}
@@ -545,7 +551,7 @@ export default function TasksTable({
                       onClick={(e) => e.stopPropagation()}
                       style={{ cursor: "pointer" }} />
                   </td>
-                  <td style={{ ...rowTdCompactSt, padding: "9px 4px" }} onClick={(e) => e.stopPropagation()}>
+                  <td data-tour={i === 0 ? "gt-star" : undefined} style={{ ...rowTdCompactSt, padding: "9px 4px" }} onClick={(e) => e.stopPropagation()}>
                     <button
                       onClick={() => onToggleStar?.(r)}
                       title={r.is_starred ? "Unstar" : "Star"}
@@ -583,7 +589,7 @@ export default function TasksTable({
                     }
                     if (col.key === "dtn") return <td key={col.key} style={rowTdSt}><DtnPill value={val} /></td>;
                     if (col.key === "from_recommendation") return <td key={col.key} style={rowTdSt}><RecommendationChip value={r.from_recommendation} colors={colors} /></td>;
-                    if (col.key === "documents") return <td key={col.key} style={rowTdSt}><DocumentsButton count={r.documentCount ?? 0} onClick={() => onOpenDocuments?.(r)} colors={colors} darkMode={darkMode} /></td>;
+                    if (col.key === "documents") return <td key={col.key} data-tour={i === 0 ? "gt-row-docs" : undefined} style={rowTdSt}><DocumentsButton count={r.documentCount ?? 0} onClick={() => onOpenDocuments?.(r)} colors={colors} darkMode={darkMode} /></td>;
                     if (col.key === "type_of_issuance") return <td key={col.key} style={rowTdSt}><IssuanceTypeChips values={r.all_issuance_types} /></td>;
                     if (col.key === "category" || col.key === "transaction_type") return <td key={col.key} style={rowTdSt}><FieldChip value={val} field={col.key} /></td>;
                     if (col.isStatus) return <td key={col.key} style={rowTdSt}><StatusBadge value={val} /></td>;
@@ -618,7 +624,7 @@ export default function TasksTable({
                       </td>
                     );
                   })}
-                  <td style={{
+                  <td data-tour={i === 0 ? "gt-row-actions" : undefined} style={{
                     ...rowTdCompactSt, padding: "9px 8px",
                     width: 56, minWidth: 56, maxWidth: 56,
                     position: "sticky", right: 0,

@@ -813,7 +813,7 @@ export default function ApplicationDocumentsPanel({
           Add new files
         </div>
 
-        <div style={{ marginBottom: 10 }}>
+        <div data-tour="docs-category" style={{ marginBottom: 10 }}>
           <label
             style={{
               fontSize: "0.68rem",
@@ -877,6 +877,7 @@ export default function ApplicationDocumentsPanel({
         </div>
 
         <div
+          data-tour="docs-drop"
           onClick={() => {
             if (!isExtracting) fileInputRef.current?.click();
           }}
@@ -911,6 +912,7 @@ export default function ApplicationDocumentsPanel({
           <div style={{ marginTop: 8 }}>
             <button
               type="button"
+              data-tour="docs-folder"
               onClick={(e) => {
                 e.stopPropagation();
                 if (!isExtracting) folderInputRef.current?.click();
@@ -1051,7 +1053,7 @@ export default function ApplicationDocumentsPanel({
         )}
       </div>
 
-      <div className="wfFieldBox" style={{
+      <div className="wfFieldBox" data-tour="docs-list" style={{
         border: `1px solid ${colors.cardBorder}`, borderRadius: 12, padding: 12,
         background: colors.cardBg, boxShadow: cardShadow(colors),
       }}>
@@ -1092,6 +1094,7 @@ export default function ApplicationDocumentsPanel({
       {/* ── Right: preview panel ── */}
       <div
         className="wfFieldBox"
+        data-tour="docs-preview"
         style={{
           border: `1px solid ${colors.cardBorder}`,
           borderRadius: 12,
@@ -1116,7 +1119,7 @@ export default function ApplicationDocumentsPanel({
           }} title={activeFilename || undefined}>
             {activeFilename || "Preview"}
           </span>
-          <span style={{ display: "inline-flex", gap: 6, flexShrink: 0 }}>
+          <span data-tour="docs-view-buttons" style={{ display: "inline-flex", gap: 6, flexShrink: 0 }}>
             {filesToggleBtn}
             {fsToggleBtn}
           </span>

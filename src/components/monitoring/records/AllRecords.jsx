@@ -945,6 +945,7 @@ export default function AllRecords({
   return (
     <>
       <div
+        data-tour="records-all"
         style={{
           flex: "1 1 360px",
           minWidth: 300,
@@ -981,6 +982,7 @@ export default function AllRecords({
         >
           {/* ══ Filter Bar Row 1 ═══════════════════════════════════════════ */}
           <div
+            data-tour="records-filters"
             style={{
               padding: "6px 12px",
               borderBottom: `1px solid ${ui.divider}`,
@@ -1091,6 +1093,7 @@ export default function AllRecords({
             <button
               type="button"
               role="switch"
+              data-tour="records-latest"
               aria-checked={latestOnly}
               onClick={() => {
                 setLatestOnly((v) => !v);
@@ -1158,6 +1161,7 @@ export default function AllRecords({
             <button
               type="button"
               role="switch"
+              data-tour="records-first"
               aria-checked={firstOnly}
               onClick={() => {
                 setFirstOnly((v) => !v);
@@ -1220,6 +1224,7 @@ export default function AllRecords({
             </button>
 
             <button
+              data-tour="records-search"
               onClick={handleApply}
               title="Apply filters"
               style={{
@@ -1259,6 +1264,7 @@ export default function AllRecords({
             </button>
 
             <button
+              data-tour="records-report"
               onClick={handleGenerateReport}
               disabled={reportDisabled}
               style={{
@@ -1289,6 +1295,7 @@ export default function AllRecords({
 
           {/* ══ Filter Bar Row 2: DTN Date Range ══════════════════════════ */}
           <div
+            data-tour="records-dtn-range"
             style={{
               borderBottom: `1px solid ${ui.divider}`,
               background: rangeActive
@@ -1443,6 +1450,7 @@ export default function AllRecords({
 
           {/* ── Column Headers ── */}
           <div
+            data-tour="records-headers"
             style={{
               display: "grid",
               gridTemplateColumns: GRID,
@@ -2067,6 +2075,7 @@ export default function AllRecords({
 
                     {/* Actions */}
                     <span
+                      data-tour={i === 0 ? "records-row-actions" : undefined}
                       style={{
                         padding: "5px 8px",
                         display: "flex",

@@ -94,7 +94,7 @@ function StepCard({ log, index, isLast, colors, darkMode }) {
         )}
       </div>
       {/* Card */}
-      <div style={{
+      <div data-tour="al-card" style={{
         flex: 1, marginBottom: isLast ? 0 : 14,
         background: darkMode ? "#1e1f20" : "#fff",
         border: `1px solid ${isInProgress ? "#f9731640" : color + "25"}`,
@@ -221,7 +221,7 @@ function StepCard({ log, index, isLast, colors, darkMode }) {
               ? { label: "Due Soon", color: "#c2410c", bg: "rgba(245,158,11,0.14)", dot: "#f59e0b" }
               : { label: "On Track", color: "#15803d", bg: "rgba(16,185,129,0.14)", dot: "#10b981" };
           return (
-            <div style={{
+            <div data-tour="al-deadline" style={{
               margin: "0 14px 12px", padding: "9px 12px", borderRadius: 8,
               background: status.bg, border: `1px solid ${status.color}30`,
               display: "flex", alignItems: "center", justifyContent: "space-between",
@@ -320,7 +320,7 @@ export default function AppLogModal({ record, onClose, colors, darkMode }) {
           animation: "gmpModalIn 0.28s cubic-bezier(0.34,1.56,0.64,1) forwards",
         }}>
         {/* Header */}
-        <div style={{
+        <div data-tour="al-header" style={{
           padding: "18px 22px", borderBottom: `1px solid ${colors.cardBorder}`,
           display: "flex", alignItems: "center", gap: 14, flexShrink: 0,
         }}>
@@ -401,7 +401,7 @@ export default function AppLogModal({ record, onClose, colors, darkMode }) {
           <span style={{ fontSize: "0.72rem", color: colors.textTertiary }}>
             {logs.length} step{logs.length !== 1 ? "s" : ""} recorded
           </span>
-          <button onClick={onClose}
+          <button data-tour="al-close" onClick={onClose}
             style={{
               padding: "7px 22px", fontSize: "0.78rem", fontWeight: 600, fontFamily: FONT,
               borderRadius: 8, border: `1px solid ${colors.cardBorder}`,

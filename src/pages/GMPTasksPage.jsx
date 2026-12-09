@@ -26,6 +26,8 @@ import GMPPostEvalStatusModal from "../components/dashboard/GMPPostEvalStatusMod
 import GMPRecordDetailModal from "../components/dashboard/GMPRecordDetailModal";
 import { makeUI } from "../components/dashboard/utils";
 import { QuickFilterSidebar } from "../components/gmp/queue/QueueFilters";
+import { TourButton } from "../components/tour/TourButton";
+import { GMP_TASKS_TOUR_STEPS } from "../components/tour/steps/gmpTasks";
 import {
   generateGMPTransmittalPDF,
   generateGMPTransmittalExcel,
@@ -120,9 +122,9 @@ function taskOriginKind(r, tab) {
 // A pill-shaped wrapper that visually binds a pair of related toggle buttons
 // into one segmented control, so the filter row reads as a couple of grouped
 // controls instead of a run of identical buttons.
-function ToggleGroup({ bg, border, children }) {
+function ToggleGroup({ bg, border, children, tour }) {
   return (
-    <div style={{
+    <div data-tour={tour} style={{
       display: "inline-flex", alignItems: "stretch",
       border: `1px solid ${border}`, borderRadius: 7,
       overflow: "hidden", background: bg,
@@ -963,7 +965,7 @@ export default function GMPTasksPage({ darkMode = false }) {
           display: "flex", alignItems: "center", justifyContent: "space-between",
           flexWrap: "wrap", gap: 10, background: colors.cardBg, flexShrink: 0,
         }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
+          <div data-tour="gt-tabs" style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
             {tabSteps.length === 0 ? (
               <span style={{
                 display: "flex", alignItems: "center", gap: 8, padding: "7px 12px",
@@ -1033,7 +1035,7 @@ export default function GMPTasksPage({ darkMode = false }) {
         {/* My Tasks / Unclaimed — only on steps that have an Unclaimed pool
             (OD Receiving, OD Releasing) the user can claim from. */}
         {isClaimStep && (
-          <div style={{
+          <div data-tour="gt-claim" style={{
             padding: "7px 14px", background: colors.cardBg, display: "flex", gap: 6,
             alignItems: "center", flexWrap: "wrap", borderTop: `1px solid ${colors.divider}`,
           }}>
@@ -1107,7 +1109,7 @@ export default function GMPTasksPage({ darkMode = false }) {
             display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap",
             opacity: loading ? 0.5 : 1, transition: "opacity 0.15s ease",
           }}>
-            <div style={{ position: "relative", flex: "1 1 220px", minWidth: 180 }}>
+            <div data-tour="gt-search" style={{ position: "relative", flex: "1 1 220px", minWidth: 180 }}>
               <span style={{
                 position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)",
                 color: colors.textTertiary, fontSize: "0.78rem", pointerEvents: "none",
@@ -1141,7 +1143,7 @@ export default function GMPTasksPage({ darkMode = false }) {
               )}
             </div>
 
-            <div style={{ position: "relative", minWidth: 170 }}>
+            <div data-tour="gt-sender" style={{ position: "relative", minWidth: 170 }}>
               <span style={{
                 position: "absolute", left: 9, top: "50%", transform: "translateY(-50%)",
                 color: colors.textTertiary, fontSize: "0.7rem", pointerEvents: "none",
@@ -1159,6 +1161,7 @@ export default function GMPTasksPage({ darkMode = false }) {
             </div>
 
             <button
+              data-tour="gt-starred"
               onClick={() => setFilters({ ...filters, starredOnly: !filters.starredOnly })}
               style={{
                 padding: "5px 11px", fontSize: "0.68rem", fontWeight: 600,
@@ -1173,7 +1176,7 @@ export default function GMPTasksPage({ darkMode = false }) {
 
             {/* Timeline-risk group — near = light yellow row wash (≥80% of the
                 allotted working days elapsed), beyond = light red. */}
-            <ToggleGroup bg={fieldBg} border={fieldBorder}>
+            <ToggleGroup bg={fieldBg} border={fieldBorder} tour="gt-deadline">
               <ToggleSeg
                 first
                 colors={colors}
@@ -1208,7 +1211,7 @@ export default function GMPTasksPage({ darkMode = false }) {
                     { key: "returned", label: "↩ Re-submitted",  title: "Applications the Evaluator re-submitted after you returned them" },
                   ];
               return (
-                <ToggleGroup bg={fieldBg} border={fieldBorder}>
+                <ToggleGroup bg={fieldBg} border={fieldBorder} tour="gt-origin">
                   {opts.map((o, i) => (
                     <ToggleSeg
                       key={o.key}
@@ -1228,7 +1231,7 @@ export default function GMPTasksPage({ darkMode = false }) {
 
             {selectedRows.length > 0 && (
               <>
-                <span style={{
+                <span data-tour="gt-selected" style={{
                   fontSize: "0.7rem", fontWeight: 700, color: "#2e7d32",
                   background: "rgba(76,175,80,0.12)", border: "1px solid rgba(76,175,80,0.3)",
                   padding: "4px 10px", borderRadius: 99,
@@ -1314,7 +1317,7 @@ export default function GMPTasksPage({ darkMode = false }) {
 
         {/* Record count row — stays put during a re-fetch (just dims). */}
         {viewData.length > 0 && (
-          <div style={{
+          <div data-tour="gt-count" style={{
             padding: "8px 16px", borderBottom: `1px solid ${colors.divider}`,
             background: colors.cardBg, flexShrink: 0,
             display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap",
@@ -1369,7 +1372,7 @@ export default function GMPTasksPage({ darkMode = false }) {
             )}
 
             {/* Toggle Columns — which of the GMP fields actually render */}
-            <div style={{ position: "relative", marginLeft: "auto" }}>
+            <div data-tour="gt-columns" style={{ position: "relative", marginLeft: "auto" }}>
               <button onClick={() => setShowColumnConfig((v) => !v)}
                 title="Choose which columns to show"
                 style={{
@@ -1522,12 +1525,13 @@ export default function GMPTasksPage({ darkMode = false }) {
               sortBy={sortBy} sortOrder={sortOrder} onSort={handleSort}
               isDefaultSort={sortBy === null}
               onResetSort={handleResetSort}
+              unclaimed={isUnclaimedView}
             />
 
             {/* Pagination — matches GMPQueuePage's Pagination component styling.
                 Hidden during the first-load skeleton (no rows to page yet). */}
             {filteredData.length > 0 && (
-            <div style={{
+            <div data-tour="gt-pages" style={{
               display: "flex", alignItems: "center", justifyContent: "space-between",
               padding: "4px 14px", borderTop: `1px solid ${colors.cardBorder}`,
               flexShrink: 0, flexWrap: "wrap", gap: 8,
@@ -1579,6 +1583,9 @@ export default function GMPTasksPage({ darkMode = false }) {
         </div>
         {/* end table card */}
       </div>
+
+      {/* "How this page works" — the guided walkthrough (floating ?) */}
+      <TourButton steps={GMP_TASKS_TOUR_STEPS} name="gmpTasks" label="FGMP Tasks" darkMode={darkMode} />
 
       {/* Modals */}
       {logRecord && (

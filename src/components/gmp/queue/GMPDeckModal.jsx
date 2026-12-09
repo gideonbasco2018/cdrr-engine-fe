@@ -285,7 +285,7 @@ export default function DeckModal({ record, onClose, onSuccess, colors, darkMode
         boxShadow: "0 20px 60px rgba(0,0,0,0.4)", animation: "gmpSlideIn 0.3s ease",
       }}>
         {/* Header */}
-        <div style={{
+        <div data-tour="dk-header" style={{
           padding: "1rem 1.25rem", borderBottom: `2px solid ${colors.cardBorder}`,
           display: "flex", justifyContent: "space-between", alignItems: "center",
           background: colors.cardBg, flexShrink: 0,
@@ -310,13 +310,13 @@ export default function DeckModal({ record, onClose, onSuccess, colors, darkMode
         {/* Body */}
         <div style={{ padding: "1.25rem", overflowY: "auto", flex: 1, display: "flex", flexDirection: "column", gap: "1.1rem" }}>
           {/* Decker (current user) */}
-          <div>
+          <div data-tour="dk-decker">
             <label style={lbl}>Decker (You) <span style={{ color: "#4CAF50" }}>●</span></label>
             <input readOnly value={currentUser?.username ?? "—"} style={{ ...inp, background: colors.badgeBg, cursor: "not-allowed", fontWeight: 600 }} />
           </div>
 
           {/* Decision */}
-          <div>
+          <div data-tour="dk-decision">
             <label style={lbl}>Decision <span style={{ color: "#ef4444" }}>*</span></label>
             <select value={decision} onChange={(e) => setDecision(e.target.value)}
               style={{ ...inp, cursor: "pointer" }}
@@ -329,7 +329,7 @@ export default function DeckModal({ record, onClose, onSuccess, colors, darkMode
 
           {/* Evaluator — only when forwarding */}
           {needsEvaluator && (
-            <div>
+            <div data-tour="dk-evaluator">
               <label style={lbl}>
                 Assign Evaluator <span style={{ color: "#ef4444" }}>*</span>
                 <span style={{
@@ -354,7 +354,7 @@ export default function DeckModal({ record, onClose, onSuccess, colors, darkMode
           )}
 
           {/* Decker Remarks */}
-          <div>
+          <div data-tour="dk-remarks">
             <label style={lbl}>Decker Remarks</label>
             <textarea value={deckerRemarks} onChange={(e) => setDeckerRemarks(e.target.value)}
               placeholder="Enter any remarks…" rows={3}
@@ -365,7 +365,7 @@ export default function DeckModal({ record, onClose, onSuccess, colors, darkMode
 
           {/* Doctrack Remarks + Toggle */}
           {decision && (
-            <div>
+            <div data-tour="dk-doctrack">
               <label style={{ ...lbl, display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
                 <span>Doctrack Remarks {doctrackEnabled && <span style={{ color: "#ef4444" }}>*</span>}</span>
                 <span style={{ fontSize: "0.68rem", fontWeight: 500, color: "#2196F3", background: "#2196F315", border: "1px solid #2196F330", padding: "0.1rem 0.45rem", borderRadius: 4 }}>
@@ -420,14 +420,14 @@ export default function DeckModal({ record, onClose, onSuccess, colors, darkMode
           display: "flex", gap: "0.75rem", justifyContent: "flex-end",
           background: colors.cardBg, flexShrink: 0,
         }}>
-          <button onClick={onClose} disabled={submitting} style={{
+          <button data-tour="dk-cancel" onClick={onClose} disabled={submitting} style={{
             padding: "0.6rem 1.25rem", borderRadius: 8, border: `1px solid ${colors.cardBorder}`,
             background: "transparent", color: colors.textSecondary, fontSize: "0.85rem",
             fontWeight: 500, cursor: "pointer", fontFamily: FONT,
           }}>
             Cancel
           </button>
-          <button onClick={handleSubmit} disabled={isDisabled} style={{
+          <button data-tour="dk-submit" onClick={handleSubmit} disabled={isDisabled} style={{
             padding: "0.6rem 1.5rem", borderRadius: 8, border: "none",
             background: isDisabled ? "#4CAF5080" : "linear-gradient(135deg,#4CAF50,#45a049)",
             color: "#fff", fontSize: "0.85rem", fontWeight: 700,

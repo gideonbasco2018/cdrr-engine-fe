@@ -39,6 +39,24 @@ const MOTION_CSS = `
 .em-leave { animation: em-leave .17s ease-in forwards; pointer-events: none; }
 .em-modal { animation: em-modal-in .26s cubic-bezier(.2,.7,.2,1) backwards; }
 .em-modal-out { animation: em-modal-out .17s ease-in forwards; }
+/* the floating panel of all the parts of a bar (PeriodsTable): it unrolls from
+   the line of pills (down, or up when there is no room below), its extra pills
+   fade in one after another, and it rolls back up on leave */
+@keyframes em-unroll-down {
+  from { opacity: .6; clip-path: inset(0 0 calc(100% - 30px) 0 round 10px); box-shadow: none; }
+  to   { opacity: 1; clip-path: inset(-40px -40px -40px -40px round 10px); }
+}
+@keyframes em-unroll-up {
+  from { opacity: .6; clip-path: inset(calc(100% - 30px) 0 0 0 round 10px); box-shadow: none; }
+  to   { opacity: 1; clip-path: inset(-40px -40px -40px -40px round 10px); }
+}
+@keyframes em-roll-away { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-3px); } }
+@keyframes em-pill-in { from { opacity: 0; transform: translateX(-4px); } to { opacity: 1; transform: none; } }
+.em-unroll-down { animation: em-unroll-down .26s cubic-bezier(.2,.75,.2,1) both; }
+.em-unroll-up { animation: em-unroll-up .26s cubic-bezier(.2,.75,.2,1) both; }
+.em-roll-away { animation: em-roll-away .14s ease-in forwards; pointer-events: none; }
+.em-pill-in { animation: em-pill-in .22s ease-out backwards; }
+
 /* a bar grows from its left edge to its size */
 .em-grow { animation: em-grow .9s cubic-bezier(.2,.7,.2,1) backwards; transform-origin: left center; }
 .em-row { animation: em-fade .35s ease-out backwards; }
@@ -51,8 +69,9 @@ const MOTION_CSS = `
 .em-root button:not(:disabled):active { transform: scale(.97); }
 
 @media (prefers-reduced-motion: reduce) {
-  .em-stagger > *, .em-rise-one, .em-pop, .em-fade, .em-modal, .em-grow, .em-row { animation: none !important; }
-  .em-fade-out, .em-modal-out, .em-leave { animation-duration: 1ms !important; }
+  .em-stagger > *, .em-rise-one, .em-pop, .em-fade, .em-modal, .em-grow, .em-row,
+  .em-unroll-down, .em-unroll-up, .em-pill-in { animation: none !important; }
+  .em-fade-out, .em-modal-out, .em-leave, .em-roll-away { animation-duration: 1ms !important; }
   .em-skel { animation: none !important; }
   .em-root *, .em-root *::before, .em-root *::after { transition: none !important; }
 }
