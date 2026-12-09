@@ -290,3 +290,41 @@ export const getInProgressSummary = async () => {
   }
 };
  
+
+/**
+ * Get the list of application records behind a Received / Released count.
+ *
+ * @param {Object} params
+ * @param {string}      params.basis             - "received" | "released"
+ * @param {string|null} [params.date_from]       - YYYY-MM-DD
+ * @param {string|null} [params.date_to]         - YYYY-MM-DD
+ * @param {string[]|null} [params.doc_types]
+ * @param {string[]|null} [params.processing_types]
+ * @param {string[]|null} [params.entry_types]
+ * @param {string[]|null} [params.app_statuses]
+ * @param {string[]|null} [params.app_types]
+ * @param {string|null} [params.classification]
+ *
+ * @returns {Promise<{ data: Array<Object> }>}
+ */
+export const getProcessingRecords = async (params = {}) => {
+  try {
+    const cleanParams = Object.fromEntries(
+      Object.entries(params).filter(
+        ([, v]) => v !== null && v !== undefined && v !== ""
+      )
+    );
+    const response = await API.get("/monitoring/processing-records", {
+      params: cleanParams,
+      paramsSerializer: serializeParams,
+    });
+    return response.data;
+  } catch (error) {
+    console.error("Error fetching processing records:", error);
+    throw new Error(
+      error.response?.data?.detail ||
+        error.message ||
+        "Failed to fetch processing records"
+    );
+  }
+};
