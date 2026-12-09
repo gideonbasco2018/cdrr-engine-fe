@@ -3,11 +3,15 @@
 
 import { useState, useEffect, useRef, useMemo } from "react";
 import { Chart, registerables } from "chart.js";
+import * as XLSX from "xlsx";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 import {
   getProcessingTrend,
   getProcessingBreakdown,
   getSummary,
   getApplicationStatus,
+  getProcessingRecords, // NEW
 } from "../../../api/monitoring";
 
 Chart.register(...registerables);
@@ -46,6 +50,13 @@ const BAR_COLORS = [
   "#84cc16",
 ];
 
+const DRILL_LABELS = {
+  received: "Received",
+  released: "Released",
+  carry_over: "Carry Over",
+  in_progress: "In Progress",
+};
+
 // Step color palette for app status bars
 const STEP_COLORS = [
   { bg: "rgba(37,99,235,0.15)", border: "#2563eb", text: "#2563eb" },
@@ -60,7 +71,10 @@ const STEP_COLORS = [
 
 // ── Date helpers ──────────────────────────────────────────────────────────────
 function toISODate(d) {
-  return d.toISOString().slice(0, 10);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
 }
 function todayISO() {
   return toISODate(new Date());
@@ -266,19 +280,161 @@ function TrendDonutChart({ totalReceived, totalReleased, darkMode, font, ui }) {
   );
 }
 
+// ── Multi-select checkbox dropdown ────────────────────────────────────────────
+function MultiSelectDropdown({
+  label,
+  options,
+  selected,
+  onChange,
+  ui,
+  selectStyle,
+  labelStyle,
+  tabBase,
+  minWidth = 140,
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [open]);
+
+  const toggle = (v) =>
+    onChange(
+      selected.includes(v) ? selected.filter((x) => x !== v) : [...selected, v],
+    );
+
+  return (
+    <div
+      ref={ref}
+      style={{
+        position: "relative",
+        display: "flex",
+        flexDirection: "column",
+        gap: 4,
+      }}
+    >
+      <label style={labelStyle}>{label}</label>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        style={{
+          ...selectStyle,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+          minWidth,
+          textAlign: "left",
+        }}
+      >
+        <span
+          style={{
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+            maxWidth: 140,
+          }}
+        >
+          {selected.length === 0 ? "All" : selected.join(", ")}
+        </span>
+        <span style={{ fontSize: "0.7rem", opacity: 0.7 }}>
+          {open ? "▲" : "▼"}
+        </span>
+      </button>
+
+      {open && (
+        <div
+          style={{
+            position: "absolute",
+            top: "100%",
+            left: 0,
+            marginTop: 4,
+            zIndex: 20,
+            background: ui.cardBg,
+            border: `1px solid ${ui.cardBorder}`,
+            borderRadius: 8,
+            padding: 8,
+            minWidth: 180,
+            maxHeight: 240,
+            overflowY: "auto",
+            boxShadow: "0 8px 24px rgba(0,0,0,0.25)",
+            display: "flex",
+            flexDirection: "column",
+            gap: 2,
+          }}
+        >
+          {selected.length > 0 && (
+            <button
+              type="button"
+              onClick={() => onChange([])}
+              style={{
+                ...tabBase,
+                padding: "4px 8px",
+                fontSize: "0.72rem",
+                background: "transparent",
+                color: "#ef4444",
+                textAlign: "left",
+                marginBottom: 4,
+              }}
+            >
+              Clear all
+            </button>
+          )}
+          {options.map((v) => (
+            <label
+              key={v}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                fontSize: "0.82rem",
+                color: ui.textPrimary,
+                cursor: "pointer",
+                padding: "6px 8px",
+                borderRadius: 6,
+                background: selected.includes(v)
+                  ? "rgba(37,99,235,0.15)"
+                  : "transparent",
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={selected.includes(v)}
+                onChange={() => toggle(v)}
+                style={{ cursor: "pointer" }}
+              />
+              {v}
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Main component ────────────────────────────────────────────────────────────
 export default function ProcessingTrendView({ ui, darkMode }) {
   const font =
     "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 
   // ── Categorical filters ───────────────────────────────────────────────────
-  const [docType, setDocType] = useState("");
-  const [processingType, setProcessingType] = useState("");
-  const [entryType, setEntryType] = useState("");
-  const [appStatus, setAppStatus] = useState("");
+  const [selectedDocTypes, setSelectedDocTypes] = useState([]);
+  const [selectedProcessingTypes, setSelectedProcessingTypes] = useState([]);
+  const [selectedEntryTypes, setSelectedEntryTypes] = useState([]);
+  const [selectedAppStatuses, setSelectedAppStatuses] = useState([]);
   const [selectedAppTypes, setSelectedAppTypes] = useState([]);
-  const [appTypeDropdownOpen, setAppTypeDropdownOpen] = useState(false);
-  const appTypeDropdownRef = useRef(null);
+
+  // Drill-down modal
+  const [drill, setDrill] = useState(null); // { period, metric }
+  const [drillRows, setDrillRows] = useState([]);
+  const [drillLoading, setDrillLoading] = useState(false);
+  const [drillTotal, setDrillTotal] = useState(0);
 
   // Day range
   const [dateFrom, setDateFrom] = useState(firstOfMonthISO());
@@ -346,10 +502,12 @@ export default function ProcessingTrendView({ ui, darkMode }) {
   // ── Shared filter params ──────────────────────────────────────────────────
   const sharedParams = useMemo(() => {
     const base = {
-      doc_type: docType || null,
-      processing_type: processingType || null,
-      entry_type: entryType || null,
-      app_status: appStatus || null,
+      doc_types: selectedDocTypes.length ? selectedDocTypes : null,
+      processing_types: selectedProcessingTypes.length
+        ? selectedProcessingTypes
+        : null,
+      entry_types: selectedEntryTypes.length ? selectedEntryTypes : null,
+      app_statuses: selectedAppStatuses.length ? selectedAppStatuses : null,
       app_types: selectedAppTypes.length ? selectedAppTypes : null,
       classification: classification || null,
       years: null,
@@ -379,10 +537,10 @@ export default function ProcessingTrendView({ ui, darkMode }) {
     monthTo,
     dateFrom,
     dateTo,
-    docType,
-    processingType,
-    entryType,
-    appStatus,
+    selectedDocTypes,
+    selectedProcessingTypes,
+    selectedEntryTypes,
+    selectedAppStatuses,
     selectedAppTypes,
     classification,
   ]);
@@ -724,20 +882,20 @@ export default function ProcessingTrendView({ ui, darkMode }) {
         : dateFrom !== DEFAULT_DATE_FROM || dateTo !== DEFAULT_DATE_TO;
 
   const hasDropdownFilter = !!(
-    docType ||
-    processingType ||
-    entryType ||
-    appStatus ||
-    selectedAppTypes.length > 0 ||
+    selectedDocTypes.length ||
+    selectedProcessingTypes.length ||
+    selectedEntryTypes.length ||
+    selectedAppStatuses.length ||
+    selectedAppTypes.length ||
     classification
   );
   const hasAnyFilter = hasDropdownFilter || hasDateFilter;
 
   function resetAll() {
-    setDocType("");
-    setProcessingType("");
-    setEntryType("");
-    setAppStatus("");
+    setSelectedDocTypes([]);
+    setSelectedProcessingTypes([]);
+    setSelectedEntryTypes([]);
+    setSelectedAppStatuses([]);
     setSelectedAppTypes([]);
     setClassification("");
     setSelectedYears([]);
@@ -745,12 +903,6 @@ export default function ProcessingTrendView({ ui, darkMode }) {
     setMonthTo(DEFAULT_MONTH);
     setDateFrom(DEFAULT_DATE_FROM);
     setDateTo(DEFAULT_DATE_TO);
-  }
-
-  function toggleYear(y) {
-    setSelectedYears((prev) =>
-      prev.includes(y) ? prev.filter((v) => v !== y) : [...prev, y],
-    );
   }
 
   function toggleYear(y) {
@@ -772,26 +924,6 @@ export default function ProcessingTrendView({ ui, darkMode }) {
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [yearDropdownOpen]);
-
-  function toggleAppType(v) {
-    setSelectedAppTypes((prev) =>
-      prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v],
-    );
-  }
-
-  useEffect(() => {
-    if (!appTypeDropdownOpen) return;
-    function handleClickOutside(e) {
-      if (
-        appTypeDropdownRef.current &&
-        !appTypeDropdownRef.current.contains(e.target)
-      ) {
-        setAppTypeDropdownOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [appTypeDropdownOpen]);
 
   const PRESETS = [
     {
@@ -828,6 +960,171 @@ export default function ProcessingTrendView({ ui, darkMode }) {
       },
     },
   ];
+
+  // ── Export ────────────────────────────────────────────────────────────────
+  function getExportSheets() {
+    if (activeTab === "trend") {
+      return [
+        {
+          name: "Processing Trend",
+          head: ["Period", "Carry Over", "Received", "Released", "In Progress"],
+          body: [
+            ...trendData.map((d) => [
+              d.period,
+              d.carry_over ?? 0,
+              d.received_count,
+              d.released_count,
+              d.in_progress ?? 0,
+            ]),
+            ...(trendData.length
+              ? [
+                  [
+                    "Total",
+                    trendData[0].carry_over ?? 0,
+                    totalReceived,
+                    totalReleased,
+                    trendData[trendData.length - 1].in_progress ?? 0,
+                  ],
+                ]
+              : []),
+          ],
+        },
+      ];
+    }
+    if (activeTab === "breakdown") {
+      const dimLabel =
+        DIMENSION_OPTIONS.find((o) => o.value === dimension)?.label ||
+        "Category";
+      return [
+        {
+          name: "Breakdown",
+          head: [dimLabel, "Count"],
+          body: breakdownData.map((d) => [d.label, d.count]),
+        },
+      ];
+    }
+    // Summary
+    const head1 = [
+      "Application Type",
+      ...(showCarryOver ? ["Carry Over"] : []),
+      "Received",
+      "Processed",
+      "Total Pending",
+    ];
+    const body1 = (weeklyData?.rows || []).map((r) => [
+      r.appType,
+      ...(showCarryOver ? [r.carryOver ?? 0] : []),
+      r.received ?? 0,
+      r.processed ?? 0,
+      (showCarryOver ? (r.carryOver ?? 0) : 0) +
+        (r.received ?? 0) -
+        (r.processed ?? 0),
+    ]);
+    body1.push([
+      "Total",
+      ...(showCarryOver ? [weeklyTotals.carryOver] : []),
+      weeklyTotals.received,
+      weeklyTotals.processed,
+      (showCarryOver ? weeklyTotals.carryOver : 0) +
+        weeklyTotals.received -
+        weeklyTotals.processed,
+    ]);
+    return [
+      { name: "Application Summary", head: head1, body: body1 },
+      {
+        name: "Status of Applications",
+        head: ["Step / Stage", "Count", "% of Total"],
+        body: [
+          ...statusData.map((r) => [
+            r.step,
+            r.count,
+            totalInProgress > 0
+              ? ((r.count / totalInProgress) * 100).toFixed(1) + "%"
+              : "0.0%",
+          ]),
+          ["Total", totalInProgress, "100%"],
+        ],
+      },
+    ];
+  }
+
+  function exportFileName(ext) {
+    return `processing-${activeTab}-${todayISO()}.${ext}`;
+  }
+
+  function exportExcel() {
+    const wb = XLSX.utils.book_new();
+    getExportSheets().forEach((s) => {
+      const ws = XLSX.utils.aoa_to_sheet([s.head, ...s.body]);
+      ws["!cols"] = s.head.map((h, i) => ({
+        wch:
+          Math.max(
+            String(h).length,
+            ...s.body.map((r) => String(r[i] ?? "").length),
+          ) + 2,
+      }));
+      XLSX.utils.book_append_sheet(wb, ws, s.name.slice(0, 31));
+    });
+    XLSX.writeFile(wb, exportFileName("xlsx"));
+  }
+
+  function exportPDF() {
+    const doc = new jsPDF({
+      orientation: "portrait",
+      unit: "pt",
+      format: "a4",
+    });
+    let y = 40;
+    doc.setFontSize(14);
+    doc.text("Application Processing Trend", 40, y);
+    doc.setFontSize(9);
+    doc.text(`Generated: ${new Date().toLocaleString()}`, 40, y + 14);
+    y += 30;
+    getExportSheets().forEach((s) => {
+      doc.setFontSize(11);
+      doc.text(s.name, 40, y);
+      autoTable(doc, {
+        startY: y + 6,
+        head: [s.head],
+        body: s.body,
+        styles: { fontSize: 9 },
+        headStyles: { fillColor: [37, 99, 235] },
+      });
+      y = doc.lastAutoTable.finalY + 24;
+    });
+    doc.save(exportFileName("pdf"));
+  }
+
+  // ── Drill-down ────────────────────────────────────────────────────────────
+  function periodRange(period) {
+    if (/^\d{4}-\d{2}$/.test(period)) {
+      const [y, m] = period.split("-").map(Number);
+      const last = new Date(y, m, 0).getDate();
+      return {
+        date_from: `${period}-01`,
+        date_to: `${period}-${String(last).padStart(2, "0")}`,
+      };
+    }
+    return { date_from: `${period}-01-01`, date_to: `${period}-12-31` }; // yearly
+  }
+
+  function openDrill(label, metric, range) {
+    setDrill({ period: label, metric });
+    setDrillRows([]);
+    setDrillLoading(true);
+    getProcessingRecords({
+      basis: metric, // received | released | carry_over | in_progress
+      ...sharedParams,
+      years: null, // period range overrides the date filter
+      ...(range || periodRange(label)),
+    })
+      .then((res) => {
+        setDrillRows(res.data || []);
+        setDrillTotal(res.total ?? (res.data || []).length);
+      })
+      .catch(() => setDrillRows([]))
+      .finally(() => setDrillLoading(false));
+  }
 
   // ── Shared styles ─────────────────────────────────────────────────────────
   const selectStyle = {
@@ -930,7 +1227,34 @@ export default function ProcessingTrendView({ ui, darkMode }) {
             Received vs released over time, with categorical breakdowns
           </p>
         </div>
-        <div style={{ display: "flex", gap: 6 }}>
+        <div
+          style={{
+            display: "flex",
+            gap: 6,
+            alignItems: "center",
+            flexWrap: "wrap",
+          }}
+        >
+          <button
+            onClick={exportExcel}
+            style={{ ...tabBase, background: "#10b981", color: "#fff" }}
+          >
+            ⬇ Excel
+          </button>
+          <button
+            onClick={exportPDF}
+            style={{ ...tabBase, background: "#ef4444", color: "#fff" }}
+          >
+            ⬇ PDF
+          </button>
+          <span
+            style={{
+              width: 1,
+              height: 22,
+              background: ui.cardBorder,
+              margin: "0 4px",
+            }}
+          />
           {TABS.map((tab) => (
             <button
               key={tab.value}
@@ -969,173 +1293,49 @@ export default function ProcessingTrendView({ ui, darkMode }) {
             alignItems: "flex-end",
           }}
         >
-          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <label style={labelStyle}>Doc Type</label>
-            <select
-              value={docType}
-              onChange={(e) => setDocType(e.target.value)}
-              style={{ ...selectStyle, minWidth: 160 }}
-            >
-              <option value="">All</option>
-              {docTypes.map((v) => (
-                <option key={v} value={v}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <label style={labelStyle}>Processing Type</label>
-            <select
-              value={processingType}
-              onChange={(e) => setProcessingType(e.target.value)}
-              style={{ ...selectStyle, minWidth: 140 }}
-            >
-              <option value="">All</option>
-              {processingTypes.map((v) => (
-                <option key={v} value={v}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <label style={labelStyle}>Entry Type</label>
-            <select
-              value={entryType}
-              onChange={(e) => setEntryType(e.target.value)}
-              style={selectStyle}
-            >
-              <option value="">All</option>
-              {entryTypes.map((v) => (
-                <option key={v} value={v}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <label style={labelStyle}>App Status</label>
-            <select
-              value={appStatus}
-              onChange={(e) => setAppStatus(e.target.value)}
-              style={{ ...selectStyle, minWidth: 140 }}
-            >
-              <option value="">All</option>
-              {appStatuses.map((v) => (
-                <option key={v} value={v}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div
-            ref={appTypeDropdownRef}
-            style={{
-              position: "relative",
-              display: "flex",
-              flexDirection: "column",
-              gap: 4,
-            }}
-          >
-            <label style={labelStyle}>App Type</label>
-            <button
-              type="button"
-              onClick={() => setAppTypeDropdownOpen((v) => !v)}
-              style={{
-                ...selectStyle,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 8,
-                minWidth: 140,
-                textAlign: "left",
-              }}
-            >
-              <span
-                style={{
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                  maxWidth: 140,
-                }}
-              >
-                {selectedAppTypes.length === 0
-                  ? "All"
-                  : selectedAppTypes.join(", ")}
-              </span>
-              <span style={{ fontSize: "0.7rem", opacity: 0.7 }}>
-                {appTypeDropdownOpen ? "▲" : "▼"}
-              </span>
-            </button>
-
-            {appTypeDropdownOpen && (
-              <div
-                style={{
-                  position: "absolute",
-                  top: "100%",
-                  left: 0,
-                  marginTop: 4,
-                  zIndex: 20,
-                  background: ui.cardBg,
-                  border: `1px solid ${ui.cardBorder}`,
-                  borderRadius: 8,
-                  padding: 8,
-                  minWidth: 180,
-                  maxHeight: 240,
-                  overflowY: "auto",
-                  boxShadow: "0 8px 24px rgba(0,0,0,0.25)",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 2,
-                }}
-              >
-                {selectedAppTypes.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedAppTypes([])}
-                    style={{
-                      ...tabBase,
-                      padding: "4px 8px",
-                      fontSize: "0.72rem",
-                      background: "transparent",
-                      color: "#ef4444",
-                      textAlign: "left",
-                      marginBottom: 4,
-                    }}
-                  >
-                    Clear all
-                  </button>
-                )}
-                {appTypes.map((v) => (
-                  <label
-                    key={v}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 8,
-                      fontSize: "0.82rem",
-                      color: ui.textPrimary,
-                      cursor: "pointer",
-                      padding: "6px 8px",
-                      borderRadius: 6,
-                      background: selectedAppTypes.includes(v)
-                        ? "rgba(37,99,235,0.15)"
-                        : "transparent",
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={selectedAppTypes.includes(v)}
-                      onChange={() => toggleAppType(v)}
-                      style={{ cursor: "pointer" }}
-                    />
-                    {v}
-                  </label>
-                ))}
-              </div>
-            )}
-          </div>
+          {(() => {
+            const common = { ui, selectStyle, labelStyle, tabBase };
+            return (
+              <>
+                <MultiSelectDropdown
+                  {...common}
+                  label="Doc Type"
+                  minWidth={160}
+                  options={docTypes}
+                  selected={selectedDocTypes}
+                  onChange={setSelectedDocTypes}
+                />
+                <MultiSelectDropdown
+                  {...common}
+                  label="Processing Type"
+                  options={processingTypes}
+                  selected={selectedProcessingTypes}
+                  onChange={setSelectedProcessingTypes}
+                />
+                <MultiSelectDropdown
+                  {...common}
+                  label="Entry Type"
+                  options={entryTypes}
+                  selected={selectedEntryTypes}
+                  onChange={setSelectedEntryTypes}
+                />
+                <MultiSelectDropdown
+                  {...common}
+                  label="App Status"
+                  options={appStatuses}
+                  selected={selectedAppStatuses}
+                  onChange={setSelectedAppStatuses}
+                />
+                <MultiSelectDropdown
+                  {...common}
+                  label="App Type"
+                  options={appTypes}
+                  selected={selectedAppTypes}
+                  onChange={setSelectedAppTypes}
+                />
+              </>
+            );
+          })()}
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             <label style={labelStyle}>Classification</label>
             <select
@@ -1409,25 +1609,25 @@ export default function ProcessingTrendView({ ui, darkMode }) {
               Active:
             </span>
             {[
-              docType && {
+              selectedDocTypes.length > 0 && {
                 k: "dt",
-                lbl: `Doc: ${docType}`,
-                clear: () => setDocType(""),
+                lbl: `Doc: ${selectedDocTypes.join(", ")}`,
+                clear: () => setSelectedDocTypes([]),
               },
-              processingType && {
+              selectedProcessingTypes.length > 0 && {
                 k: "pt",
-                lbl: `Proc: ${processingType}`,
-                clear: () => setProcessingType(""),
+                lbl: `Proc: ${selectedProcessingTypes.join(", ")}`,
+                clear: () => setSelectedProcessingTypes([]),
               },
-              entryType && {
+              selectedEntryTypes.length > 0 && {
                 k: "et",
-                lbl: `Entry: ${entryType}`,
-                clear: () => setEntryType(""),
+                lbl: `Entry: ${selectedEntryTypes.join(", ")}`,
+                clear: () => setSelectedEntryTypes([]),
               },
-              appStatus && {
+              selectedAppStatuses.length > 0 && {
                 k: "as",
-                lbl: `Status: ${appStatus}`,
-                clear: () => setAppStatus(""),
+                lbl: `Status: ${selectedAppStatuses.join(", ")}`,
+                clear: () => setSelectedAppStatuses([]),
               },
               selectedAppTypes.length > 0 && {
                 k: "at",
@@ -1664,12 +1864,18 @@ export default function ProcessingTrendView({ ui, darkMode }) {
                       style={{
                         width: "100%",
                         borderCollapse: "collapse",
-                        minWidth: 300,
+                        minWidth: 460,
                       }}
                     >
                       <thead>
                         <tr>
-                          {["Period", "Received", "Released"].map((h) => (
+                          {[
+                            "Period",
+                            "Carry Over",
+                            "Received",
+                            "Released",
+                            "In Progress",
+                          ].map((h) => (
                             <th
                               key={h}
                               style={{
@@ -1722,13 +1928,61 @@ export default function ProcessingTrendView({ ui, darkMode }) {
                               style={{
                                 padding: "10px 16px",
                                 fontSize: "0.83rem",
+                                color: "#f59e0b",
+                                fontWeight: 600,
+                                textAlign: "center",
+                                borderBottom: `1px solid ${ui.cardBorder}`,
+                              }}
+                            >
+                              <span
+                                onClick={() =>
+                                  (row.carry_over ?? 0) > 0 &&
+                                  openDrill(row.period, "carry_over")
+                                }
+                                title="View records"
+                                style={{
+                                  cursor:
+                                    (row.carry_over ?? 0) > 0
+                                      ? "pointer"
+                                      : "default",
+                                  textDecoration:
+                                    (row.carry_over ?? 0) > 0
+                                      ? "underline dotted"
+                                      : "none",
+                                }}
+                              >
+                                {(row.carry_over ?? 0).toLocaleString()}
+                              </span>
+                            </td>
+                            <td
+                              style={{
+                                padding: "10px 16px",
+                                fontSize: "0.83rem",
                                 color: "#2563eb",
                                 fontWeight: 600,
                                 textAlign: "center",
                                 borderBottom: `1px solid ${ui.cardBorder}`,
                               }}
                             >
-                              {row.received_count.toLocaleString()}
+                              <span
+                                onClick={() =>
+                                  row.received_count > 0 &&
+                                  openDrill(row.period, "received")
+                                }
+                                title="View records"
+                                style={{
+                                  cursor:
+                                    row.received_count > 0
+                                      ? "pointer"
+                                      : "default",
+                                  textDecoration:
+                                    row.received_count > 0
+                                      ? "underline dotted"
+                                      : "none",
+                                }}
+                              >
+                                {row.received_count.toLocaleString()}
+                              </span>
                             </td>
                             <td
                               style={{
@@ -1740,11 +1994,133 @@ export default function ProcessingTrendView({ ui, darkMode }) {
                                 borderBottom: `1px solid ${ui.cardBorder}`,
                               }}
                             >
-                              {row.released_count.toLocaleString()}
+                              <span
+                                onClick={() =>
+                                  row.released_count > 0 &&
+                                  openDrill(row.period, "released")
+                                }
+                                title="View records"
+                                style={{
+                                  cursor:
+                                    row.released_count > 0
+                                      ? "pointer"
+                                      : "default",
+                                  textDecoration:
+                                    row.released_count > 0
+                                      ? "underline dotted"
+                                      : "none",
+                                }}
+                              >
+                                {row.released_count.toLocaleString()}
+                              </span>
+                            </td>
+                            <td
+                              style={{
+                                padding: "10px 16px",
+                                fontSize: "0.83rem",
+                                color: "#8b5cf6",
+                                fontWeight: 700,
+                                textAlign: "center",
+                                borderBottom: `1px solid ${ui.cardBorder}`,
+                              }}
+                            >
+                              <span
+                                onClick={() =>
+                                  (row.in_progress ?? 0) > 0 &&
+                                  openDrill(row.period, "in_progress")
+                                }
+                                title="View records"
+                                style={{
+                                  cursor:
+                                    (row.in_progress ?? 0) > 0
+                                      ? "pointer"
+                                      : "default",
+                                  textDecoration:
+                                    (row.in_progress ?? 0) > 0
+                                      ? "underline dotted"
+                                      : "none",
+                                }}
+                              >
+                                {(row.in_progress ?? 0).toLocaleString()}
+                              </span>
                             </td>
                           </tr>
                         ))}
                       </tbody>
+                      <tfoot>
+                        <tr>
+                          {(() => {
+                            const first = trendData[0];
+                            const last = trendData[trendData.length - 1];
+                            const rFrom = periodRange(first.period).date_from;
+                            const rTo = periodRange(last.period).date_to;
+                            const label = `${first.period} → ${last.period}`;
+                            const cell = {
+                              position: "sticky",
+                              bottom: 0,
+                              zIndex: 2,
+                              background: darkMode ? "#1e2025" : "#f5f5f7",
+                              padding: "10px 16px",
+                              fontSize: "0.85rem",
+                              fontWeight: 800,
+                              textAlign: "center",
+                              borderTop: `2px solid ${ui.cardBorder}`,
+                            };
+                            const num = (n, metric, range) => (
+                              <span
+                                onClick={() =>
+                                  n > 0 && openDrill(label, metric, range)
+                                }
+                                title="View records"
+                                style={{
+                                  cursor: n > 0 ? "pointer" : "default",
+                                  textDecoration:
+                                    n > 0 ? "underline dotted" : "none",
+                                }}
+                              >
+                                {n.toLocaleString()}
+                              </span>
+                            );
+                            return (
+                              <>
+                                <td
+                                  style={{
+                                    ...cell,
+                                    textAlign: "left",
+                                    color: ui.textPrimary,
+                                  }}
+                                >
+                                  Total
+                                </td>
+                                <td style={{ ...cell, color: "#f59e0b" }}>
+                                  {num(first.carry_over ?? 0, "carry_over", {
+                                    date_from: rFrom,
+                                    date_to: rTo,
+                                  })}
+                                </td>
+                                <td style={{ ...cell, color: "#2563eb" }}>
+                                  {num(totalReceived, "received", {
+                                    date_from: rFrom,
+                                    date_to: rTo,
+                                  })}
+                                </td>
+                                <td style={{ ...cell, color: "#10b981" }}>
+                                  {num(totalReleased, "released", {
+                                    date_from: rFrom,
+                                    date_to: rTo,
+                                  })}
+                                </td>
+                                <td style={{ ...cell, color: "#8b5cf6" }}>
+                                  {num(last.in_progress ?? 0, "in_progress", {
+                                    date_from: rFrom,
+                                    date_to: rTo,
+                                  })}
+                                </td>
+                              </>
+                            );
+                          })()}
+                        </tr>
+                      </tfoot>
                     </table>
                   </div>
                 </div>
@@ -2425,6 +2801,135 @@ export default function ProcessingTrendView({ ui, darkMode }) {
                 </table>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* ════════════════════ Drill-down modal ════════════════════ */}
+      {drill && (
+        <div
+          onClick={() => setDrill(null)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(0,0,0,0.55)",
+            zIndex: 100,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 20,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: ui.cardBg,
+              border: `1px solid ${ui.cardBorder}`,
+              borderRadius: 12,
+              width: "min(1000px, 100%)",
+              maxHeight: "85vh",
+              display: "flex",
+              flexDirection: "column",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                padding: "14px 18px",
+                borderBottom: `1px solid ${ui.cardBorder}`,
+              }}
+            >
+              <div>
+                <div
+                  style={{
+                    fontWeight: 700,
+                    color: ui.textPrimary,
+                    fontSize: "0.95rem",
+                  }}
+                >
+                  {DRILL_LABELS[drill.metric] || drill.metric} · {drill.period}
+                </div>
+                <div style={{ fontSize: "0.72rem", color: ui.textMuted }}>
+                  {drillLoading
+                    ? "Loading…"
+                    : drillTotal > drillRows.length
+                      ? `Showing ${drillRows.length.toLocaleString()} of ${drillTotal.toLocaleString()} records`
+                      : `${drillRows.length.toLocaleString()} records`}
+                </div>
+              </div>
+              <button
+                onClick={() => setDrill(null)}
+                style={{
+                  background: "none",
+                  border: "none",
+                  color: ui.textMuted,
+                  fontSize: "1.4rem",
+                  cursor: "pointer",
+                }}
+              >
+                ×
+              </button>
+            </div>
+
+            <div style={{ overflow: "auto" }}>
+              {drillLoading ? (
+                <div style={{ padding: 18 }}>
+                  <SkeletonBox height={200} ui={ui} />
+                </div>
+              ) : drillRows.length === 0 ? (
+                <div
+                  style={{
+                    padding: 40,
+                    textAlign: "center",
+                    color: ui.textMuted,
+                    fontSize: "0.85rem",
+                  }}
+                >
+                  No records found.
+                </div>
+              ) : (
+                <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                  <thead>
+                    <tr>
+                      {Object.keys(drillRows[0]).map((k) => (
+                        <th
+                          key={k}
+                          style={{
+                            ...thStyle,
+                            textAlign: "left",
+                            position: "sticky",
+                            top: 0,
+                            background: darkMode ? "#1e2025" : "#f5f5f7",
+                          }}
+                        >
+                          {k.replace(/_/g, " ")}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {drillRows.map((r, i) => (
+                      <tr key={i}>
+                        {Object.keys(drillRows[0]).map((k) => (
+                          <td
+                            key={k}
+                            style={{
+                              ...tdStyle,
+                              textAlign: "left",
+                              fontSize: "0.8rem",
+                            }}
+                          >
+                            {r[k] ?? "-"}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
           </div>
         </div>
       )}
