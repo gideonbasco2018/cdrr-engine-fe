@@ -3127,6 +3127,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                   display: "flex",
                   flexDirection: "column",
                   minHeight: 0,
+                  overflowY: "auto",
                   fontFamily: font,
                 }}
               >
@@ -3314,8 +3315,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                 </div>
                 <div
                   style={{
-                    flex: 1,
-                    overflowY: "auto",
+                    flexShrink: 0,
                     padding: "0 12px 12px",
                     opacity: usersLoading ? 0.5 : 1,
                   }}
