@@ -1552,6 +1552,8 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
   const [usersLoading, setUsersLoading] = useState(false);
   const [userFilter, setUserFilter] = useState(null);
   const [userSearch, setUserSearch] = useState("");
+  const [expandedUsers, setExpandedUsers] = useState({}); // user name -> true
+  const [stepFilter, setStepFilter] = useState(null); // step name (works with userFilter)
   // ── Entry type filter (multi-select) ──
   const [entryFilter, setEntryFilter] = useState([]);
   const [entryCounts, setEntryCounts] = useState([]);
@@ -2057,9 +2059,35 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
 
   const line = darkMode ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.12)";
   const userStats = Object.entries(userRows)
-    .map(([name, list]) => ({ name, count: list.length }))
+    .map(([name, list]) => {
+      const steps = {};
+      list.forEach((r) => {
+        const seen = new Set();
+        (currentUsers[r.db_id] ?? []).forEach((c) => {
+          if (c.user === name && !seen.has(c.step)) {
+            seen.add(c.step);
+            steps[c.step] = (steps[c.step] || 0) + 1;
+          }
+        });
+      });
+      return {
+        name,
+        count: list.length,
+        steps: Object.entries(steps)
+          .map(([step, count]) => ({ step, count }))
+          .sort((a, b) => b.count - a.count || a.step.localeCompare(b.step)),
+      };
+    })
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
-  const userList = userFilter ? (userRows[userFilter] ?? []) : null;
+  const userList = userFilter
+    ? (userRows[userFilter] ?? []).filter(
+        (r) =>
+          !stepFilter ||
+          (currentUsers[r.db_id] ?? []).some(
+            (c) => c.user === userFilter && c.step === stepFilter,
+          ),
+      )
+    : null;
   const shownTotal = userList ? userList.length : total;
   const shownRows = userList
     ? userList.slice((page - 1) * RECORDS_PAGE_SIZE, page * RECORDS_PAGE_SIZE)
@@ -2140,7 +2168,13 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
     const pages = Math.ceil(total / size);
     let all = [];
     if (userFilter) {
-      all = userRows[userFilter] ?? [];
+      all = (userRows[userFilter] ?? []).filter(
+        (r) =>
+          !stepFilter ||
+          (currentUsers[r.db_id] ?? []).some(
+            (c) => c.user === userFilter && c.step === stepFilter,
+          ),
+      );
     } else {
       for (let p = 1; p <= pages; p++) {
         const res = await requestRecords(p, size);
@@ -2451,6 +2485,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                 onClick={() => {
                   setShowUsers((v) => !v);
                   setUserFilter(null);
+                  setStepFilter(null);
                   setPage(1);
                 }}
                 title="Count of applications per current user"
@@ -3108,6 +3143,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                     <button
                       onClick={() => {
                         setUserFilter(null);
+                        setStepFilter(null);
                         setPage(1);
                       }}
                       style={{
@@ -3123,7 +3159,8 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                         fontFamily: font,
                       }}
                     >
-                      {userFilter} ✕
+                      {userFilter}
+                      {stepFilter ? ` · ${stepFilter}` : ""} ✕
                     </button>
                   )}
                 </div>
@@ -3149,6 +3186,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                           key={u.name}
                           onClick={() => {
                             setUserFilter(active ? null : u.name);
+                            setStepFilter(null);
                             setPage(1);
                           }}
                           title="Click to filter the table"
@@ -3196,6 +3234,36 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                             >
                               {u.count.toLocaleString()}
                             </span>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setExpandedUsers((p) => ({
+                                  ...p,
+                                  [u.name]: !p[u.name],
+                                }));
+                              }}
+                              title="Show count per step"
+                              style={{
+                                border: `1px solid ${line}`,
+                                background: expandedUsers[u.name]
+                                  ? "#f59e0b22"
+                                  : "transparent",
+                                color: "#f59e0b",
+                                borderRadius: 6,
+                                width: 22,
+                                height: 22,
+                                lineHeight: 1,
+                                fontSize: "0.7rem",
+                                cursor: "pointer",
+                                flexShrink: 0,
+                                transform: expandedUsers[u.name]
+                                  ? "rotate(180deg)"
+                                  : "none",
+                                transition: "transform 0.15s",
+                              }}
+                            >
+                              ▾
+                            </button>
                           </div>
                           <div
                             style={{
@@ -3216,6 +3284,100 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                               }}
                             />
                           </div>
+                          {expandedUsers[u.name] && (
+                            <div
+                              onClick={(e) => e.stopPropagation()}
+                              style={{
+                                marginTop: 8,
+                                paddingTop: 6,
+                                borderTop: `1px dashed ${line}`,
+                              }}
+                            >
+                              {u.steps.map((s) => {
+                                const stepActive =
+                                  userFilter === u.name &&
+                                  stepFilter === s.step;
+                                return (
+                                  <div
+                                    key={s.step}
+                                    onClick={() => {
+                                      if (stepActive) {
+                                        setStepFilter(null);
+                                      } else {
+                                        setUserFilter(u.name);
+                                        setStepFilter(s.step);
+                                      }
+                                      setPage(1);
+                                    }}
+                                    title="Click to filter the table by this step"
+                                    style={{
+                                      display: "flex",
+                                      justifyContent: "space-between",
+                                      gap: 8,
+                                      padding: "3px 6px",
+                                      margin: "1px 0",
+                                      borderRadius: 6,
+                                      cursor: "pointer",
+                                      fontSize: "0.72rem",
+                                      border: `1px solid ${stepActive ? "#f59e0b" : "transparent"}`,
+                                      background: stepActive
+                                        ? "#f59e0b22"
+                                        : "transparent",
+                                    }}
+                                  >
+                                    <span
+                                      style={{
+                                        color: stepActive
+                                          ? "#f59e0b"
+                                          : ui.textMuted,
+                                        fontWeight: stepActive ? 700 : 400,
+                                      }}
+                                    >
+                                      {s.step}
+                                    </span>
+                                    <b
+                                      style={{
+                                        color: "#f59e0b",
+                                        textDecoration: "underline dotted",
+                                        textUnderlineOffset: 3,
+                                      }}
+                                    >
+                                      {s.count.toLocaleString()}
+                                    </b>
+                                  </div>
+                                );
+                              })}
+                              <div
+                                onClick={() => {
+                                  setUserFilter(u.name);
+                                  setStepFilter(null);
+                                  setPage(1);
+                                }}
+                                title="Click to show all steps of this user"
+                                style={{
+                                  display: "flex",
+                                  justifyContent: "space-between",
+                                  padding: "4px 6px 0",
+                                  marginTop: 3,
+                                  borderTop: `1px solid ${line}`,
+                                  fontSize: "0.74rem",
+                                  fontWeight: 800,
+                                  color: "#f59e0b",
+                                  cursor: "pointer",
+                                }}
+                              >
+                                <span>Total</span>
+                                <span
+                                  style={{
+                                    textDecoration: "underline dotted",
+                                    textUnderlineOffset: 3,
+                                  }}
+                                >
+                                  {u.count.toLocaleString()}
+                                </span>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       );
                     })}
