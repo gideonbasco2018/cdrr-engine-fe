@@ -26,6 +26,7 @@ import {
   getAnalyticsTrendTimeline,
   getAnalyticsCountryRecords,
   getAnalyticsInProgressAsOf,
+  getAnalyticsCurrentUsers,
 } from "../../../api/analytics.js";
 
 import DoctrackModal from "../../reports/actions/DoctrackModal.jsx";
@@ -33,6 +34,8 @@ import ViewDetailsModal from "../../reports/actions/ViewDetailsModal.jsx";
 import ApplicationLogsModal from "../../tasks/ApplicationLogsModal.jsx";
 import EditRecordModal from "../../reports/actions/EditRecordModal.jsx";
 import * as XLSX from "xlsx";
+import { jsPDF } from "jspdf";
+import autoTable from "jspdf-autotable";
 // ── Split modules ─────────────────────────────────────────────
 import "./analyticsAnimations.jsx";
 import {
@@ -138,6 +141,9 @@ const statusColor = (status) => {
   return "#9ca3af";
 };
 const facetLabel = (key, noneLabel) => (key === NONE_KEY ? noneLabel : key);
+// [{ step, user }] -> "Step: User\nStep: User" (used by Excel / PDF)
+const formatCurrentUsers = (list) =>
+  (list ?? []).map((c) => `${c.step}: ${c.user}`).join("\n");
 
 // ── Side panel of the records modal: doc-type breakdown + timeline ──
 const MONTH_SHORT = [
@@ -1538,6 +1544,14 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
   const [relFrom, setRelFrom] = useState("");
   const [relTo, setRelTo] = useState("");
   const [exporting, setExporting] = useState(false);
+  const [exportMenu, setExportMenu] = useState(null); // { top, right }
+  const [currentUsers, setCurrentUsers] = useState({}); // db_id -> [{ step, user }]
+  // ── By User panel ──
+  const [showUsers, setShowUsers] = useState(target.kind === "in_progress");
+  const [userRows, setUserRows] = useState({}); // user name -> [records]
+  const [usersLoading, setUsersLoading] = useState(false);
+  const [userFilter, setUserFilter] = useState(null);
+  const [userSearch, setUserSearch] = useState("");
   // ── Entry type filter (multi-select) ──
   const [entryFilter, setEntryFilter] = useState([]);
   const [entryCounts, setEntryCounts] = useState([]);
@@ -1925,6 +1939,79 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
     reloadKey,
   ]);
 
+  // Current user(s) of the visible page (IN PROGRESS steps only)
+  useEffect(() => {
+    const ids = rows.map((r) => r.db_id);
+    if (ids.length === 0) return;
+    let cancelled = false;
+    getAnalyticsCurrentUsers({ db_ids: ids })
+      .then((res) => {
+        if (!cancelled)
+          setCurrentUsers((prev) => ({ ...prev, ...(res.data ?? {}) }));
+      })
+      .catch((err) => console.error("Current users fetch error:", err));
+    return () => {
+      cancelled = true;
+    };
+  }, [rows]);
+
+  // Count current users across the WHOLE filtered scope (By User panel)
+  useEffect(() => {
+    if (!showUsers) return;
+    let cancelled = false;
+    (async () => {
+      setUsersLoading(true);
+      try {
+        const size = 200;
+        const first = await requestRecords(1, size);
+        const pages = Math.ceil((first.total ?? 0) / size);
+        let all = first.data ?? [];
+        for (let p = 2; p <= pages; p++) {
+          const res = await requestRecords(p, size);
+          if (cancelled) return;
+          all = all.concat(res.data ?? []);
+        }
+        const map = {};
+        for (let i = 0; i < all.length; i += size) {
+          const ids = all.slice(i, i + size).map((r) => r.db_id);
+          const res = await getAnalyticsCurrentUsers({ db_ids: ids });
+          if (cancelled) return;
+          Object.assign(map, res.data ?? {});
+        }
+        const by = {};
+        all.forEach((r) => {
+          [...new Set((map[r.db_id] ?? []).map((c) => c.user))].forEach((n) => {
+            (by[n] = by[n] || []).push(r);
+          });
+        });
+        setCurrentUsers((prev) => ({ ...prev, ...map }));
+        setUserRows(by);
+      } catch (err) {
+        console.error("By user fetch error:", err);
+        if (!cancelled) setUserRows({});
+      } finally {
+        if (!cancelled) setUsersLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    showUsers,
+    target,
+    query,
+    statusFilter,
+    docFilter,
+    classFilter,
+    entryFilter,
+    recFrom,
+    recTo,
+    relFrom,
+    relTo,
+    reloadKey,
+  ]);
+
   useEffect(() => {
     if (!hasTrend || !showDocBreakdown) return;
     const done = statusKeysRef.current.completed;
@@ -1969,9 +2056,17 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
   }, [onClose]);
 
   const line = darkMode ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.12)";
-  const totalPages = Math.max(Math.ceil(total / RECORDS_PAGE_SIZE), 1);
-  const start = total === 0 ? 0 : (page - 1) * RECORDS_PAGE_SIZE + 1;
-  const end = Math.min(page * RECORDS_PAGE_SIZE, total);
+  const userStats = Object.entries(userRows)
+    .map(([name, list]) => ({ name, count: list.length }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  const userList = userFilter ? (userRows[userFilter] ?? []) : null;
+  const shownTotal = userList ? userList.length : total;
+  const shownRows = userList
+    ? userList.slice((page - 1) * RECORDS_PAGE_SIZE, page * RECORDS_PAGE_SIZE)
+    : rows;
+  const totalPages = Math.max(Math.ceil(shownTotal / RECORDS_PAGE_SIZE), 1);
+  const start = shownTotal === 0 ? 0 : (page - 1) * RECORDS_PAGE_SIZE + 1;
+  const end = Math.min(page * RECORDS_PAGE_SIZE, shownTotal);
   const filtersActive =
     statusFilter !== "All" ||
     docFilter !== "All" ||
@@ -2039,57 +2134,167 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
     ? `${baseTitle} · ${facetLabel(target.docType, "No Doc Type")}`
     : baseTitle;
 
-  const handleExport = async () => {
-    if (exporting || total === 0) return;
-    setExporting(true);
-    try {
-      const size = 200;
-      const pages = Math.ceil(total / size);
-      let all = [];
+  // Fetch every page + the current users, return header/body for Excel or PDF
+  const buildExportRows = async () => {
+    const size = 200;
+    const pages = Math.ceil(total / size);
+    let all = [];
+    if (userFilter) {
+      all = userRows[userFilter] ?? [];
+    } else {
       for (let p = 1; p <= pages; p++) {
         const res = await requestRecords(p, size);
         all = all.concat(res.data ?? []);
       }
+    }
 
-      const header = [
-        "DTN",
-        "Entry Type",
-        "Date Received (Center)",
-        "Date Released",
-        ...(target.fastest ? ["Working Days"] : []),
-        ...(target.summary ? ["Validity"] : []),
-        "Type of Doc Released",
-        "Status",
-        "Brand Name",
-        "Generic Name",
-        ...(target.quality ? ["Missing"] : []),
-      ];
-      const body = all.map((r) => [
-        r.dtn ? String(r.dtn) : "",
-        r.entry_type ?? "",
-        r.date_received_cent ?? "",
-        r.date_released ?? "",
-        ...(target.fastest ? [r.days ?? ""] : []),
-        ...(target.summary ? [r.secpa_exp_date ?? ""] : []),
-        r.type_doc_released ?? "",
-        r.app_status ?? "",
-        r.brand_name ?? "",
-        r.generic_name ?? "",
-        ...(target.quality ? [(r.issues ?? []).join(", ")] : []),
-      ]);
+    const userMap = {};
+    for (let i = 0; i < all.length; i += size) {
+      const ids = all.slice(i, i + size).map((r) => r.db_id);
+      try {
+        const res = await getAnalyticsCurrentUsers({ db_ids: ids });
+        Object.assign(userMap, res.data ?? {});
+      } catch (err) {
+        console.error("Current users export error:", err);
+      }
+    }
 
-      const ws = XLSX.utils.aoa_to_sheet([header, ...body]);
-      ws["!cols"] = header.map((h) => ({ wch: Math.max(14, h.length + 2) }));
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "Records");
+    const header = [
+      "DTN",
+      "Entry Type",
+      "Date Received (Center)",
+      "Date Released",
+      ...(target.fastest ? ["Working Days"] : []),
+      ...(target.summary ? ["Validity"] : []),
+      "Type of Doc Released",
+      "Status",
+      "Current User",
+      "Brand Name",
+      "Generic Name",
+      ...(target.quality ? ["Missing"] : []),
+    ];
+    const body = all.map((r) => [
+      r.dtn ? String(r.dtn) : "",
+      r.entry_type ?? "",
+      r.date_received_cent ?? "",
+      r.date_released ?? "",
+      ...(target.fastest ? [r.days ?? ""] : []),
+      ...(target.summary ? [r.secpa_exp_date ?? ""] : []),
+      r.type_doc_released ?? "",
+      r.app_status ?? "",
+      formatCurrentUsers(userMap[r.db_id]),
+      r.brand_name ?? "",
+      r.generic_name ?? "",
+      ...(target.quality ? [(r.issues ?? []).join(", ")] : []),
+    ]);
+    // Summary: applications per current user (same rule as the By User panel)
+    const counts = {};
+    all.forEach((r) => {
+      [...new Set((userMap[r.db_id] ?? []).map((c) => c.user))].forEach((n) => {
+        if (userFilter && n !== userFilter) return;
+        counts[n] = (counts[n] || 0) + 1;
+      });
+    });
+    const userStats = Object.entries(counts)
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+
+    return { header, body, userStats, totalApps: all.length };
+  };
+
+  const handleExport = async (format = "xlsx") => {
+    if (exporting || total === 0) return;
+    setExportMenu(null);
+    setExporting(true);
+    try {
+      const { header, body, userStats, totalApps } = await buildExportRows();
       const safe = String(target.title ?? title)
         .replace(/[\\/:*?"<>|·—]+/g, "-")
         .replace(/\s+/g, "_")
         .slice(0, 80);
-      XLSX.writeFile(
-        wb,
-        `${safe}_${new Date().toISOString().slice(0, 10)}.xlsx`,
-      );
+      const stamp = new Date().toISOString().slice(0, 10);
+      const hasSummary = userStats.length > 0;
+
+      if (format === "pdf") {
+        const doc = new jsPDF({
+          orientation: "landscape",
+          unit: "pt",
+          format: "a3",
+        });
+        doc.setFontSize(12);
+        doc.text(String(target.title ?? title), 28, 28);
+        doc.setFontSize(8);
+        doc.text(
+          `${total.toLocaleString()} record(s) - generated ${new Date().toLocaleString()}`,
+          28,
+          42,
+        );
+
+        let nextY = 52;
+        if (hasSummary) {
+          doc.setFontSize(10);
+          doc.text(
+            `Summary - In Progress applications per current user (${totalApps.toLocaleString()} application(s))`,
+            28,
+            nextY + 10,
+          );
+          autoTable(doc, {
+            head: [["#", "Current User", "In Progress Apps"]],
+            body: userStats.map((u, i) => [i + 1, u.name, u.count]),
+            startY: nextY + 18,
+            margin: { left: 28, right: 28 },
+            tableWidth: 360,
+            styles: { fontSize: 8, cellPadding: 3 },
+            headStyles: { fillColor: [245, 158, 11], textColor: 20 },
+            columnStyles: {
+              0: { cellWidth: 30, halign: "center" },
+              2: { cellWidth: 90, halign: "right", fontStyle: "bold" },
+            },
+          });
+          nextY = (doc.lastAutoTable?.finalY ?? nextY + 18) + 24;
+          doc.setFontSize(10);
+          doc.text("Records", 28, nextY - 8);
+        }
+
+        autoTable(doc, {
+          head: [header],
+          body,
+          startY: nextY,
+          margin: { left: 28, right: 28 },
+          styles: { fontSize: 7, cellPadding: 3, overflow: "linebreak" },
+          headStyles: { fillColor: [30, 41, 59], textColor: 255 },
+          columnStyles: {
+            [header.indexOf("Current User")]: { cellWidth: 120 },
+          },
+        });
+        doc.save(`${safe}_${stamp}.pdf`);
+      } else {
+        const ws = XLSX.utils.aoa_to_sheet([header, ...body]);
+        const userCol = header.indexOf("Current User");
+        ws["!cols"] = header.map((h, i) => ({
+          wch: i === userCol ? 38 : Math.max(14, h.length + 2),
+        }));
+        // wrap text (works only with xlsx-js-style; plain xlsx ignores it)
+        body.forEach((_, r) => {
+          const cell = ws[XLSX.utils.encode_cell({ r: r + 1, c: userCol })];
+          if (cell) cell.s = { alignment: { wrapText: true, vertical: "top" } };
+        });
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Records");
+
+        if (hasSummary) {
+          const sumRows = [
+            ["#", "Current User", "In Progress Apps"],
+            ...userStats.map((u, i) => [i + 1, u.name, u.count]),
+            [],
+            ["", "Total applications", totalApps],
+          ];
+          const ws2 = XLSX.utils.aoa_to_sheet(sumRows);
+          ws2["!cols"] = [{ wch: 6 }, { wch: 36 }, { wch: 18 }];
+          XLSX.utils.book_append_sheet(wb, ws2, "By User");
+        }
+        XLSX.writeFile(wb, `${safe}_${stamp}.xlsx`);
+      }
     } catch (err) {
       console.error("Export failed:", err);
       alert("Failed to export records.");
@@ -2179,9 +2384,11 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
           onClick={(e) => {
             e.stopPropagation();
             setMenu(null);
+            setExportMenu(null);
           }}
           style={{
-            width: hasTrend ? "min(1560px, 100%)" : "min(1100px, 100%)",
+            width:
+              hasTrend || showUsers ? "min(1560px, 100%)" : "min(1100px, 100%)",
             maxHeight: "88vh",
             display: "flex",
             flexDirection: "column",
@@ -2217,7 +2424,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
               <div style={{ fontSize: "0.72rem", color: ui.textMuted }}>
                 {loading
                   ? "Loading…"
-                  : `${total.toLocaleString()} record(s)${filtersActive ? " (filtered)" : ""}`}
+                  : `${shownTotal.toLocaleString()} record(s)${filtersActive || userFilter ? " (filtered)" : ""}`}
               </div>
             </div>
             <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
@@ -2241,9 +2448,36 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                 }}
               />
               <button
-                onClick={handleExport}
+                onClick={() => {
+                  setShowUsers((v) => !v);
+                  setUserFilter(null);
+                  setPage(1);
+                }}
+                title="Count of applications per current user"
+                style={{
+                  ...pageBtn(false),
+                  color: showUsers ? "#f59e0b" : ui.textPrimary,
+                  fontWeight: showUsers ? 700 : 500,
+                }}
+              >
+                👥 By User
+              </button>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  setMenu(null);
+                  setExportMenu(
+                    exportMenu
+                      ? null
+                      : {
+                          top: rect.bottom + 4,
+                          right: window.innerWidth - rect.right,
+                        },
+                  );
+                }}
                 disabled={exporting || loading || total === 0}
-                title="Export filtered records to Excel"
+                title="Export filtered records (PDF or Excel)"
                 style={{
                   ...pageBtn(exporting || loading || total === 0),
                   display: "flex",
@@ -2252,7 +2486,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                 }}
               >
                 <span>⬇</span>
-                <span>{exporting ? "Exporting…" : "Export Excel"}</span>
+                <span>{exporting ? "Exporting…" : "Export ▾"}</span>
               </button>
               <button
                 onClick={onClose}
@@ -2563,7 +2797,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                     >
                       {error}
                     </div>
-                  ) : !loading && rows.length === 0 ? (
+                  ) : !loading && shownRows.length === 0 ? (
                     <div
                       style={{
                         textAlign: "center",
@@ -2593,6 +2827,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                           {target.summary && <th style={th}>Validity</th>}
                           <th style={th}>Type of Doc Released</th>
                           <th style={th}>Status</th>
+                          <th style={th}>Current User</th>
                           <th style={th}>Brand Name</th>
                           <th style={th}>Generic Name</th>
                           {target.quality && <th style={th}>Missing</th>}
@@ -2612,7 +2847,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                         </tr>
                       </thead>
                       <tbody>
-                        {rows.map((r, i) => (
+                        {shownRows.map((r, i) => (
                           <tr key={r.db_id}>
                             <td
                               style={{
@@ -2676,6 +2911,49 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                               ) : (
                                 "—"
                               )}
+                            </td>
+                            <td
+                              style={{
+                                ...td,
+                                whiteSpace: "normal",
+                                minWidth: 200,
+                              }}
+                            >
+                              {(currentUsers[r.db_id] ?? []).length
+                                ? currentUsers[r.db_id].map((c) => (
+                                    <div
+                                      key={`${c.step}-${c.user}`}
+                                      style={{ marginBottom: 4 }}
+                                    >
+                                      <div
+                                        style={{
+                                          fontSize: "0.62rem",
+                                          fontWeight: 600,
+                                          textTransform: "uppercase",
+                                          letterSpacing: "0.05em",
+                                          color: ui.textMuted,
+                                        }}
+                                      >
+                                        {c.step}
+                                      </div>
+                                      <span
+                                        style={{
+                                          display: "inline-block",
+                                          marginTop: 2,
+                                          padding: "2px 10px",
+                                          borderRadius: 99,
+                                          fontSize: "0.76rem",
+                                          fontWeight: 800,
+                                          color: "#f59e0b",
+                                          background: "#f59e0b22",
+                                          border: "1px solid #f59e0b66",
+                                        }}
+                                      >
+                                        {c.user}
+                                      </span>
+                                    </div>
+                                  ))
+                                : "—"}
                             </td>
                             <td style={td}>{r.brand_name ?? "—"}</td>
                             <td style={td}>{r.generic_name ?? "—"}</td>
@@ -2773,6 +3051,189 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                 </div>
               </div>
             </div>
+            {showUsers && (
+              <div
+                style={{
+                  width: 300,
+                  flexShrink: 0,
+                  borderLeft: `1px solid ${line}`,
+                  display: "flex",
+                  flexDirection: "column",
+                  minHeight: 0,
+                  fontFamily: font,
+                }}
+              >
+                <div style={{ padding: "14px 16px 8px" }}>
+                  <div
+                    style={{
+                      fontSize: "0.7rem",
+                      fontWeight: 700,
+                      textTransform: "uppercase",
+                      letterSpacing: "0.06em",
+                      color: ui.textMuted,
+                    }}
+                  >
+                    👥 In Progress · By Current User
+                  </div>
+                  <div
+                    style={{
+                      fontSize: "0.68rem",
+                      color: ui.textMuted,
+                      margin: "2px 0 8px",
+                    }}
+                  >
+                    {usersLoading
+                      ? "Counting…"
+                      : `${userStats.length} user(s) · click a name to filter the table`}
+                  </div>
+                  <input
+                    type="text"
+                    value={userSearch}
+                    onChange={(e) => setUserSearch(e.target.value)}
+                    placeholder="Search user…"
+                    style={{
+                      width: "100%",
+                      boxSizing: "border-box",
+                      background: neuCardBg(darkMode),
+                      border: `1px solid ${line}`,
+                      borderRadius: 8,
+                      padding: "6px 10px",
+                      fontSize: "0.75rem",
+                      color: ui.textPrimary,
+                      outline: "none",
+                      fontFamily: font,
+                    }}
+                  />
+                  {userFilter && (
+                    <button
+                      onClick={() => {
+                        setUserFilter(null);
+                        setPage(1);
+                      }}
+                      style={{
+                        marginTop: 8,
+                        padding: "3px 10px",
+                        borderRadius: 99,
+                        border: "1px solid #f59e0b",
+                        background: "#f59e0b22",
+                        color: "#f59e0b",
+                        fontSize: "0.7rem",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                        fontFamily: font,
+                      }}
+                    >
+                      {userFilter} ✕
+                    </button>
+                  )}
+                </div>
+                <div
+                  style={{
+                    flex: 1,
+                    overflowY: "auto",
+                    padding: "0 12px 12px",
+                    opacity: usersLoading ? 0.5 : 1,
+                  }}
+                >
+                  {userStats
+                    .filter((u) =>
+                      u.name
+                        .toLowerCase()
+                        .includes(userSearch.trim().toLowerCase()),
+                    )
+                    .map((u) => {
+                      const active = userFilter === u.name;
+                      const maxC = userStats[0]?.count || 1;
+                      return (
+                        <div
+                          key={u.name}
+                          onClick={() => {
+                            setUserFilter(active ? null : u.name);
+                            setPage(1);
+                          }}
+                          title="Click to filter the table"
+                          style={{
+                            padding: "7px 9px",
+                            marginBottom: 3,
+                            borderRadius: 8,
+                            cursor: "pointer",
+                            border: `1px solid ${active ? "#f59e0b" : "transparent"}`,
+                            background: active
+                              ? "#f59e0b18"
+                              : darkMode
+                                ? "rgba(255,255,255,0.03)"
+                                : "rgba(0,0,0,0.025)",
+                            opacity: userFilter && !active ? 0.5 : 1,
+                          }}
+                        >
+                          <div
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 8,
+                            }}
+                          >
+                            <span
+                              style={{
+                                flex: 1,
+                                minWidth: 0,
+                                fontSize: "0.76rem",
+                                fontWeight: active ? 800 : 600,
+                                color: ui.textPrimary,
+                                overflow: "hidden",
+                                textOverflow: "ellipsis",
+                                whiteSpace: "nowrap",
+                              }}
+                            >
+                              {u.name}
+                            </span>
+                            <span
+                              style={{
+                                fontSize: "0.78rem",
+                                fontWeight: 800,
+                                color: "#f59e0b",
+                              }}
+                            >
+                              {u.count.toLocaleString()}
+                            </span>
+                          </div>
+                          <div
+                            style={{
+                              height: 3,
+                              borderRadius: 99,
+                              marginTop: 5,
+                              background: darkMode
+                                ? "rgba(255,255,255,0.08)"
+                                : "rgba(0,0,0,0.07)",
+                              overflow: "hidden",
+                            }}
+                          >
+                            <div
+                              style={{
+                                width: `${Math.max((u.count / maxC) * 100, 2)}%`,
+                                height: "100%",
+                                background: "#f59e0b",
+                              }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  {!usersLoading && userStats.length === 0 && (
+                    <div
+                      style={{
+                        textAlign: "center",
+                        color: ui.textMuted,
+                        fontSize: "0.78rem",
+                        padding: "30px 0",
+                      }}
+                    >
+                      No in-progress users in this view
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
             {hasTrend && (
               <ClassTrendPanel
                 data={trendData}
@@ -2816,6 +3277,58 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
           </div>
         </div>
       </div>
+      {/* Export format dropdown */}
+      {exportMenu && (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          style={{
+            position: "fixed",
+            top: exportMenu.top,
+            right: exportMenu.right,
+            zIndex: 1100,
+            minWidth: 150,
+            background: neuCardBg(darkMode),
+            border: `1px solid ${line}`,
+            borderRadius: 10,
+            boxShadow: "0 12px 32px rgba(0,0,0,0.4)",
+            padding: 4,
+            fontFamily: font,
+          }}
+        >
+          {[
+            { key: "xlsx", label: "📊 Excel (.xlsx)" },
+            { key: "pdf", label: "📄 PDF (.pdf)" },
+          ].map((o) => (
+            <button
+              key={o.key}
+              onClick={() => handleExport(o.key)}
+              style={{
+                width: "100%",
+                textAlign: "left",
+                padding: "7px 12px",
+                fontSize: "0.78rem",
+                fontWeight: 600,
+                border: "none",
+                borderRadius: 8,
+                background: "transparent",
+                color: ui.textPrimary,
+                cursor: "pointer",
+                fontFamily: font,
+              }}
+              onMouseEnter={(e) =>
+                (e.currentTarget.style.background = darkMode
+                  ? "rgba(255,255,255,0.07)"
+                  : "rgba(0,0,0,0.05)")
+              }
+              onMouseLeave={(e) =>
+                (e.currentTarget.style.background = "transparent")
+              }
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Actions dropdown */}
       {menu && (
