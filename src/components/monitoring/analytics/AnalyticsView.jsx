@@ -1558,10 +1558,23 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
   // ── Entry type filter (multi-select) ──
   const [entryFilter, setEntryFilter] = useState([]);
   const [entryCounts, setEntryCounts] = useState([]);
+  // ── Application type filter (multi-select) ──
+  const [appFilter, setAppFilter] = useState([]);
+  const [appCounts, setAppCounts] = useState([]);
   // Fastest / Top Companies endpoints do not support this filter
   const supportsEntry = !target.fastest && !target.topco;
   const entryParam =
     supportsEntry && entryFilter.length ? entryFilter.join("|") : undefined;
+  // Application Type: only the year-summary and line-chart record endpoints support it
+  const supportsApp =
+    !target.fastest &&
+    !target.topco &&
+    !target.quality &&
+    !target.summary &&
+    !target.classification &&
+    !target.country;
+  const appParam =
+    supportsApp && appFilter.length ? appFilter.join("|") : undefined;
   // ── Trend side panel (classification records only) ──
   const hasTrend = !!(target.classification || target.trendRecords);
   // Starting view depends on what was clicked (month -> days, year -> months)
@@ -1713,6 +1726,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
       status: statusFilter === "All" ? undefined : statusFilter,
       doc_type: docFilter === "All" ? undefined : docFilter,
       entry_types: entryParam,
+      app_types: appParam,
       ...(target.trendRecords && classFilter !== "All"
         ? { classification: classFilter }
         : {}),
@@ -1791,6 +1805,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
     docFilter,
     classFilter,
     entryFilter,
+    appFilter,
   ]);
 
   // Fill the year dropdown when the panel opens in month / day view
@@ -1866,6 +1881,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
       released_from: relFrom || undefined,
       released_to: relTo || undefined,
       entry_types: entryParam,
+      app_types: appParam,
       ...overrides,
     };
     return target.country
@@ -1915,6 +1931,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
         setStatusCounts(res.status_counts ?? []);
         setDocCounts(res.doc_type_counts ?? []);
         setEntryCounts(res.entry_type_counts ?? []);
+        setAppCounts(res.app_type_counts ?? []);
         setClassCounts(res.class_counts ?? []);
       } catch (err) {
         console.error("Year records fetch error:", err);
@@ -2129,6 +2146,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
     docFilter !== "All" ||
     classFilter !== "All" ||
     entryFilter.length > 0 ||
+    appFilter.length > 0 ||
     query !== "" ||
     !!(recFrom || recTo || relFrom || relTo);
   const rangeInvalid = (a, b) => a && b && a > b;
@@ -2163,11 +2181,20 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
       .map((k) => ({ key: k, count: 0 })),
   ];
 
+  // keep selected application types visible even if their count dropped to 0
+  const appOptions = [
+    ...appCounts,
+    ...appFilter
+      .filter((k) => !appCounts.some((x) => x.key === k))
+      .map((k) => ({ key: k, count: 0 })),
+  ];
+
   const clearFilters = () => {
     setStatusFilter("All");
     setDocFilter("All");
     setClassFilter("All");
     setEntryFilter([]);
+    setAppFilter([]);
     setSearch("");
     setQuery("");
     setRecFrom("");
@@ -2231,11 +2258,12 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
       "Date Released",
       ...(target.fastest ? ["Working Days"] : []),
       ...(target.summary ? ["Validity"] : []),
-      "Type of Doc Released",
       "Status",
+      "Application Type",
       "Current User",
       "Brand Name",
       "Generic Name",
+      "Type of Doc Released",
       ...(target.quality ? ["Missing"] : []),
     ];
     const body = all.map((r) => [
@@ -2245,11 +2273,12 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
       r.date_released ?? "",
       ...(target.fastest ? [r.days ?? ""] : []),
       ...(target.summary ? [r.secpa_exp_date ?? ""] : []),
-      r.type_doc_released ?? "",
       r.app_status ?? "",
+      r.app_type ?? "",
       formatCurrentUsers(userMap[r.db_id]),
       r.brand_name ?? "",
       r.generic_name ?? "",
+      r.type_doc_released ?? "",
       ...(target.quality ? [(r.issues ?? []).join(", ")] : []),
     ]);
     // Summary: applications per current user (same rule as the By User panel)
@@ -2669,6 +2698,35 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                       />
                     </>
                   )}
+                  {supportsApp && (
+                    <>
+                      <span
+                        style={{
+                          fontSize: "0.65rem",
+                          fontWeight: 700,
+                          textTransform: "uppercase",
+                          letterSpacing: "0.06em",
+                          color: ui.textMuted,
+                        }}
+                      >
+                        Application Type
+                      </span>
+                      <FacetMultiSelect
+                        options={appOptions}
+                        value={appFilter}
+                        onChange={(v) => {
+                          setAppFilter(v);
+                          setReloadKey((k) => k + 1); // refetch records + By User
+                          setPage(1);
+                        }}
+                        allLabel="All"
+                        noneLabel="No Application Type"
+                        title="Select one or more application types"
+                        ui={ui}
+                        darkMode={darkMode}
+                      />
+                    </>
+                  )}
                   <span
                     style={{
                       fontSize: "0.65rem",
@@ -2892,11 +2950,12 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                           <th style={th}>Date Released</th>
                           {target.fastest && <th style={th}>Working Days</th>}
                           {target.summary && <th style={th}>Validity</th>}
-                          <th style={th}>Type of Doc Released</th>
-                          <th style={th}>Status</th>
+                                                 <th style={th}>Status</th>
+                          <th style={th}>Application Type</th>
                           <th style={th}>Current User</th>
                           <th style={th}>Brand Name</th>
                           <th style={th}>Generic Name</th>
+                          <th style={th}>Type of Doc Released</th>
                           {target.quality && <th style={th}>Missing</th>}
                           <th
                             style={{
@@ -2960,7 +3019,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                             {target.summary && (
                               <td style={td}>{r.secpa_exp_date ?? "—"}</td>
                             )}
-                            <td style={td}>{r.type_doc_released ?? "—"}</td>
+                        
                             <td style={td}>
                               {r.app_status ? (
                                 <span
@@ -2979,6 +3038,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                                 "—"
                               )}
                             </td>
+                                                        <td style={td}>{r.app_type ?? "—"}</td>
                             <td
                               style={{
                                 ...td,
@@ -3023,7 +3083,8 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                                 : "—"}
                             </td>
                             <td style={td}>{r.brand_name ?? "—"}</td>
-                            <td style={td}>{r.generic_name ?? "—"}</td>
+                                                       <td style={td}>{r.generic_name ?? "—"}</td>
+                            <td style={td}>{r.type_doc_released ?? "—"}</td>
                             {target.quality && (
                               <td style={td}>
                                 {(r.issues ?? []).length
