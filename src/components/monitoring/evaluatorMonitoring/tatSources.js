@@ -5,7 +5,12 @@
 //   end:   "log"      = the finish of the person's own step in the application log
 //          "released" = the Date Released of the application (fallback)
 
-const START = { log: "Application log", decked: "Date Decked" };
+// "received" = Date Received: used when no person is chosen (Analytics tab)
+const START = {
+  log: "Application log",
+  decked: "Date Decked",
+  received: "Date Received",
+};
 const END = { log: "Application log", released: "Date Released" };
 
 export const startLabel = (src) => START[src] || "-";

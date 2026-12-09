@@ -39,13 +39,16 @@ const show = (v) => (v === null || v === undefined || v === "" ? "—" : v);
 const makeColumns = (sources = ["cpr"], roles = ["evaluator"]) => {
   const both = sources.length > 1;
   const fgmpOnly = sources.length === 1 && sources[0] === "fgmp";
+  // no roles = all applications (Analytics tab): the TAT runs from Date
+  // Received to Date Released, so TAT Start / End would only repeat them
+  const office = roles.length === 0;
   return [
     ...(both ? [{ key: "source", label: "Data", nowrap: true, badge: true }] : []),
     // which role the work was, when several roles are mixed
     ...(roles.length > 1
       ? [{ key: "role", label: "Role", nowrap: true, roleText: true }]
       : []),
-    ...BASE_COLUMNS.map((c) =>
+    ...BASE_COLUMNS.filter((c) => !(office && c.src)).map((c) =>
       c.key === "generic_name"
         ? {
             ...c,

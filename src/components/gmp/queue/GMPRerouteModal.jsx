@@ -118,7 +118,7 @@ export default function GMPRerouteModal({ record, onClose, onSuccess, colors, da
         width: "100%", maxWidth: 560, maxHeight: "90vh", display: "flex", flexDirection: "column",
         overflow: "hidden", boxShadow: "0 20px 60px rgba(0,0,0,0.4)",
       }}>
-        <div style={{
+        <div data-tour="rr-header" style={{
           padding: "1.1rem 1.4rem", background: "linear-gradient(135deg,#0891b2,#0e7490)",
           display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0,
         }}>
@@ -155,7 +155,7 @@ export default function GMPRerouteModal({ record, onClose, onSuccess, colors, da
             </div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-              <div style={{
+              <div data-tour="rr-current" style={{
                 padding: "0.75rem 1rem", background: darkMode ? "#1a1a1a" : "#f8f8f8",
                 borderRadius: 8, border: `1px solid ${colors.cardBorder}`,
                 display: "flex", gap: "1.5rem", flexWrap: "wrap",
@@ -175,7 +175,7 @@ export default function GMPRerouteModal({ record, onClose, onSuccess, colors, da
               </div>
 
               {/* Step selector strip */}
-              <div>
+              <div data-tour="rr-strip">
                 <div style={{ ...labelStyle, marginBottom: 10 }}>Workflow Steps</div>
                 <div style={{ display: "flex", alignItems: "center", overflowX: "auto", paddingBottom: 4 }}>
                   {GMP_STEPS.map((step, idx) => {
@@ -208,7 +208,7 @@ export default function GMPRerouteModal({ record, onClose, onSuccess, colors, da
                 </div>
               </div>
 
-              <div>
+              <div data-tour="rr-target">
                 <label style={labelStyle}>Target Step *</label>
                 <select value={targetStep} onChange={(e) => setTargetStep(e.target.value)} style={inputStyle}>
                   <option value="">— Select target step —</option>
@@ -219,7 +219,7 @@ export default function GMPRerouteModal({ record, onClose, onSuccess, colors, da
               </div>
 
               {targetStep && stepHasGroup && (
-                <div>
+                <div data-tour="rr-user">
                   <label style={labelStyle}>Assign To *</label>
                   {loadingUsers ? (
                     <div style={{ ...inputStyle, color: colors.textTertiary }}>Loading users…</div>
@@ -249,7 +249,7 @@ export default function GMPRerouteModal({ record, onClose, onSuccess, colors, da
                 </p>
               )}
 
-              <div>
+              <div data-tour="rr-reason">
                 <label style={labelStyle}>Reason for Re-route *</label>
                 <select value={reason} onChange={(e) => setReason(e.target.value)} style={inputStyle}>
                   <option value="">— Select reason —</option>
@@ -267,7 +267,7 @@ export default function GMPRerouteModal({ record, onClose, onSuccess, colors, da
                 </div>
               )}
 
-              <div>
+              <div data-tour="rr-remarks">
                 <label style={labelStyle}>Additional Remarks</label>
                 <textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} rows={3}
                   placeholder="Optional remarks..." style={{ ...inputStyle, resize: "vertical" }} />
@@ -280,11 +280,11 @@ export default function GMPRerouteModal({ record, onClose, onSuccess, colors, da
               )}
 
               <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
-                <button onClick={onClose} style={{
+                <button data-tour="rr-cancel" onClick={onClose} style={{
                   padding: "0.6rem 1.2rem", background: "transparent", border: `1px solid ${colors.cardBorder}`,
                   borderRadius: 8, color: colors.textPrimary, fontSize: "0.82rem", cursor: "pointer",
                 }}>Cancel</button>
-                <button onClick={handleSubmit} disabled={!isComplete || submitting} style={{
+                <button data-tour="rr-submit" onClick={handleSubmit} disabled={!isComplete || submitting} style={{
                   padding: "0.6rem 1.4rem", background: !isComplete ? "#555" : "linear-gradient(135deg,#0891b2,#0e7490)",
                   border: "none", borderRadius: 8, color: "#fff", fontSize: "0.82rem", fontWeight: 600,
                   cursor: !isComplete ? "not-allowed" : "pointer", opacity: !isComplete ? 0.6 : 1,

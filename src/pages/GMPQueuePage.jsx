@@ -30,6 +30,8 @@ import {
 } from "../components/tasks/DataTable/TransmittalGenerator";
 import { FONT, GMP_STEPS } from "../components/gmp/shared/constants";
 import { getCurrentUser } from "../api/auth";
+import { TourButton } from "../components/tour/TourButton";
+import { GMP_QUEUE_TOUR_STEPS } from "../components/tour/steps/gmpQueue";
 
 const ACCENT = "#6366f1";
 
@@ -86,6 +88,8 @@ const ADV_DEFAULTS = {
   end_date_from: "", end_date_to: "",
   date_printed_from: "", date_printed_to: "",
   compliance_docs_date_received_from: "", compliance_docs_date_received_to: "",
+  // When the Decker forwarded the application to the Evaluator.
+  decked_date_from: "", decked_date_to: "",
 };
 
 const QUICK_LABEL_MAP = {
@@ -112,6 +116,7 @@ const ADV_LABEL_MAP = {
   date_printed_from: "Printed From", date_printed_to: "Printed To",
   compliance_docs_date_received_from: "Compliance Docs From",
   compliance_docs_date_received_to: "Compliance Docs To",
+  decked_date_from: "Decked From", decked_date_to: "Decked To",
 };
 
 // Strips time from any date/datetime string, keeping only YYYY-MM-DD.
@@ -200,7 +205,7 @@ function mapGMPRecord(r) {
 function Pagination({ page, totalPages, total, pageSize, onPageChange, onPageSizeChange, colors }) {
   const opts = [25, 50, 100, 200];
   return (
-    <div style={{
+    <div data-tour="gq-pages" style={{
       display: "flex", alignItems: "center", justifyContent: "space-between",
       padding: "4px 14px", borderTop: `1px solid ${colors.cardBorder}`,
       flexShrink: 0, flexWrap: "wrap", gap: 8,
@@ -374,10 +379,12 @@ function AdvancedFilterModal({ open, draft, onChange, onApply, onCancel, onReset
     { key: "date_printed_to",    label: "Date Printed To",    type: "date" },
     { key: "compliance_docs_date_received_from", label: "Compliance Docs Date From", type: "date" },
     { key: "compliance_docs_date_received_to",   label: "Compliance Docs Date To",   type: "date" },
+    { key: "decked_date_from",   label: "Decked Date From",   type: "date" },
+    { key: "decked_date_to",     label: "Decked Date To",     type: "date" },
   ];
 
-  const renderFieldGrid = (list) => (
-    <div style={{
+  const renderFieldGrid = (list, tour) => (
+    <div data-tour={tour} style={{
       display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))",
       gap: 12,
     }}>
@@ -461,7 +468,7 @@ function AdvancedFilterModal({ open, draft, onChange, onApply, onCancel, onReset
             padding: "12px 14px", borderRadius: 10, marginBottom: 18,
             background: darkMode ? "rgba(99,102,241,0.08)" : "#f5f6ff", border: `1px solid ${ACCENT}30`,
           }}>
-            <div>
+            <div data-tour="gqa-step">
               <label style={advLabelSt(colors)}>Current Step</label>
               <select
                 value={draft.current_step}
@@ -471,7 +478,7 @@ function AdvancedFilterModal({ open, draft, onChange, onApply, onCancel, onReset
                 {GMP_STEPS.map((st) => <option key={st.id} value={st.id}>{st.icon} {st.label}</option>)}
               </select>
             </div>
-            <div>
+            <div data-tour="gqa-holder">
               <label style={advLabelSt(colors)}>Held by (who has it now)</label>
               <select
                 value={draft.holder_user_id}
@@ -486,7 +493,7 @@ function AdvancedFilterModal({ open, draft, onChange, onApply, onCancel, onReset
                 {holderOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             </div>
-            <div>
+            <div data-tour="gqa-rec">
               <label style={advLabelSt(colors)}>Recommendation</label>
               <select
                 value={draft.recommendation}
@@ -510,7 +517,7 @@ function AdvancedFilterModal({ open, draft, onChange, onApply, onCancel, onReset
           }}>
             General Filters
           </div>
-          {renderFieldGrid(fields)}
+          {renderFieldGrid(fields, "gqa-general")}
 
           <div style={{
             fontSize: "0.62rem", fontWeight: 800, textTransform: "uppercase",
@@ -518,7 +525,7 @@ function AdvancedFilterModal({ open, draft, onChange, onApply, onCancel, onReset
           }}>
             Column Filters
           </div>
-          {renderFieldGrid(columnFields)}
+          {renderFieldGrid(columnFields, "gqa-columns")}
 
           <div style={{
             fontSize: "0.62rem", fontWeight: 800, textTransform: "uppercase",
@@ -526,7 +533,7 @@ function AdvancedFilterModal({ open, draft, onChange, onApply, onCancel, onReset
           }}>
             Column Date Filters
           </div>
-          {renderFieldGrid(columnDateFields)}
+          {renderFieldGrid(columnDateFields, "gqa-dates")}
 
           <div style={{
             marginTop: 14, padding: "8px 12px", borderRadius: 8,
@@ -543,7 +550,7 @@ function AdvancedFilterModal({ open, draft, onChange, onApply, onCancel, onReset
           borderTop: `1px solid ${colors.cardBorder}`,
           background: darkMode ? "rgba(255,255,255,0.02)" : "#fafbfc",
         }}>
-          <button onClick={onReset}
+          <button onClick={onReset} data-tour="gqa-reset"
             style={{
               padding: "8px 14px", fontSize: "0.74rem", fontWeight: 600,
               fontFamily: FONT, borderRadius: 8, border: `1px solid ${colors.cardBorder}`,
@@ -552,7 +559,7 @@ function AdvancedFilterModal({ open, draft, onChange, onApply, onCancel, onReset
             Reset
           </button>
           <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
-            <button onClick={onCancel}
+            <button onClick={onCancel} data-tour="gqa-cancel"
               style={{
                 padding: "9px 16px", fontSize: "0.78rem", fontWeight: 600,
                 fontFamily: FONT, borderRadius: 9, border: `1px solid ${colors.cardBorder}`,
@@ -560,7 +567,7 @@ function AdvancedFilterModal({ open, draft, onChange, onApply, onCancel, onReset
               }}>
               Cancel
             </button>
-            <button onClick={onApply}
+            <button onClick={onApply} data-tour="gqa-apply"
               style={{
                 padding: "9px 20px", fontSize: "0.8rem", fontWeight: 700,
                 fontFamily: FONT, borderRadius: 9, border: "none",
@@ -726,9 +733,9 @@ function GMPTransmittalModal({ open, count, generating, onGenerate, onClose, col
 // Same grouped-toggle look as the Tasks page's Timeline-risk chips
 // (ToggleGroup/ToggleSeg in GMPTasksPage.jsx) — two segments read as one
 // control instead of a run of identical buttons.
-function ToggleGroup({ bg, border, children }) {
+function ToggleGroup({ bg, border, children, tour }) {
   return (
-    <div style={{
+    <div data-tour={tour} style={{
       display: "inline-flex", alignItems: "stretch",
       border: `1px solid ${border}`, borderRadius: 7,
       overflow: "hidden", background: bg,
@@ -944,6 +951,8 @@ export default function GMPQueuePage({ darkMode = false }) {
     ...(advFilters.date_printed_to && { date_printed_to: advFilters.date_printed_to }),
     ...(advFilters.compliance_docs_date_received_from && { compliance_docs_date_received_from: advFilters.compliance_docs_date_received_from }),
     ...(advFilters.compliance_docs_date_received_to && { compliance_docs_date_received_to: advFilters.compliance_docs_date_received_to }),
+    ...(advFilters.decked_date_from && { decked_date_from: advFilters.decked_date_from }),
+    ...(advFilters.decked_date_to && { decked_date_to: advFilters.decked_date_to }),
   }), [search, dtnList, topTab, view, duplicatesOnly, nearDeadline, beyondDeadline, activeQuick, advFilters, sortBy, sortOrder]);
 
   // Multi-DTN search only: which of the requested DTNs matched (across all pages).
@@ -1185,7 +1194,7 @@ export default function GMPQueuePage({ darkMode = false }) {
 
             {/* Main = one row per DTN (siblings rolled up); All = every
                 reference number as its own row — the original behavior. */}
-            <div style={{
+            <div data-tour="gq-view" style={{
               display: "flex", gap: 2, padding: 2, borderRadius: 9,
               background: darkMode ? "rgba(255,255,255,0.05)" : "#f1f5f9",
               flexShrink: 0,
@@ -1216,6 +1225,7 @@ export default function GMPQueuePage({ darkMode = false }) {
           <div style={{ display: "flex", gap: 8, flexShrink: 0, flexWrap: "nowrap" }}>
             {/* Download Template */}
             <button
+              data-tour="gq-template"
               onClick={async () => {
                 try {
                   await downloadGMPTemplate();
@@ -1236,6 +1246,7 @@ export default function GMPQueuePage({ darkMode = false }) {
 
             {/* Upload New Report */}
             <button
+              data-tour="gq-upload"
               onClick={() => setShowUpload(true)}
               style={{
                 padding: "var(--gmp-btn-pad, 6px 11px)", fontSize: "var(--gmp-btn-font, 0.72rem)", fontWeight: 700,
@@ -1250,6 +1261,7 @@ export default function GMPQueuePage({ darkMode = false }) {
 
             {/* Export */}
             <button
+              data-tour="gq-export"
               onClick={handleExport}
               disabled={exporting || total === 0}
               style={{
@@ -1271,7 +1283,7 @@ export default function GMPQueuePage({ darkMode = false }) {
           background: colors.cardBg, flexShrink: 0,
           display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap",
         }}>
-          <div style={{ flex: "1 1 220px", minWidth: 180, position: "relative" }}>
+          <div data-tour="gq-search" style={{ flex: "1 1 220px", minWidth: 180, position: "relative" }}>
             <span style={{
               position: "absolute", left: 11, top: "50%", transform: "translateY(-50%)",
               color: colors.textTertiary, fontSize: "0.82rem", pointerEvents: "none",
@@ -1291,6 +1303,7 @@ export default function GMPQueuePage({ darkMode = false }) {
 
           {/* Advanced toggle — opens modal, doesn't push page content */}
           <button
+            data-tour="gq-advanced"
             onClick={openAdvanced}
             style={{
               padding: "var(--gmp-adv-pad, 8px 14px)", fontSize: "var(--gmp-adv-font, 0.75rem)", fontWeight: 700,
@@ -1327,7 +1340,7 @@ export default function GMPQueuePage({ darkMode = false }) {
           background: colors.cardBg, flexShrink: 0,
           display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8,
         }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <div data-tour="gq-count" style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
             <span style={{ fontSize: "0.78rem", fontWeight: 600, color: colors.textPrimary, flexShrink: 0 }}>
               FGMP Records{" "}
               <span style={{ color: colors.textTertiary, fontWeight: 400 }}>
@@ -1350,6 +1363,7 @@ export default function GMPQueuePage({ darkMode = false }) {
                 visible on one row. Resets whenever the user leaves that view. */}
             {view === "main" && (
               <button
+                data-tour="gq-duplicates"
                 onClick={() => { setDuplicatesOnly((v) => !v); setPage(1); }}
                 title="Show only DTNs with a duplicate Type of Issuance among their reference numbers"
                 style={{
@@ -1367,7 +1381,7 @@ export default function GMPQueuePage({ darkMode = false }) {
             {/* Timeline-risk — still-open applications near/past their
                 allotted timeline; both can be active together (union),
                 same as the Tasks page's identical chips. */}
-            <ToggleGroup bg="transparent" border={colors.cardBorder}>
+            <ToggleGroup bg="transparent" border={colors.cardBorder} tour="gq-deadline">
               <ToggleSeg
                 first
                 colors={colors}
@@ -1390,7 +1404,7 @@ export default function GMPQueuePage({ darkMode = false }) {
             </ToggleGroup>
 
             {/* Double-click config — sits above the Actions column */}
-            <div style={{ position: "relative" }}>
+            <div data-tour="gq-dblclick" style={{ position: "relative" }}>
               <button onClick={() => setShowDblClickConfig((v) => !v)}
                 title="Configure double-click action"
                 style={{
@@ -1454,7 +1468,7 @@ export default function GMPQueuePage({ darkMode = false }) {
             </div>
 
             {/* Toggle Columns — which of the 29 GMP fields actually render */}
-            <div style={{ position: "relative" }}>
+            <div data-tour="gq-columns" style={{ position: "relative" }}>
               <button onClick={() => setShowColumnConfig((v) => !v)}
                 title="Choose which columns to show"
                 style={{
@@ -1525,7 +1539,7 @@ export default function GMPQueuePage({ darkMode = false }) {
             </div>
 
             {selected.length > 0 && topTab === "not_yet_decked" && (
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <div data-tour="gq-selected" style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <span style={{
                 fontSize: "0.78rem", fontWeight: 700, color: "#2e7d32",
                 background: "rgba(76,175,80,0.12)",
@@ -1560,7 +1574,7 @@ export default function GMPQueuePage({ darkMode = false }) {
             )}
 
             {selected.length > 0 && (topTab === "all" || topTab === "decked") && (
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <div data-tour="gq-selected" style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <span style={{
                 fontSize: "0.78rem", fontWeight: 700, color: ACCENT,
                 background: "rgba(99,102,241,0.12)",
@@ -1680,6 +1694,9 @@ export default function GMPQueuePage({ darkMode = false }) {
           />
         </div>
       </div>
+
+      {/* "How this page works" — the guided walkthrough (floating ?) */}
+      <TourButton steps={GMP_QUEUE_TOUR_STEPS} name="gmpQueue" label="FGMP Queue" darkMode={darkMode} />
 
       {/* Modals */}
       {showExportColumns && (

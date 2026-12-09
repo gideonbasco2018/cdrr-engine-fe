@@ -72,7 +72,7 @@ export function TopTabs({ active, onChange, counts, colors }) {
     { id: "decked",         label: "Decked",         icon: "✅" },
   ];
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 4, minWidth: "max-content" }}>
+    <div data-tour="gq-tabs" style={{ display: "flex", alignItems: "center", gap: 4, minWidth: "max-content" }}>
       {tabs.map((t) => {
         const isA = active === t.id;
         return (
@@ -241,7 +241,7 @@ function FilterGroup({ group, active, onSelect, colors, darkMode }) {
 
 export function QuickFilterSidebar({ filters, active, onSelect, collapsed, onToggle, colors, darkMode }) {
   return (
-    <div style={{
+    <div data-tour="gq-quick" style={{
       width: collapsed ? 24 : 195, flexShrink: 0, transition: "width 0.2s ease",
       background: colors.sidebarBg, borderRight: `1px solid ${colors.cardBorder}`,
       display: "flex", flexDirection: "column", overflow: "hidden",

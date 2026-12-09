@@ -51,6 +51,7 @@ import { SectionCard } from "./SectionCard.jsx";
 import InProgressByUserModal from "./InProgressByUserModal.jsx";
 import ExportPdfModal from "./ExportPdfModal.jsx";
 import DrugDetailModal from "./DrugDetailModal.jsx";
+import ReceivedReleasedCard from "../evaluatorMonitoring/ReceivedReleasedCard.jsx";
 
 const font =
   "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
@@ -1418,7 +1419,7 @@ function InProgressCompare({ year, ui, darkMode }) {
   };
 
   return (
-    <div style={{ padding: "10px 18px", borderBottom: `1px solid ${line}` }}>
+    <div data-tour="rm-asof" style={{ padding: "10px 18px", borderBottom: `1px solid ${line}` }}>
       <div
         style={{
           display: "flex",
@@ -2500,6 +2501,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search DTN…"
+                data-tour="rm-search"
                 style={{
                   background: neuCardBg(darkMode),
                   border: `1px solid ${line}`,
@@ -2521,6 +2523,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                   setPage(1);
                 }}
                 title="Count of applications per current user"
+                data-tour="rm-users-btn"
                 style={{
                   ...pageBtn(false),
                   color: showUsers ? "#f59e0b" : ui.textPrimary,
@@ -2545,6 +2548,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                 }}
                 disabled={exporting || loading || total === 0}
                 title="Export filtered records (PDF or Excel)"
+                data-tour="rm-export"
                 style={{
                   ...pageBtn(exporting || loading || total === 0),
                   display: "flex",
@@ -2558,6 +2562,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
               <button
                 onClick={onClose}
                 title="Close (Esc)"
+                data-tour="rm-close"
                 style={{
                   ...pageBtn(false),
                   fontSize: "0.9rem",
@@ -2586,6 +2591,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
             >
               {/* Filters + status counts */}
               <div
+                data-tour="rm-filters"
                 style={{
                   display: "flex",
                   alignItems: "center",
@@ -2877,6 +2883,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                     </div>
                   ) : (
                     <table
+                      data-tour="rm-table"
                       style={{
                         width: "100%",
                         borderCollapse: "collapse",
@@ -2894,7 +2901,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                           {target.summary && <th style={th}>Validity</th>}
                           <th style={th}>Type of Doc Released</th>
                           <th style={th}>Status</th>
-                          <th style={th}>Current User</th>
+                          <th style={th} data-tour="rm-user-col">Current User</th>
                           <th style={th}>Brand Name</th>
                           <th style={th}>Generic Name</th>
                           {target.quality && <th style={th}>Missing</th>}
@@ -3120,6 +3127,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
             </div>
             {showUsers && (
               <div
+                data-tour="rm-users"
                 style={{
                   width: 300,
                   flexShrink: 0,
@@ -3155,6 +3163,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                   </div>
                   {stepStats.length > 0 && (
                     <div
+                      data-tour="rm-steps"
                       style={{
                         margin: "4px 0 12px",
                         padding: "8px 10px",
@@ -3249,6 +3258,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                     value={userSearch}
                     onChange={(e) => setUserSearch(e.target.value)}
                     placeholder="Search user…"
+                    data-tour="rm-user-search"
                     style={{
                       width: "100%",
                       boxSizing: "border-box",
@@ -3313,6 +3323,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                   )}
                 </div>
                 <div
+                  data-tour="rm-user-list"
                   style={{
                     flex: 1,
                     overflowY: "auto",
@@ -4303,6 +4314,7 @@ function LoadingRows({ rows = 5, height = 28, darkMode }) {
 }
 
 export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
+
   // Filtering is temporarily disabled: always show all data.
   const chartYear = "All";
   const chartMonth = "All";
@@ -5132,6 +5144,7 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
       {/* ── Toolbar ── */}
       <div style={{ display: "flex", justifyContent: "flex-end" }}>
         <button
+          data-tour="export-pdf"
           onClick={() => setShowExportPdf(true)}
           title="Generate a PDF report of this page"
           style={{
@@ -5160,6 +5173,7 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
           >
             {/* KPI column */}
             <div
+              data-tour="kpi"
               style={{
                 display: "flex",
                 flexDirection: "column",
@@ -5190,17 +5204,20 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
                     ui={ui}
                     delay={0}
                   />
-                  <KpiTile
-                    icon="⏳"
-                    label="In Progress"
-                    value={summary.in_progress}
-                    color="#f59e0b"
-                    sub="Pending completion"
-                    darkMode={darkMode}
-                    ui={ui}
-                    delay={60}
-                    onClick={() => setShowInProgress(true)}
-                  />
+                  <div data-tour="kpi-inprogress">
+                    <KpiTile
+                      icon="⏳"
+                      label="In Progress"
+                      value={summary.in_progress}
+                      color="#f59e0b"
+                      sub="Pending completion"
+                      darkMode={darkMode}
+                      ui={ui}
+                      delay={60}
+                      onClick={() => setShowInProgress(true)}
+                    />
+                  </div>
+                  <div data-tour="kpi-completed">
                   <KpiTile
                     icon="🏁"
                     label="Completed"
@@ -5263,6 +5280,7 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
                       },
                     ]}
                   />
+                  </div>
                 </>
               )}
             </div>
@@ -5274,6 +5292,7 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
               />
             ) : (
               <SectionCard
+                tourId="trend"
                 title="Received, Released & In Progress"
                 subtitle={`Grouped by ${rrGroup} · click a point to view records`}
                 icon="📈"
@@ -5285,6 +5304,7 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
                   >
                     {rrYears.length !== 1 && (
                       <div
+                        data-tour="trend-group"
                         style={{
                           display: "flex",
                           background: neuCardBg(darkMode),
@@ -5308,17 +5328,20 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
                         ))}
                       </div>
                     )}
-                    <YearMultiSelect
-                      options={trendYearOptions}
-                      value={rrYears}
-                      onChange={setRrYears}
-                      ui={ui}
-                      darkMode={darkMode}
-                    />
+                    <div data-tour="trend-years">
+                      <YearMultiSelect
+                        options={trendYearOptions}
+                        value={rrYears}
+                        onChange={setRrYears}
+                        ui={ui}
+                        darkMode={darkMode}
+                      />
+                    </div>
                   </div>
                 }
               >
                 <div
+                  data-tour="trend-chart"
                   style={{
                     opacity: loadingRR ? 0.5 : 1,
                     transition: "opacity 0.2s",
@@ -5342,6 +5365,7 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
               />
             ) : (
               <SectionCard
+                tourId="breakdown"
                 title="Received Breakdown"
                 subtitle={`Received, released & in progress · ${rrScope}`}
                 icon="🍩"
@@ -5349,6 +5373,7 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
                 darkMode={darkMode}
               >
                 <div
+                  data-tour="breakdown-chart"
                   style={{
                     opacity: loadingRR ? 0.5 : 1,
                     transition: "opacity 0.2s",
@@ -5386,6 +5411,7 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
       {/* ── Year Summary ── */}
       <FadeSlideIn delay={500}>
         <SectionCard
+          tourId="year-summary"
           title="Year-by-Year Summary"
           subtitle={
             yearBasis === "released"
@@ -5398,6 +5424,7 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
           action={
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <div
+                data-tour="year-basis"
                 style={{
                   display: "flex",
                   background: neuCardBg(darkMode),
@@ -5421,6 +5448,7 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
                 ))}
               </div>
               <button
+                data-tour="year-export"
                 onClick={handleExportYearSummary}
                 disabled={yearSummaryData.length === 0}
                 title="Download as Excel"
@@ -5455,6 +5483,7 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
             </div>
           ) : (
             <div
+              data-tour="year-table"
               style={{
                 overflowX: "auto",
                 opacity: loadingYear ? 0.5 : 1,
@@ -5548,6 +5577,7 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
                           <td key={kind} style={ysTd()}>
                             {Number(value) > 0 ? (
                               <span
+                                data-tour={kind === "in_progress" ? "year-inprogress" : undefined}
                                 onClick={() =>
                                   setRecordsTarget({
                                     year: yearKey(row.year),
@@ -5651,6 +5681,7 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
       {/* ── Data Completeness ── */}
       <FadeSlideIn delay={540}>
         <SectionCard
+          tourId="completeness"
           title="Data Completeness"
           subtitle="How complete the Date Received / Date Released fields are"
           icon="🧮"
@@ -5745,6 +5776,7 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
 
               {/* Summary tiles */}
               <div
+                data-tour="completeness-tiles"
                 style={{
                   display: "grid",
                   gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
@@ -5885,6 +5917,7 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
 
               {/* Per-year table */}
               <div
+                data-tour="completeness-table"
                 style={{
                   overflowX: "auto",
                   opacity: loadingQuality ? 0.5 : 1,
@@ -6107,6 +6140,13 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
         </SectionCard>
       </FadeSlideIn>
 
+      {/* ── Received and Released by Year (same card as User Insights) ── */}
+      <FadeSlideIn delay={550}>
+        <div data-tour="received-released">
+          <ReceivedReleasedCard darkMode={darkMode} />
+        </div>
+      </FadeSlideIn>
+
       {/* ── By Classification + Top Drug Applications (50/50) ── */}
       <FadeSlideIn delay={560}>
         <div
@@ -6114,6 +6154,7 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
         >
           {/* ── Product Classification ── */}
           <SectionCard
+            tourId="classification"
             title="Product Classification"
             subtitle={
               classStatus === "completed"
@@ -6125,6 +6166,7 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
             darkMode={darkMode}
             action={
               <div
+                data-tour="class-status"
                 style={{
                   display: "flex",
                   background: neuCardBg(darkMode),
@@ -6190,7 +6232,10 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
                 }}
               >
                 {/* Table */}
-                <div style={{ overflowX: "auto", marginBottom: 20 }}>
+                <div
+                  data-tour="class-table"
+                  style={{ overflowX: "auto", marginBottom: 20 }}
+                >
                   <table
                     style={{
                       width: "100%",
@@ -6389,6 +6434,7 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
 
           {/* ── Top Drug Applications ── */}
           <SectionCard
+            tourId="top-drugs"
             title="Top Drug Applications"
             subtitle="Ranked by application volume"
             icon="💊"
@@ -6417,6 +6463,7 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
                     🔍
                   </span>
                   <input
+                    data-tour="drug-search"
                     type="text"
                     name="drug-search"
                     autoComplete="off"
@@ -6551,6 +6598,7 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
                     return (
                       <div
                         key={drug.name}
+                        data-tour={i === 0 ? "drug-row" : undefined}
                         onClick={() => setDrugTarget(drug)}
                         title="Click to view drug details"
                         style={{
@@ -6749,6 +6797,7 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
       {/* ── Top Countries ── */}
       <FadeSlideIn delay={680}>
         <SectionCard
+          tourId="countries"
           title="Top Countries by Entity Type"
           subtitle="Country of origin per application role"
           icon="🌍"
@@ -6801,7 +6850,10 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
                     marginBottom: 10,
                   }}
                 >
-                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  <div
+                    data-tour="country-tabs"
+                    style={{ display: "flex", gap: 6, flexWrap: "wrap" }}
+                  >
                     {ENTITY_TYPES.map((et) => {
                       const isAct = topCountryTab === et.key;
                       return (
@@ -6926,6 +6978,7 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
                         return (
                           <div
                             key={d.country}
+                            data-tour={i === 0 ? "country-row" : undefined}
                             onClick={() => openCountryRecords(d)}
                             title={`View ${d.country} applications`}
                             style={{

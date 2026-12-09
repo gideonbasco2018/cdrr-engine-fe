@@ -324,6 +324,9 @@ function ActionMenu({ record, onAction, colors, darkMode, showDeck, canEditInfo 
   useEffect(() => {
     if (!open) return;
     const handler = (e) => {
+      // clicks on the guided walkthrough's card (it walks through this menu
+      // while it is open) must not close it
+      if (e.target?.closest?.("[data-pt-ui]")) return;
       if (menuRef.current && !menuRef.current.contains(e.target) &&
           btnRef.current  && !btnRef.current.contains(e.target)) {
         setOpen(false);
@@ -370,6 +373,7 @@ function ActionMenu({ record, onAction, colors, darkMode, showDeck, canEditInfo 
             }
             return (
               <button key={item.id}
+                data-tour={`gq-act-${item.id}`}
                 onClick={() => { setOpen(false); onAction(item.id, record); }}
                 style={{
                   width: "100%", display: "flex", alignItems: "center", gap: 10,
@@ -461,7 +465,7 @@ export default function QueueTable({
       `}</style>
 
       {/* ── Scrollable table ── */}
-      <div className="qt-scroll" style={{ flex: 1, overflow: "auto" }}>
+      <div className="qt-scroll" data-tour="gq-table" style={{ flex: 1, overflow: "auto" }}>
       <table style={{
         borderCollapse: "separate", borderSpacing: 0, width: "100%", fontSize: "0.76rem",
         opacity: isRefetching ? 0.5 : 1,
@@ -469,7 +473,7 @@ export default function QueueTable({
       }}>
         <thead>
           <tr>
-            <th style={{ ...thSt, width: 40, position: "sticky", left: 0, zIndex: 2 }}>
+            <th data-tour="gq-select" style={{ ...thSt, width: 40, position: "sticky", left: 0, zIndex: 2 }}>
               <input type="checkbox"
                 checked={rows.length > 0 && selected.length === rows.length}
                 onChange={(e) => onSelectAll(e.target.checked)}
@@ -611,7 +615,7 @@ export default function QueueTable({
                     if (col.key === "dtn") cell = <td key={col.key} style={rowTdSt}><DtnPill value={val} /></td>;
                     else if (col.key === "related_dtn") cell = <td key={col.key} style={rowTdSt}><DtnPill value={val} /></td>;
                     else if (col.key === "recommendation") cell = <td key={col.key} style={rowTdSt}><RecommendationCell value={val} by={r.recommendation_by} colors={colors} /></td>;
-                    else if (col.key === "documents") cell = <td key={col.key} style={rowTdSt}><DocumentsButton count={r.document_count ?? 0} onClick={() => onOpenDocuments?.(r)} colors={colors} darkMode={darkMode} /></td>;
+                    else if (col.key === "documents") cell = <td key={col.key} data-tour={i === 0 ? "gq-row-docs" : undefined} style={rowTdSt}><DocumentsButton count={r.document_count ?? 0} onClick={() => onOpenDocuments?.(r)} colors={colors} darkMode={darkMode} /></td>;
                     else if (col.key === "reference_no") {
                       cell = (
                         <td key={col.key} style={rowTdSt}>
@@ -686,7 +690,7 @@ export default function QueueTable({
                     return cell;
                   })}
                   {/* Actions */}
-                  <td style={{
+                  <td data-tour={i === 0 ? "gq-row-actions" : undefined} style={{
                     ...rowTdSt, padding: "9px 8px", textAlign: "center", verticalAlign: "middle",
                     width: 56, minWidth: 56, maxWidth: 56,
                     position: "sticky", right: 0,

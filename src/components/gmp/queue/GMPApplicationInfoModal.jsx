@@ -37,10 +37,10 @@ const fmtDT = (raw) => {
 /* ================================================================== */
 const LabelWidthContext = createContext(null);
 
-function AccordionSection({ icon, title, children, colors, defaultOpen = true, labelWidth = 110, badge }) {
+function AccordionSection({ icon, title, children, colors, defaultOpen = true, labelWidth = 110, badge, tour }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <div style={{
+    <div data-tour={tour} style={{
       border: `1px solid ${colors.cardBorder}`, borderRadius: 9,
       marginBottom: 10, overflow: "hidden",
     }}>
@@ -154,7 +154,7 @@ function RemarksSection({ recordRemark, stepRemarks, colors, darkMode }) {
   const previewText = hasAny ? entries[0].text : "No remarks recorded.";
 
   return (
-    <div style={{
+    <div data-tour="ai-remarks" style={{
       borderRadius: 9, border: `1px solid ${colors.cardBorder}`,
       background: darkMode ? "rgba(255,255,255,0.012)" : "#fbfcfd", padding: "0 12px",
     }}>
@@ -309,7 +309,7 @@ function RelatedDtnRow({ record, colors, darkMode, onUpdated }) {
         reopened ? (
           <span style={{ fontSize: "0.66rem", fontWeight: 700, color: ACCENT, flexShrink: 0 }}>✓ Reopened</span>
         ) : (
-          <button onClick={() => setEditing(true)} title="Reopen this application back to Decking" style={{
+          <button data-tour="ai-reopen" onClick={() => setEditing(true)} title="Reopen this application back to Decking" style={{
             border: "none", background: "transparent", color: ACCENT, cursor: "pointer",
             fontSize: "0.66rem", padding: 0, flexShrink: 0, fontWeight: 700, marginLeft: "auto",
           }}>🔁 Reopen</button>
@@ -377,7 +377,7 @@ function StatBar({ record, colors, darkMode }) {
   );
 
   return (
-    <div style={{
+    <div data-tour="ai-stats" style={{
       padding: "0.75rem 0.9rem", background: darkMode ? "rgba(255,255,255,0.02)" : colors.inputBg,
       border: `1px solid ${colors.cardBorder}`, borderRadius: 8,
       display: "flex", alignItems: "center", gap: "2rem", flexWrap: "wrap", marginBottom: 16,
@@ -474,7 +474,7 @@ export default function GMPApplicationInfoModal({ record, onClose, onUpdated, co
         boxShadow: "0 24px 70px rgba(0,0,0,0.4)",
       }}>
         {/* Header */}
-        <div style={{
+        <div data-tour="ai-header" style={{
           padding: "14px 20px", flexShrink: 0,
           borderBottom: `1px solid ${colors.cardBorder}`,
           display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12,
@@ -512,7 +512,7 @@ export default function GMPApplicationInfoModal({ record, onClose, onUpdated, co
 
           <div className="gaim-two-col">
             <div className="gaim-col-left">
-              <AccordionSection icon="🏢" title="Establishment" colors={colors} darkMode={darkMode} labelWidth={100}>
+              <AccordionSection icon="🏢" title="Establishment" tour="ai-establishment" colors={colors} darkMode={darkMode} labelWidth={100}>
                 <LVGrid>
                   <LVRow label="Establishment" value={record.name_of_establishment} colors={colors} fullWidth />
                   <LVRow label="LTO Number" value={record.lto_number} colors={colors} />
@@ -523,13 +523,13 @@ export default function GMPApplicationInfoModal({ record, onClose, onUpdated, co
                 </LVGrid>
               </AccordionSection>
 
-              <AccordionSection icon="🏭" title="Foreign Manufacturer" colors={colors} darkMode={darkMode} labelWidth={150}>
+              <AccordionSection icon="🏭" title="Foreign Manufacturer" tour="ai-manufacturer" colors={colors} darkMode={darkMode} labelWidth={150}>
                 <LVRow label="Foreign Manufacturer" value={record.foreign_manufacturer} colors={colors} />
                 <LVRow label="Manufacturer Address" value={record.foreign_manufacturer_address} colors={colors} wide />
                 <LVRow label="Product Line" value={record.product_line} colors={colors} wide />
               </AccordionSection>
 
-              <AccordionSection icon="📜" title="Certificate" colors={colors} darkMode={darkMode} labelWidth={110}>
+              <AccordionSection icon="📜" title="Certificate" tour="ai-certificate" colors={colors} darkMode={darkMode} labelWidth={110}>
                 <LVGrid>
                   <LVRow label="SECPA Number" value={record.secpa_number} colors={colors} />
                   <LVRow label="Certificate No." value={record.certificate_number} colors={colors} />
@@ -544,7 +544,7 @@ export default function GMPApplicationInfoModal({ record, onClose, onUpdated, co
                   entirely when there are none, rather than showing an empty
                   section. */}
               {addedIssuances.length > 0 && (
-                <AccordionSection icon="📑" title="Added Type of Issuance" colors={colors} darkMode={darkMode} badge={addedIssuances.length}>
+                <AccordionSection icon="📑" title="Added Type of Issuance" tour="ai-added" colors={colors} darkMode={darkMode} badge={addedIssuances.length}>
                   <AddedIssuancesTable rows={addedIssuances} colors={colors} />
                 </AccordionSection>
               )}
@@ -560,7 +560,7 @@ export default function GMPApplicationInfoModal({ record, onClose, onUpdated, co
             </div>
 
             <div className="gaim-col-right">
-              <AccordionSection icon="📅" title="Dates & Timeline" colors={colors} darkMode={darkMode} labelWidth={150}>
+              <AccordionSection icon="📅" title="Dates & Timeline" tour="ai-dates" colors={colors} darkMode={darkMode} labelWidth={150}>
                 <LVRow label="Date Received" value={record.date_received} colors={colors} />
                 <LVRow label="Released Date" value={record.released_date} colors={colors} />
                 <LVRow label="Processed Time" value={record.processed_time} colors={colors} />
@@ -570,7 +570,7 @@ export default function GMPApplicationInfoModal({ record, onClose, onUpdated, co
                 <LVRow label="Compliance Docs Rcvd" value={record.compliance_docs_date_received} colors={colors} />
               </AccordionSection>
 
-              <AccordionSection icon="📋" title="Notice of Deficiency" colors={colors} darkMode={darkMode} labelWidth={70}>
+              <AccordionSection icon="📋" title="Notice of Deficiency" tour="ai-nod" colors={colors} darkMode={darkMode} labelWidth={70}>
                 <LVRow label="1st NOD" value={record.nod_date_1} colors={colors} />
                 <LVRow label="2nd NOD" value={record.nod_date_2} colors={colors} />
                 <LVRow label="3rd NOD" value={record.nod_date_3} colors={colors} />
@@ -578,7 +578,7 @@ export default function GMPApplicationInfoModal({ record, onClose, onUpdated, co
                 <LVRow label="5th NOD" value={record.nod_date_5} colors={colors} />
               </AccordionSection>
 
-              <AccordionSection icon="⚙️" title="Workflow & Upload" colors={colors} darkMode={darkMode} labelWidth={100}>
+              <AccordionSection icon="⚙️" title="Workflow & Upload" tour="ai-workflow" colors={colors} darkMode={darkMode} labelWidth={100}>
                 <LVRow label="Current Step" value={record.current_step} colors={colors} />
                 <LVRow label="Evaluator" value={record.evaluator} colors={colors} />
                 <LVRow label="Uploaded By" value={record.uploaded_by} colors={colors} />
@@ -594,7 +594,7 @@ export default function GMPApplicationInfoModal({ record, onClose, onUpdated, co
           display: "flex", justifyContent: "flex-end", flexShrink: 0,
           background: colors.cardBg,
         }}>
-          <button onClick={onClose} style={{
+          <button data-tour="ai-close" onClick={onClose} style={{
             padding: "7px 20px", fontSize: "0.78rem", fontWeight: 600, fontFamily: FONT,
             borderRadius: 8, border: `1px solid ${colors.cardBorder}`,
             background: "transparent", color: colors.textPrimary, cursor: "pointer",

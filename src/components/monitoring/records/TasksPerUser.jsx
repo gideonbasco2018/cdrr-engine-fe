@@ -135,6 +135,7 @@ export default function TasksPerUser({
 
   return (
     <div
+      data-tour="records-users"
       style={{
         flex: "0 0 210px",
         minWidth: 190,
@@ -172,6 +173,7 @@ export default function TasksPerUser({
       >
         {/* Filter Bar */}
         <div
+          data-tour="records-user-filters"
           style={{
             padding: "6px 8px",
             borderBottom: `1px solid ${ui.divider}`,
@@ -338,6 +340,7 @@ export default function TasksPerUser({
               return (
                 <div
                   key={user.user_id}
+                  data-tour={i === 0 ? "records-user-row" : undefined}
                   style={{
                     display: "grid",
                     gridTemplateColumns: "1fr 36px 36px 36px",

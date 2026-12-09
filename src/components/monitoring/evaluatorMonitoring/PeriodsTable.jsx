@@ -3,7 +3,7 @@
 // with a number and a stacked bar for Received and for Released, then a Total
 // row. Used by the page (by year, roomy rows) and by the month-by-month dialog
 // (compact rows, sticky header and Total).
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "./ui";
 
 const fmt = (n) => Number(n ?? 0).toLocaleString();
@@ -32,6 +32,7 @@ export function buildSegments({ rows, verb, color, rest, total }) {
     year: r.year,
     month: r.month, // only when the splits are cut by month
     count: r.count,
+    verb, // "released in" / "received in" (the year totals of the panel)
     color,
     alpha: SHADES[Math.min(i, SHADES.length - 1)],
     text: `${fmt(r.count)} ${verb} ${r.label ?? r.year}`,
@@ -134,7 +135,6 @@ export function SplitBar({
               e.stopPropagation();
               onOpen(null);
             }}
-            title="Show these applications"
             onMouseEnter={(e) => {
               e.currentTarget.style.boxShadow = `0 0 0 3px ${c.soft}`;
               e.currentTarget.style.borderColor = c.ink;
@@ -190,7 +190,7 @@ export function SplitBar({
           {segments.map((s) => (
             <span
               key={s.key}
-              title={`${s.text} (${s.pct}%) — click to show these applications`}
+              aria-label={`${s.text} (${s.pct}%)`}
               onClick={
                 onOpen
                   ? (e) => {
@@ -221,12 +221,26 @@ export function SplitBar({
 // the legend under the bar; each dot has the colour of its segment, and each
 // item opens the list of that part. In a compact row only the biggest parts are
 // written out, so the row stays thin ("+3 more" lists the rest on hover).
-export function SplitCaption({ segments, t, onOpen, compact = false, maxItems = 4 }) {
+// expanded = every part is shown (the floating panel of SplitCell), in the
+//            order of the bar; the parts that were folded slide in
+// onExpand = clicking "+N more" opens the panel (touch screens / keyboard)
+// style    = overrides of the outer box (the panel lines it up with the row)
+export function SplitCaption({
+  segments,
+  t,
+  onOpen,
+  compact = false,
+  maxItems = 4,
+  expanded = false,
+  onExpand,
+  style,
+}) {
   if (segments.length === 0) return null;
   const z = compact ? SIZE.compact : SIZE.roomy;
 
   let shown = segments;
   let hidden = [];
+  const folded = new Map(); // key -> place among the folded parts
   if (compact && segments.length > maxItems) {
     const keep = new Set(
       [...segments]
@@ -236,24 +250,139 @@ export function SplitCaption({ segments, t, onOpen, compact = false, maxItems = 
     );
     shown = segments.filter((s) => keep.has(s.key));
     hidden = segments.filter((s) => !keep.has(s.key));
+    if (expanded) {
+      // every part in the order of the bar: by year (or month), then "not
+      // released yet" / "no received date" last. The parts that were folded
+      // still slide in one after another.
+      hidden.forEach((s, i) => folded.set(s.key, i));
+      shown = segments;
+      hidden = [];
+    }
+  }
+
+  const box = {
+    display: "flex",
+    flexWrap: "wrap",
+    gap: compact ? "0 4px" : "2px 6px",
+    marginTop: compact ? 3 : 5,
+    paddingLeft: z.caption,
+    fontSize: compact ? "0.64rem" : "0.68rem",
+    color: t.ink2,
+    ...style,
+  };
+
+  // In the panel, parts cut by month (Aug 2023, Sep 2023 ...) are grouped by
+  // year: a line with the year's total, then its months. The year line opens
+  // every application of that year.
+  if (expanded && segments.some((s) => s.month != null)) {
+    const all = segments.reduce((n, s) => n + s.count, 0);
+    const years = [];
+    const rest = [];
+    for (const s of segments) {
+      if (s.year == null) {
+        rest.push(s);
+        continue;
+      }
+      let g = years[years.length - 1];
+      if (!g || g.year !== s.year) {
+        g = { year: s.year, count: 0, parts: [], verb: s.verb, color: s.color };
+        years.push(g);
+      }
+      g.count += s.count;
+      g.parts.push(s);
+    }
+    return (
+      <div style={{ ...box, display: "block" }}>
+        {years.map((g) => (
+          <div key={g.year} style={{ marginBottom: 4 }}>
+            <button
+              type="button"
+              onClick={
+                onOpen
+                  ? (e) => {
+                      e.stopPropagation();
+                      onOpen({ key: `y${g.year}`, year: g.year, month: undefined });
+                    }
+                  : undefined
+              }
+              onMouseEnter={(e) => (e.currentTarget.style.background = t.blueSoft)}
+              onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 6,
+                width: "100%",
+                padding: "2px 6px",
+                background: "transparent",
+                border: "none",
+                borderBottom: `1px solid ${t.line}`,
+                borderRadius: 6,
+                fontFamily: "inherit",
+                fontSize: "inherit",
+                color: t.ink,
+                cursor: onOpen ? "pointer" : "default",
+              }}
+            >
+              <span
+                style={{ width: 7, height: 7, borderRadius: 3, background: g.color, flexShrink: 0 }}
+              />
+              <span style={{ fontWeight: 600 }}>{g.year}</span>
+              <span style={{ marginLeft: "auto", fontWeight: 600 }}>
+                {fmt(g.count)}
+              </span>
+              <span style={{ color: t.ink3, minWidth: 38, textAlign: "right" }}>
+                {pctText(all ? (g.count / all) * 100 : 0)}%
+              </span>
+            </button>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "0 4px", paddingLeft: 10 }}>
+              {g.parts.map(pill)}
+            </div>
+          </div>
+        ))}
+        {rest.length > 0 && (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "0 4px" }}>
+            {rest.map(pill)}
+          </div>
+        )}
+      </div>
+    );
   }
 
   return (
-    <div
-      style={{
-        display: "flex",
-        flexWrap: "wrap",
-        gap: compact ? "0 4px" : "2px 6px",
-        marginTop: compact ? 3 : 5,
-        paddingLeft: z.caption,
-        fontSize: compact ? "0.64rem" : "0.68rem",
-        color: t.ink2,
-      }}
-    >
-      {shown.map((s) => (
+    <div style={box}>
+      {shown.map(pill)}
+      {hidden.length > 0 && (
+        <button
+          type="button"
+          aria-label={`Show ${hidden.length} more`}
+          onClick={(e) => {
+            e.stopPropagation(); // not the row's click (monthly breakdown)
+            onExpand?.();
+          }}
+          onFocus={() => onExpand?.()}
+          style={{
+            padding: "1px 6px",
+            background: "transparent",
+            border: "none",
+            fontFamily: "inherit",
+            fontSize: "inherit",
+            color: t.ink3,
+            cursor: "pointer",
+          }}
+        >
+          +{hidden.length} more
+        </button>
+      )}
+    </div>
+  );
+
+  // one part: its dot, its text and its share; clicking opens its list
+  function pill(s) {
+    return (
         <button
           key={s.key}
           type="button"
+          className={folded.has(s.key) ? "em-pill-in" : undefined}
           onClick={
             onOpen
               ? (e) => {
@@ -262,10 +391,13 @@ export function SplitCaption({ segments, t, onOpen, compact = false, maxItems = 
                 }
               : undefined
           }
-          title="Show these applications"
           onMouseEnter={(e) => (e.currentTarget.style.background = t.blueSoft)}
           onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
           style={{
+            // the folded parts come in one after another, after the panel opens
+            ...(folded.has(s.key)
+              ? { animationDelay: `${90 + folded.get(s.key) * 40}ms` }
+              : {}),
             display: "inline-flex",
             alignItems: "center",
             gap: compact ? 5 : 6,
@@ -294,15 +426,125 @@ export function SplitCaption({ segments, t, onOpen, compact = false, maxItems = 
           {s.text}
           <span style={{ color: t.ink3 }}>{s.pct}%</span>
         </button>
-      ))}
-      {hidden.length > 0 && (
-        <span
-          title={hidden.map((s) => `${s.text} (${s.pct}%)`).join("\n")}
-          style={{ padding: "1px 6px", color: t.ink3, cursor: "help" }}
-        >
-          +{hidden.length} more
-        </span>
-      )}
+    );
+  }
+}
+
+// the nearest box that scrolls (the panel must not open past its bottom)
+function scrollBox(el) {
+  for (let p = el?.parentElement; p; p = p.parentElement) {
+    const oy = getComputedStyle(p).overflowY;
+    if (oy === "auto" || oy === "scroll") return p;
+  }
+  return null;
+}
+const FOOTER_ROOM = 50; // the sticky Total row at the bottom of the table
+const MAX_ITEMS = 4; // parts written out in a compact row (see SplitCaption)
+
+// One Received or Released cell: the number, its bar and the parts under it.
+// When some parts are folded into "+N more", hovering the cell opens a panel
+// that floats over the rows below (nothing moves) with every part: it unrolls
+// from the line of pills, its extra pills slide in, and it rolls away when
+// the mouse leaves. With no room below it opens upward instead.
+function SplitCell({ value, segments, t, compact, delay, tone, onOpen, tourId }) {
+  const hasMore = compact && segments.length > MAX_ITEMS;
+  const [phase, setPhase] = useState("closed"); // closed | open | closing
+  const [up, setUp] = useState(false);
+  const anchorRef = useRef(null);
+  const panelRef = useRef(null);
+  const timer = useRef(null);
+
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const show = () => {
+    if (!hasMore) return;
+    clearTimeout(timer.current);
+    if (phase === "closed") setUp(false); // measured again below
+    setPhase("open");
+  };
+  const hide = () => {
+    if (phase !== "open") return;
+    setPhase("closing");
+    timer.current = setTimeout(() => setPhase("closed"), 140);
+  };
+
+  // before the panel is painted: open it upward when it would run past the
+  // bottom of the scrolling table (or of the window)
+  useLayoutEffect(() => {
+    if (phase !== "open" || up || !panelRef.current) return;
+    const panel = panelRef.current.getBoundingClientRect();
+    const box = scrollBox(anchorRef.current);
+    const bottom = box
+      ? box.getBoundingClientRect().bottom - FOOTER_ROOM
+      : window.innerHeight;
+    if (panel.bottom > bottom) setUp(true);
+  }, [phase, up]);
+
+  const z = compact ? SIZE.compact : SIZE.roomy;
+  const open = phase !== "closed";
+
+  return (
+    <div data-tour={tourId} onMouseEnter={show} onMouseLeave={hide}>
+      <SplitBar
+        value={value}
+        segments={segments}
+        t={t}
+        compact={compact}
+        delay={delay}
+        tone={tone}
+        onOpen={onOpen}
+      />
+      <div ref={anchorRef} style={{ position: "relative" }}>
+        <SplitCaption
+          segments={segments}
+          t={t}
+          compact={compact}
+          onOpen={onOpen}
+          onExpand={show}
+          style={{ visibility: open ? "hidden" : "visible" }}
+        />
+        {open && (
+          <div
+            ref={panelRef}
+            className={
+              phase === "closing"
+                ? "em-roll-away"
+                : up
+                  ? "em-unroll-up"
+                  : "em-unroll-down"
+            }
+            onClick={(e) => e.stopPropagation()} // not the row's monthly breakdown
+            style={{
+              position: "absolute",
+              // 8px padding + 1px border: the pills land where the ones
+              // under the panel are, so it looks like the same line growing
+              left: z.caption - 9,
+              right: -10,
+              ...(up ? { bottom: -7 } : { top: -5 }),
+              zIndex: 6, // over the rows below and the sticky Total
+              // long lists (many months) scroll inside the panel
+              maxHeight: 300,
+              overflowY: "auto",
+              overscrollBehavior: "contain",
+              padding: "4px 8px 6px",
+              background: t.surface,
+              border: `1px solid ${t.lineStrong}`,
+              borderRadius: 10,
+              boxShadow: t.shadowPop,
+            }}
+          >
+            <SplitCaption
+              segments={segments}
+              t={t}
+              compact={compact}
+              onOpen={onOpen}
+              expanded
+              // the caption under it has its top margin outside this box
+              style={{ paddingLeft: 0, marginTop: 0 }}
+            />
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -358,6 +600,12 @@ export function PeriodsTable({
   );
   const totalNotReleased = periods.reduce(
     (n, p) => n + (p.received_split?.not_released || 0),
+    0,
+  );
+  // released, but with no usable Date Received: counted in the Released total
+  // and not in Received, so they are the gap between the two "released" numbers
+  const totalNoReceived = periods.reduce(
+    (n, p) => n + (p.released_split?.no_received_date || 0),
     0,
   );
 
@@ -430,7 +678,9 @@ export function PeriodsTable({
               ? {
                   role: "button",
                   tabIndex: 0,
-                  title: rowTitle ? rowTitle(p) : `Show the monthly breakdown of ${p.label}`,
+                  // no hover text (it would show over the pills): screen
+                  // readers still get what a click does
+                  "aria-label": rowTitle ? rowTitle(p) : `Show the monthly breakdown of ${p.label}`,
                   onClick: () => onRowClick(p),
                   onKeyDown: (e) => {
                     if (e.key === "Enter" || e.key === " ") {
@@ -455,6 +705,7 @@ export function PeriodsTable({
             onMouseLeave={(e) => !selected && ui.hoverOff(e)}
           >
             <span
+              data-tour={idx === 0 ? "periods-year" : undefined} // page tour
               style={{
                 paddingTop: compact ? 2 : 5, // lines up with the numbers
                 display: "inline-flex",
@@ -478,40 +729,25 @@ export function PeriodsTable({
                 />
               )}
             </span>
-            <div>
-              <SplitBar
-                value={p.received}
-                segments={receivedSegs(p)}
-                t={t}
-                compact={compact}
-                delay={250 + idx * (compact ? 50 : 90)}
-                tone="blue"
-                onOpen={(seg) => onOpen("received", p, seg)}
-              />
-              <SplitCaption
-                segments={receivedSegs(p)}
-                t={t}
-                compact={compact}
-                onOpen={(seg) => onOpen("received", p, seg)}
-              />
-            </div>
-            <div>
-              <SplitBar
-                value={p.released}
-                segments={releasedSegs(p)}
-                t={t}
-                compact={compact}
-                delay={330 + idx * (compact ? 50 : 90)}
-                tone="green"
-                onOpen={(seg) => onOpen("released", p, seg)}
-              />
-              <SplitCaption
-                segments={releasedSegs(p)}
-                t={t}
-                compact={compact}
-                onOpen={(seg) => onOpen("released", p, seg)}
-              />
-            </div>
+            <SplitCell
+              tourId={idx === 0 ? "periods-cell" : undefined}
+              value={p.received}
+              segments={receivedSegs(p)}
+              t={t}
+              compact={compact}
+              delay={250 + idx * (compact ? 50 : 90)}
+              tone="blue"
+              onOpen={(seg) => onOpen("received", p, seg)}
+            />
+            <SplitCell
+              value={p.released}
+              segments={releasedSegs(p)}
+              t={t}
+              compact={compact}
+              delay={330 + idx * (compact ? 50 : 90)}
+              tone="green"
+              onOpen={(seg) => onOpen("released", p, seg)}
+            />
           </div>
         );
       })}
@@ -544,6 +780,39 @@ export function PeriodsTable({
           <span style={totalNumber(t.accentText)}>
             <CountUp value={totalReleased} />
           </span>
+          {totalNoReceived > 0 && (
+            <button
+              type="button"
+              data-tour="periods-gap"
+              onClick={() =>
+                onOpen(
+                  "released",
+                  // no year (key null) = every row of the table
+                  { key: null, label: mode === "year" ? "all years" : "all of" },
+                  { key: "rest" },
+                )
+              }
+              aria-label={
+                "Released, but with no usable Date Received, so they are not in " +
+                "the Received total."
+              }
+              onMouseEnter={(e) => (e.currentTarget.style.background = t.blueSoft)}
+              onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+              style={{
+                marginLeft: 6,
+                padding: "1px 6px",
+                background: "transparent",
+                border: "none",
+                borderRadius: 6,
+                fontFamily: "inherit",
+                fontSize: "0.68rem",
+                color: t.ink2,
+                cursor: "pointer",
+              }}
+            >
+              · {fmt(totalNoReceived)} with no received date
+            </button>
+          )}
         </div>
       </div>
     </div>

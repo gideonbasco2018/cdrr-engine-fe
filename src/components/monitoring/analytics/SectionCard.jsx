@@ -8,9 +8,11 @@ export function SectionCard({
   ui,
   darkMode,
   action,
+  tourId, // optional: lit up by the "How this page works" tour (../tour)
 }) {
   return (
     <div
+      data-tour={tourId}
       style={{
         background: neuCardBg(darkMode),
         borderRadius: 16,

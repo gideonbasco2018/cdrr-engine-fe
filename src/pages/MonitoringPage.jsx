@@ -17,6 +17,8 @@ import TeamOverviewView from "../components/monitoring/teamOverview/TeamOverview
 import InProgressByYearView from "../components/monitoring/teamOverview/InProgressByYearView";
 import ReleasedPerWeekView from "../components/monitoring/releasedPerWeek/ReleasedPerWeekView";
 import GMPMonitoringAnalyticsView from "../components/gmp/dashboard/GMPMonitoringAnalyticsView";
+import { TourButton } from "../components/tour/TourButton";
+import { MONITORING_TOURS } from "../components/tour/steps/monitoring";
 import PriorityMedsView from "../components/monitoring/priorityMeds/PriorityMedsView";
 import ClidpEservicesView from "../components/monitoring/clidpEservices/ClidpEservicesView";
 import EvaluatorAppTypesView from "../components/monitoring/evaluatorAppTypes/EvaluatorAppTypesView";
@@ -1845,6 +1847,15 @@ function MonitoringPage({ darkMode }) {
                 ))}
               </div>
             )}
+
+            {/* "How this page works": the tour of the open tab (hidden for
+                tabs that don't have one yet) */}
+            <TourButton
+              steps={MONITORING_TOURS[activeNav]}
+              name={activeNav}
+              label={navItems.find((n) => n.key === activeNav)?.label}
+              darkMode={darkMode}
+            />
 
             {renderContent(activeNav, {
               ui,
