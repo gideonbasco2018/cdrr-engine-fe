@@ -10,10 +10,12 @@ export const gmpCardShadow = (darkMode) =>
 
 export const isDarkUI = (ui) => ui.cardBg !== "#ffffff";
 
-export function GMPSectionCard({ title, subtitle, icon, children, ui, action, darkMode }) {
+// tourId (optional): lit up by the Monitoring "How this page works" tour
+export function GMPSectionCard({ title, subtitle, icon, children, ui, action, darkMode, tourId }) {
   darkMode = darkMode ?? isDarkUI(ui);
   return (
     <div
+      data-tour={tourId}
       className="gmp-card"
       style={{
         background: ui.cardBg,

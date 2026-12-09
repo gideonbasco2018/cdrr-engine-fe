@@ -141,7 +141,7 @@ export default function ApplicationMonitoringTable({ ui, darkMode }) {
     <div>
       {/* Filters */}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12, justifyContent: "space-between" }}>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", flex: "1 1 auto" }}>
+        <div data-tour="fgmp-app-filters" style={{ display: "flex", gap: 8, flexWrap: "wrap", flex: "1 1 auto" }}>
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -161,7 +161,7 @@ export default function ApplicationMonitoringTable({ ui, darkMode }) {
             ))}
           </select>
         </div>
-        <div style={{ display: "inline-flex", border: `1px solid ${ui.cardBorder}`, borderRadius: 8, overflow: "hidden", flexShrink: 0 }}>
+        <div data-tour="fgmp-app-view" style={{ display: "inline-flex", border: `1px solid ${ui.cardBorder}`, borderRadius: 8, overflow: "hidden", flexShrink: 0 }}>
           {[{ key: "table", label: "Table" }, { key: "plot", label: "Plot" }].map((opt) => (
             <button
               key={opt.key}

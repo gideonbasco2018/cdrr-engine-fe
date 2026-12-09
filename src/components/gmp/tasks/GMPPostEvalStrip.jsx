@@ -312,6 +312,7 @@ export default function GMPPostEvalStrip({
 
   return (
     <div
+      data-tour="gt-posteval"
       style={{
         display: "flex",
         alignItems: "center",

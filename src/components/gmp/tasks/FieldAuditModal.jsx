@@ -73,12 +73,13 @@ function SessionEntry({ changes, isFirst, isLast, colors, darkMode }) {
       </div>
 
       {/* Card */}
-      <div style={{
+      <div data-tour="fa-card" style={{
         flex: 1, marginBottom: isLast ? 0 : 14, borderRadius: 12, overflow: "hidden",
         background: colors.cardBg, border: `1px solid ${colors.cardBorder}`,
         boxShadow: darkMode ? "none" : "0 1px 2px rgba(0,0,0,0.04), 0 1px 6px rgba(0,0,0,0.04)",
       }}>
         <button
+          data-tour="fa-toggle"
           onClick={() => setExpanded((v) => !v)}
           style={{
             width: "100%", padding: "10px 14px", cursor: "pointer",
@@ -116,7 +117,7 @@ function SessionEntry({ changes, isFirst, isLast, colors, darkMode }) {
         {expanded && (
           <div style={{ padding: "2px 10px 10px", display: "flex", flexDirection: "column", gap: 4 }}>
             {changes.map((c) => (
-              <div key={c.id} style={{
+              <div key={c.id} data-tour="fa-change" style={{
                 padding: "8px 10px", borderRadius: 8,
                 background: darkMode ? "rgba(255,255,255,0.03)" : "rgba(15,23,42,0.025)",
                 display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: "3px 8px",
@@ -192,7 +193,7 @@ export default function FieldAuditModal({ record, onClose, colors, darkMode }) {
           animation: "gmpModalIn 0.28s cubic-bezier(0.34,1.56,0.64,1) forwards",
         }}>
         {/* Header */}
-        <div style={{
+        <div data-tour="fa-header" style={{
           padding: "16px 20px", borderBottom: `1px solid ${colors.cardBorder}`,
           display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0,
         }}>
@@ -264,7 +265,7 @@ export default function FieldAuditModal({ record, onClose, colors, darkMode }) {
           padding: "12px 20px", borderTop: `1px solid ${colors.cardBorder}`,
           display: "flex", alignItems: "center", justifyContent: "flex-end", flexShrink: 0,
         }}>
-          <button onClick={onClose}
+          <button data-tour="fa-close" onClick={onClose}
             style={{
               padding: "7px 20px", fontSize: "0.78rem", fontWeight: 600, fontFamily: FONT,
               borderRadius: 8, border: `1px solid ${colors.cardBorder}`,

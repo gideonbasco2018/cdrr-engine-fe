@@ -17,6 +17,8 @@ export default function MonthSummaryModal({
   userId,
   role,
   sources, // "cpr", "fgmp" or "cpr,fgmp"
+  docTypes, // no person only (Analytics tab): "CPR|LOD", or nothing = all
+  entryTypes, // no person only (Analytics tab): "ORIGINAL|APPEAL", or nothing = all
   personName,
   darkMode,
   blocked, // a list of applications is open on top: leave Esc to it
@@ -40,6 +42,8 @@ export default function MonthSummaryModal({
       month: period.key,
       role,
       sources,
+      doc_types: docTypes || undefined,
+      entry_types: entryTypes || undefined,
     })
       .then((res) => !cancelled && setData(res))
       .catch((err) => {
@@ -49,7 +53,7 @@ export default function MonthSummaryModal({
     return () => {
       cancelled = true;
     };
-  }, [year, period.key, userId, role, sources]);
+  }, [year, period.key, userId, role, sources, docTypes, entryTypes]);
 
   const close = () => {
     if (closing) return;
@@ -87,7 +91,6 @@ export default function MonthSummaryModal({
         type="button"
         disabled={!clickable}
         onClick={onClick}
-        title={clickable ? "Show these applications" : undefined}
         onMouseEnter={(e) =>
           clickable && (e.currentTarget.style.boxShadow = `0 0 0 3px ${c.soft}`)
         }
@@ -155,7 +158,6 @@ export default function MonthSummaryModal({
                 key={i.key ?? i.name}
                 type="button"
                 onClick={() => onPick(i)}
-                title="Show these applications"
                 onMouseEnter={(e) => (e.currentTarget.style.background = t.rowHover)}
                 onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
                 style={{

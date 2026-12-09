@@ -341,6 +341,7 @@ function BacklogProjectionView({ ui, darkMode }) {
       )}
 
       <div
+        data-tour="bp-settings"
         style={{
           ...card,
           display: "flex",
@@ -350,7 +351,7 @@ function BacklogProjectionView({ ui, darkMode }) {
         }}
       >
         {fields.map(([key, text, props]) => (
-          <div key={key}>
+          <div key={key} data-tour={`bp-field-${key}`}>
             <label style={label}>{text}</label>
             <input
               {...props}
@@ -360,7 +361,7 @@ function BacklogProjectionView({ ui, darkMode }) {
             />
           </div>
         ))}
-        <div>
+        <div data-tour="bp-field-hireMonth">
           <label style={label}>New staff start</label>
           <input
             type="month"
@@ -370,7 +371,7 @@ function BacklogProjectionView({ ui, darkMode }) {
             style={input}
           />
         </div>
-        <div>
+        <div data-tour="bp-field-window">
           <label style={label}>Average based on</label>
           <select
             value={settings.windowSize}
@@ -383,6 +384,7 @@ function BacklogProjectionView({ ui, darkMode }) {
           </select>
         </div>
         <button
+          data-tour="bp-export"
           onClick={handleExport}
           disabled={!ready || refreshing}
           style={{
@@ -401,7 +403,7 @@ function BacklogProjectionView({ ui, darkMode }) {
         </button>
       </div>
 
-      <details style={card}>
+      <details data-tour="bp-entry-types" style={card}>
         <summary style={{ ...title, marginBottom: 0, cursor: "pointer" }}>
           Entry types:{" "}
           {excludedLabels.length
@@ -443,7 +445,7 @@ function BacklogProjectionView({ ui, darkMode }) {
         </p>
       ) : (
         <>
-          <p style={{ fontSize: "0.8rem", color: ui.textSub }}>
+          <p data-tour="bp-baseline" style={{ fontSize: "0.8rem", color: ui.textSub }}>
             Current In Progress (backlog):{" "}
             <b>{baseline.backlog.toLocaleString()}</b>. Average of last{" "}
             {baseline.months} months:{" "}
@@ -459,7 +461,7 @@ function BacklogProjectionView({ ui, darkMode }) {
             </div>
           )}
 
-          <div style={{ ...card, overflowX: "auto" }}>
+          <div data-tour="bp-scenarios" style={{ ...card, overflowX: "auto" }}>
             <div style={title}>Scenarios</div>
             <table style={{ width: "100%", borderCollapse: "collapse" }}>
               <thead>
@@ -520,7 +522,7 @@ function BacklogProjectionView({ ui, darkMode }) {
             </table>
           </div>
 
-          <div style={card}>
+          <div data-tour="bp-chart" style={card}>
             <div style={title}>Projected backlog (up to 5 years)</div>
             <ProjectionChart
               ui={ui}
@@ -530,7 +532,7 @@ function BacklogProjectionView({ ui, darkMode }) {
             />
           </div>
 
-          <div style={card}>
+          <div data-tour="bp-targets" style={card}>
             <div style={title}>Added staff needed to reach the target</div>
             <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
               {targets.map((t) => (

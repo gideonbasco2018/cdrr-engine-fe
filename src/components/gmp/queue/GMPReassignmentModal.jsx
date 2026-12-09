@@ -196,7 +196,7 @@ export default function GMPReassignmentModal({ record, onClose, onSuccess, color
         width: "100%", maxWidth: 500, maxHeight: "90vh", display: "flex", flexDirection: "column",
         overflow: "hidden", boxShadow: "0 20px 60px rgba(0,0,0,0.4)",
       }}>
-        <div style={{
+        <div data-tour="ra-header" style={{
           padding: "1.1rem 1.4rem", background: "linear-gradient(135deg,#7c3aed,#6d28d9)",
           display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0,
         }}>
@@ -232,7 +232,7 @@ export default function GMPReassignmentModal({ record, onClose, onSuccess, color
             </div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-              <div style={{
+              <div data-tour="ra-current" style={{
                 padding: "0.75rem 1rem", background: darkMode ? "#1a1a1a" : "#f8f8f8",
                 borderRadius: 8, border: `1px solid ${colors.cardBorder}`,
                 display: "flex", gap: "1.5rem", flexWrap: "wrap",
@@ -251,7 +251,7 @@ export default function GMPReassignmentModal({ record, onClose, onSuccess, color
                 </div>
               </div>
 
-              <div>
+              <div data-tour="ra-user">
                 <label style={labelStyle}>Assign To (same level) *</label>
                 {loadingStep || loadingUsers ? (
                   <div style={{ ...inputStyle, color: colors.textTertiary }}>Loading…</div>
@@ -269,7 +269,7 @@ export default function GMPReassignmentModal({ record, onClose, onSuccess, color
                 )}
               </div>
 
-              <div>
+              <div data-tour="ra-reason">
                 <label style={labelStyle}>Reason for Re-assignment *</label>
                 <select value={reason} onChange={(e) => setReason(e.target.value)} style={inputStyle}>
                   <option value="">— Select reason —</option>
@@ -277,7 +277,7 @@ export default function GMPReassignmentModal({ record, onClose, onSuccess, color
                 </select>
               </div>
 
-              <div>
+              <div data-tour="ra-remarks">
                 <label style={labelStyle}>Additional Remarks</label>
                 <textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} rows={3}
                   placeholder="Optional remarks..." style={{ ...inputStyle, resize: "vertical" }} />
@@ -290,11 +290,11 @@ export default function GMPReassignmentModal({ record, onClose, onSuccess, color
               )}
 
               <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
-                <button onClick={onClose} style={{
+                <button data-tour="ra-cancel" onClick={onClose} style={{
                   padding: "0.6rem 1.2rem", background: "transparent", border: `1px solid ${colors.cardBorder}`,
                   borderRadius: 8, color: colors.textPrimary, fontSize: "0.82rem", cursor: "pointer",
                 }}>Cancel</button>
-                <button onClick={handleSubmit} disabled={!isComplete || submitting} style={{
+                <button data-tour="ra-submit" onClick={handleSubmit} disabled={!isComplete || submitting} style={{
                   padding: "0.6rem 1.4rem", background: !isComplete ? "#555" : "linear-gradient(135deg,#7c3aed,#6d28d9)",
                   border: "none", borderRadius: 8, color: "#fff", fontSize: "0.82rem", fontWeight: 600,
                   cursor: !isComplete ? "not-allowed" : "pointer", opacity: !isComplete ? 0.6 : 1,

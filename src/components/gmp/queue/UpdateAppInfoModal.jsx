@@ -328,7 +328,7 @@ export default function UpdateAppInfoModal({ record, onClose, onSaved, colors, d
         boxShadow: "0 24px 70px rgba(0,0,0,0.4)",
       }}>
         {/* Header — mirrors GMPApplicationInfoModal.jsx exactly */}
-        <div style={{
+        <div data-tour="ua-header" style={{
           padding: "14px 20px", flexShrink: 0,
           borderBottom: `1px solid ${colors.cardBorder}`,
           display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12,
@@ -400,7 +400,7 @@ export default function UpdateAppInfoModal({ record, onClose, onSaved, colors, d
                   identifying, not editable here; a "Mode: Editing" tile
                   replaces the read-only view's Status/Aging pills so nothing
                   shown here goes stale while you type. */}
-              <div style={{
+              <div data-tour="ua-mode" style={{
                 padding: "0.75rem 0.9rem", background: darkMode ? "rgba(255,255,255,0.02)" : colors.inputBg,
                 border: `1px solid ${colors.cardBorder}`, borderRadius: 8,
                 display: "flex", alignItems: "center", gap: "2rem", flexWrap: "wrap", marginBottom: 16,
@@ -426,10 +426,10 @@ export default function UpdateAppInfoModal({ record, onClose, onSaved, colors, d
               </div>
 
               <div className="uaim-two-col">
-                <div className="uaim-col-left">
+                <div className="uaim-col-left" data-tour="ua-left">
                   {FIELD_MAP.filter((g) => LEFT_GROUPS.includes(g.group)).map(renderGroup)}
                 </div>
-                <div className="uaim-col-right">
+                <div className="uaim-col-right" data-tour="ua-right">
                   {FIELD_MAP.filter((g) => RIGHT_GROUPS.includes(g.group)).map(renderGroup)}
                 </div>
               </div>
@@ -452,7 +452,7 @@ export default function UpdateAppInfoModal({ record, onClose, onSaved, colors, d
           display: "flex", justifyContent: "flex-end", gap: 8, flexShrink: 0,
           background: colors.cardBg,
         }}>
-          <button onClick={reviewing ? handleBackToEdit : onClose} disabled={saving} style={{
+          <button data-tour="ua-close" onClick={reviewing ? handleBackToEdit : onClose} disabled={saving} style={{
             padding: "7px 20px", fontSize: "0.78rem", fontWeight: 600, fontFamily: FONT,
             borderRadius: 8, border: `1px solid ${colors.cardBorder}`,
             background: "transparent", color: colors.textPrimary, cursor: "pointer",
@@ -465,7 +465,7 @@ export default function UpdateAppInfoModal({ record, onClose, onSaved, colors, d
             // separate "No changes to save" message needed.
             const isDisabled = saving || (!reviewing && !hasChanges);
             return (
-              <button onClick={reviewing ? handleConfirmSave : handleReview} disabled={isDisabled} style={{
+              <button data-tour="ua-review" onClick={reviewing ? handleConfirmSave : handleReview} disabled={isDisabled} style={{
                 padding: "7px 22px", fontSize: "0.78rem", fontWeight: 700, fontFamily: FONT,
                 borderRadius: 8, border: "none",
                 background: isDisabled ? (darkMode ? "#2a2b2c" : "#e2e8f0") : ACCENT,

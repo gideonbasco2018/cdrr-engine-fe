@@ -44,7 +44,7 @@ const TABS = [
 // tab in the same Monitoring nav, so its top row reads as the same control.
 function TabSwitch({ active, onChange, ui }) {
   return (
-    <div style={{ display: "flex", gap: 6 }}>
+    <div data-tour="fgmp-tabs" style={{ display: "flex", gap: 6 }}>
       {TABS.map((t) => (
         <button
           key={t.id}
@@ -197,6 +197,7 @@ export default function GMPMonitoringAnalyticsView({ ui, darkMode }) {
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <button
+            data-tour="fgmp-export"
             type="button" onClick={() => setExportOpen(true)} disabled={loading}
             title="Choose what to include, then download a PDF"
             style={{ padding: "6px 14px", borderRadius: 7, border: `1px solid ${ui.cardBorder}`, background: "transparent", color: ui.textSub, fontSize: "0.82rem", fontWeight: 600, fontFamily: FONT, cursor: loading ? "not-allowed" : "pointer", opacity: loading ? 0.5 : 1 }}
@@ -212,7 +213,7 @@ export default function GMPMonitoringAnalyticsView({ ui, darkMode }) {
         marginBottom: 20, paddingBottom: 12, borderBottom: `1px solid ${ui.cardBorder}`,
         display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between",
       }}>
-        <div style={{ display: "flex", gap: 20, flexWrap: "wrap", alignItems: "center" }}>
+        <div data-tour="fgmp-filters" style={{ display: "flex", gap: 20, flexWrap: "wrap", alignItems: "center" }}>
           <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span style={labelStyle}>Year</span>
             <select value={year} onChange={(e) => { setYear(e.target.value); setMonth("All"); }} style={selectStyle(ui)}>
@@ -227,7 +228,7 @@ export default function GMPMonitoringAnalyticsView({ ui, darkMode }) {
           </label>
         </div>
         {activeTab === "monitoring" && (
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <div data-tour="fgmp-countby" style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span style={labelStyle}>Count by</span>
             <KpiViewToggle value={kpiView} onChange={setKpiView} ui={ui} />
           </div>

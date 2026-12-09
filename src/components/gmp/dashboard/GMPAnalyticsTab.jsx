@@ -24,6 +24,7 @@ export default function GMPAnalyticsTab({
       {/* ── Manufacturer countries ── */}
       <FadeSlideIn delay={60} style={{ marginBottom: 28 }}>
         <GMPSectionCard
+          tourId="fgmp-countries"
           title="By manufacturer country"
           subtitle="Every country, parsed from the manufacturer address — green dot = current PIC/S member"
           ui={ui}
@@ -35,10 +36,13 @@ export default function GMPAnalyticsTab({
       {/* ── Trend ── */}
       <SectionHeading index={1} title="Applications over time" subtitle="Received, released, in progress & disapproved — hover for values, click a name to hide a line" ui={ui} />
       <FadeSlideIn delay={80} style={{ marginBottom: 16 }}>
-        <GMPTrendOverview ui={ui} darkMode={darkMode} years={years} pageYear={year} pageMonth={month} />
+        <div data-tour="fgmp-trend">
+          <GMPTrendOverview ui={ui} darkMode={darkMode} years={years} pageYear={year} pageMonth={month} />
+        </div>
       </FadeSlideIn>
       <FadeSlideIn delay={100} style={{ marginBottom: 16 }}>
         <GMPSectionCard
+          tourId="fgmp-monthly"
           title="Month by month"
           subtitle={year === "All" ? "Every month on record — change the Year filter to focus on one year" : `Each month of ${year}`}
           ui={ui}
@@ -51,7 +55,7 @@ export default function GMPAnalyticsTab({
       <div style={{ marginTop: 28 }}>
         <SectionHeading index={2} title="Breakdowns" subtitle="Volume sliced by category, geography and type" ui={ui} />
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 16, marginBottom: 16 }}>
+      <div data-tour="fgmp-breakdowns" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 16, marginBottom: 16 }}>
         <FadeSlideIn delay={100}>
           <GMPSectionCard title="By establishment category" ui={ui}>
             {loading ? <SkeletonBox height={160} ui={ui} /> : <BreakdownBarChart items={category?.by_est_category ?? []} ui={ui} darkMode={darkMode} emptyLabel="No category data" singleColor="#2f6fed" />}
@@ -86,7 +90,7 @@ export default function GMPAnalyticsTab({
         <SectionHeading index={3} title="NOD count distribution" subtitle="Number of deficiency notices per record" ui={ui} />
       </div>
       <FadeSlideIn delay={240} style={{ marginBottom: 16 }}>
-        <GMPSectionCard title="Distribution" ui={ui}>
+        <GMPSectionCard tourId="fgmp-nod-dist" title="Distribution" ui={ui}>
           {loading ? <SkeletonBox height={160} ui={ui} /> : (
             <BreakdownBarChart items={(nod?.distribution ?? []).map((d) => ({ name: d.label, count: d.count }))} singleColor="#b9740f" ui={ui} darkMode={darkMode} emptyLabel="No NOD data" limit={8} />
           )}
@@ -99,6 +103,7 @@ export default function GMPAnalyticsTab({
       </div>
       <FadeSlideIn delay={240} style={{ marginBottom: 16 }}>
         <GMPSectionCard
+          tourId="fgmp-completeness"
           title="Data completeness"
           subtitle="How complete the Date Received, Released Date and Type of Issuance fields are — click a red number to see the records"
           ui={ui}
@@ -107,7 +112,7 @@ export default function GMPAnalyticsTab({
         </GMPSectionCard>
       </FadeSlideIn>
       <FadeSlideIn delay={280}>
-        <GMPSectionCard title="Workflow step timing" subtitle="Average working days spent per step, Decking → OD Releasing — weekends not counted" ui={ui}>
+        <GMPSectionCard tourId="fgmp-step-timing" title="Workflow step timing" subtitle="Average working days spent per step, Decking → OD Releasing — weekends not counted" ui={ui}>
           <StepTimingChart data={stepTiming} darkMode={darkMode} ui={ui} loading={loading} />
         </GMPSectionCard>
       </FadeSlideIn>

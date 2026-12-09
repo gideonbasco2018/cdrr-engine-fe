@@ -712,6 +712,7 @@ function DoctrackModal({ record, onClose, colors }) {
       >
         {/* Header */}
         <div
+          data-tour="dt-header"
           style={{
             padding: "1.5rem 2rem",
             borderBottom: `1px solid ${colors.cardBorder}`,
@@ -748,6 +749,7 @@ function DoctrackModal({ record, onClose, colors }) {
           >
             {!loading && !error && documentData && (
               <button
+                data-tour="dt-pdf"
                 onClick={handleDownloadPDF}
                 disabled={!pdfReady}
                 style={{
@@ -794,6 +796,7 @@ function DoctrackModal({ record, onClose, colors }) {
               </button>
             )}
             <button
+              data-tour="dt-close"
               onClick={onClose}
               style={{
                 background: "transparent",
@@ -874,6 +877,7 @@ function DoctrackModal({ record, onClose, colors }) {
             >
               {/* Left */}
               <div
+                data-tour="dt-info"
                 style={{
                   display: "flex",
                   flexDirection: "column",
@@ -1023,6 +1027,7 @@ function DoctrackModal({ record, onClose, colors }) {
               </div>
               {/* Right */}
               <div
+                data-tour="dt-timeline"
                 style={{
                   display: "flex",
                   flexDirection: "column",
