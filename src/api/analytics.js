@@ -247,6 +247,11 @@ export const getAnalyticsInProgressDailyReduction = async (params = {}) => {
     return res.data;
 };
 
+export const getAnalyticsInProgressDaySummary = async (params = {}) => {
+    const res = await API.get("/analytics/in-progress-as-of/day", { params });
+    return res.data;
+};
+
 export const getAnalyticsCurrentUsers = async (params = {}) => {
     const res = await API.get("/analytics/current-users", {
         params,
