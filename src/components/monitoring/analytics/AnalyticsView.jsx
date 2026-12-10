@@ -27,6 +27,9 @@ import {
   getAnalyticsCountryRecords,
   getAnalyticsInProgressAsOf,
   getAnalyticsCurrentUsers,
+  getAnalyticsReleaseTimeline,
+  getAnalyticsReleaseOrigin,
+  getAnalyticsEntryTypes,
 } from "../../../api/analytics.js";
 
 import DoctrackModal from "../../reports/actions/DoctrackModal.jsx";
@@ -124,6 +127,7 @@ const DOC_ORDER = ["CERT", "CPR", "GLE", "LOD"];
 const RECORDS_PAGE_SIZE = 50;
 
 const NONE_KEY = "__NONE__";
+const DEFAULT_ENTRY = [NONE_KEY, "ORIGINAL"]; // No Entry Type + Original
 
 const NO_DATE = "No Date";
 const yearKey = (y) => (y === NO_DATE ? "nodate" : Number(y));
@@ -1419,7 +1423,10 @@ function InProgressCompare({ year, ui, darkMode }) {
   };
 
   return (
-    <div data-tour="rm-asof" style={{ padding: "10px 18px", borderBottom: `1px solid ${line}` }}>
+    <div
+      data-tour="rm-asof"
+      style={{ padding: "10px 18px", borderBottom: `1px solid ${line}` }}
+    >
       <div
         style={{
           display: "flex",
@@ -1519,6 +1526,762 @@ function InProgressCompare({ year, ui, darkMode }) {
   );
 }
 
+// ── Release timeline: of the apps received in a year, when were they released ──
+function ReleaseTimelinePanel({
+  year,
+  entryTypes,
+  appTypes,
+  docType,
+  reloadKey,
+  relFrom,
+  relTo,
+  onPick,
+  ui,
+  darkMode,
+}) {
+  const [mode, setMode] = useState("year"); // year | month
+  const [selYear, setSelYear] = useState(null);
+  const [years, setYears] = useState([]);
+  const [res, setRes] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const line = darkMode ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.12)";
+  const GREEN = "#36a420";
+  const pad2 = (n) => String(n).padStart(2, "0");
+
+  useEffect(() => {
+    if (mode === "month" && !selYear) return;
+    let cancelled = false;
+    setLoading(true);
+    getAnalyticsReleaseTimeline({
+      year,
+      group_by: mode,
+      bucket_year: mode === "month" ? selYear : undefined,
+      entry_types: entryTypes,
+      app_types: appTypes,
+      doc_type: docType,
+    })
+      .then((r) => {
+        if (cancelled) return;
+        setRes(r);
+        if (mode === "year") setYears((r.data ?? []).map((d) => d.key));
+      })
+      .catch((err) => {
+        console.error("Release timeline error:", err);
+        if (!cancelled) setRes(null);
+      })
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [year, mode, selYear, entryTypes, appTypes, docType, reloadKey]);
+
+  const switchMode = (m) => {
+    setMode(m);
+    if (m === "month" && !selYear)
+      setSelYear(years.includes(year) ? year : (years[0] ?? year));
+  };
+
+  const range = (key) => {
+    if (mode === "year") return [`${key}-01-01`, `${key}-12-31`];
+    const last = new Date(selYear, key, 0).getDate();
+    return [
+      `${selYear}-${pad2(key)}-01`,
+      `${selYear}-${pad2(key)}-${pad2(last)}`,
+    ];
+  };
+
+  const received = res?.received ?? 0;
+  const released = res?.released ?? 0;
+  const inProgress = res?.in_progress ?? 0;
+  const rate = received > 0 ? (released / received) * 100 : 0;
+  const data = res?.data ?? [];
+  const max = Math.max(...data.map((d) => d.count), 1);
+  let run = 0;
+  const rows = data.map((d) => {
+    run += d.count;
+    return {
+      ...d,
+      pctOfReceived: received > 0 ? (d.count / received) * 100 : 0,
+      cumPct: received > 0 ? (run / received) * 100 : 0,
+    };
+  });
+  const BAR = 120;
+
+  const seg = (active) => ({
+    padding: "4px 10px",
+    fontSize: "0.68rem",
+    fontWeight: active ? 700 : 500,
+    borderRadius: 8,
+    border: "none",
+    background: neuCardBg(darkMode),
+    color: active ? FB : ui.textMuted,
+    cursor: "pointer",
+    fontFamily: font,
+    boxShadow: active ? neuShadow(darkMode, false) : "none",
+  });
+  const title = {
+    fontSize: "0.7rem",
+    fontWeight: 700,
+    textTransform: "uppercase",
+    letterSpacing: "0.06em",
+    color: ui.textMuted,
+  };
+
+  const pick = (d) => {
+    if (d.count <= 0) return;
+    const [a, b] = range(d.key);
+    onPick(a, b, relFrom === a && relTo === b);
+  };
+
+  return (
+    <div
+      style={{
+        width: 340,
+        flexShrink: 0,
+        borderLeft: `1px solid ${line}`,
+        display: "flex",
+        flexDirection: "column",
+        gap: 12,
+        padding: 16,
+        overflowY: "auto",
+        fontFamily: font,
+      }}
+    >
+      <div>
+        <div style={title}>🚀 Release Timeline · Received {year}</div>
+        <div style={{ fontSize: "0.68rem", color: ui.textMuted, marginTop: 2 }}>
+          When the applications received in {year} were released. Click a bar or
+          row to filter the table.
+        </div>
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+        {[
+          { label: "Received", value: received, color: FB },
+          { label: "Released", value: released, color: GREEN },
+          { label: "In Progress", value: inProgress, color: "#f59e0b" },
+          {
+            label: "Release rate",
+            value: `${rate.toFixed(1)}%`,
+            color: GREEN,
+          },
+        ].map((t) => (
+          <div
+            key={t.label}
+            style={{
+              padding: "8px 10px",
+              borderRadius: 10,
+              background: neuCardBg(darkMode),
+              boxShadow: neuShadow(darkMode),
+            }}
+          >
+            <div
+              style={{
+                fontSize: "0.58rem",
+                fontWeight: 700,
+                textTransform: "uppercase",
+                letterSpacing: "0.05em",
+                color: ui.textMuted,
+              }}
+            >
+              {t.label}
+            </div>
+            <div
+              style={{ fontSize: "0.95rem", fontWeight: 800, color: t.color }}
+            >
+              {typeof t.value === "number" ? t.value.toLocaleString() : t.value}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <div
+          style={{
+            display: "flex",
+            background: neuCardBg(darkMode),
+            borderRadius: 10,
+            padding: 3,
+            gap: 2,
+            boxShadow: neuShadow(darkMode, false),
+          }}
+        >
+          <button
+            style={seg(mode === "year")}
+            onClick={() => switchMode("year")}
+          >
+            Per Year
+          </button>
+          <button
+            style={seg(mode === "month")}
+            onClick={() => switchMode("month")}
+          >
+            Per Month
+          </button>
+        </div>
+        {mode === "month" && (
+          <select
+            value={selYear ?? ""}
+            onChange={(e) => setSelYear(Number(e.target.value))}
+            style={{
+              background: neuCardBg(darkMode),
+              border: `1px solid ${line}`,
+              borderRadius: 8,
+              padding: "4px 8px",
+              fontSize: "0.72rem",
+              color: ui.textPrimary,
+              outline: "none",
+              fontFamily: font,
+              colorScheme: darkMode ? "dark" : "light",
+            }}
+          >
+            {years.map((y) => (
+              <option key={y} value={y}>
+                Released in {y}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+
+      <div style={{ opacity: loading ? 0.45 : 1, transition: "opacity 0.2s" }}>
+        {data.length === 0 || data.every((d) => d.count === 0) ? (
+          <div
+            style={{
+              textAlign: "center",
+              color: ui.textMuted,
+              fontSize: "0.8rem",
+              padding: "40px 0",
+            }}
+          >
+            {loading ? "Loading…" : "No released applications"}
+          </div>
+        ) : (
+          <>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "flex-end",
+                gap: mode === "year" ? 8 : 3,
+                height: BAR + 44,
+                borderBottom: `1px solid ${line}`,
+              }}
+            >
+              {rows.map((d) => {
+                const [a, b] = range(d.key);
+                const active = relFrom === a && relTo === b;
+                const dim = (relFrom || relTo) && !active;
+                const h = d.count > 0 ? Math.max((d.count / max) * BAR, 4) : 0;
+                return (
+                  <div
+                    key={d.key}
+                    onClick={() => pick(d)}
+                    title={`${d.label}: ${d.count.toLocaleString()} released (${d.pctOfReceived.toFixed(1)}% of received)`}
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      justifyContent: "flex-end",
+                      height: "100%",
+                      cursor: d.count > 0 ? "pointer" : "default",
+                      opacity: dim ? 0.35 : 1,
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontSize: "0.58rem",
+                        fontWeight: 700,
+                        color: active ? GREEN : ui.textMuted,
+                        marginBottom: 3,
+                      }}
+                    >
+                      {mode === "year" && d.count > 0
+                        ? d.count.toLocaleString()
+                        : ""}
+                    </span>
+                    <div
+                      style={{
+                        width: "100%",
+                        maxWidth: 44,
+                        height: h,
+                        borderRadius: "6px 6px 0 0",
+                        background: `linear-gradient(180deg, ${GREEN}, ${GREEN}aa)`,
+                        outline: active ? `2px solid ${GREEN}` : "none",
+                        outlineOffset: 1,
+                        transition: "height 0.3s ease",
+                      }}
+                    />
+                    <span
+                      style={{
+                        fontSize: "0.62rem",
+                        fontWeight: active ? 800 : 600,
+                        color: active ? GREEN : ui.textMuted,
+                        padding: "5px 0 4px",
+                      }}
+                    >
+                      {d.label}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Breakdown list */}
+            <div style={{ marginTop: 12 }}>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "1fr 60px 56px 56px",
+                  gap: 6,
+                  padding: "0 6px 4px",
+                  fontSize: "0.58rem",
+                  fontWeight: 700,
+                  textTransform: "uppercase",
+                  letterSpacing: "0.05em",
+                  color: ui.textMuted,
+                }}
+              >
+                <span>{mode === "year" ? "Released in" : "Month"}</span>
+                <span style={{ textAlign: "right" }}>Count</span>
+                <span style={{ textAlign: "right" }}>% Rec.</span>
+                <span style={{ textAlign: "right" }}>Cum.</span>
+              </div>
+              {rows
+                .filter((d) => d.count > 0)
+                .map((d) => {
+                  const [a, b] = range(d.key);
+                  const active = relFrom === a && relTo === b;
+                  return (
+                    <div
+                      key={d.key}
+                      onClick={() => pick(d)}
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "1fr 60px 56px 56px",
+                        gap: 6,
+                        padding: "5px 6px",
+                        marginBottom: 2,
+                        borderRadius: 6,
+                        cursor: "pointer",
+                        fontSize: "0.74rem",
+                        border: `1px solid ${active ? GREEN : "transparent"}`,
+                        background: active
+                          ? `${GREEN}18`
+                          : darkMode
+                            ? "rgba(255,255,255,0.03)"
+                            : "rgba(0,0,0,0.025)",
+                      }}
+                    >
+                      <b style={{ color: ui.textPrimary }}>
+                        {d.label}
+                        {mode === "month" ? ` ${selYear}` : ""}
+                      </b>
+                      <b style={{ color: GREEN, textAlign: "right" }}>
+                        {d.count.toLocaleString()}
+                      </b>
+                      <span style={{ color: ui.textMuted, textAlign: "right" }}>
+                        {d.pctOfReceived.toFixed(1)}%
+                      </span>
+                      <span style={{ color: ui.textMuted, textAlign: "right" }}>
+                        {d.cumPct.toFixed(1)}%
+                      </span>
+                    </div>
+                  );
+                })}
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  padding: "6px 6px 0",
+                  marginTop: 4,
+                  borderTop: `1px solid ${line}`,
+                  fontSize: "0.74rem",
+                  fontWeight: 800,
+                  color: GREEN,
+                }}
+              >
+                <span>
+                  {mode === "month"
+                    ? `Released in ${selYear}`
+                    : "Total released"}
+                </span>
+                <span>
+                  {rows.reduce((s, d) => s + d.count, 0).toLocaleString()}
+                </span>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Release origin: of the apps released in a year, when were they received ──
+function ReleaseOriginPanel({
+  year,
+  entryTypes,
+  appTypes,
+  docType,
+  reloadKey,
+  recFrom,
+  recTo,
+  relFrom,
+  relTo,
+  onPickReceived,
+  onPickReleased,
+  ui,
+  darkMode,
+}) {
+  const [view, setView] = useState("received_year"); // received_year | released_month
+  const [res, setRes] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const line = darkMode ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.12)";
+  const GREEN = "#36a420";
+  const pad2 = (n) => String(n).padStart(2, "0");
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    getAnalyticsReleaseOrigin({
+      year,
+      view,
+      entry_types: entryTypes,
+      app_types: appTypes,
+      doc_type: docType,
+    })
+      .then((r) => !cancelled && setRes(r))
+      .catch((err) => {
+        console.error("Release origin error:", err);
+        if (!cancelled) setRes(null);
+      })
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [year, view, entryTypes, appTypes, docType, reloadKey]);
+
+  const byYear = view === "received_year";
+  const range = (key) => {
+    if (byYear) return [`${key}-01-01`, `${key}-12-31`];
+    const last = new Date(year, key, 0).getDate();
+    return [`${year}-${pad2(key)}-01`, `${year}-${pad2(key)}-${pad2(last)}`];
+  };
+  const isActive = (key) => {
+    const [a, b] = range(key);
+    return byYear ? recFrom === a && recTo === b : relFrom === a && relTo === b;
+  };
+  const anyActive = byYear ? !!(recFrom || recTo) : !!(relFrom || relTo);
+
+  const released = res?.released ?? 0;
+  const sameYear = res?.same_year ?? 0;
+  const carried = res?.carried ?? 0;
+  const carriedPct = released > 0 ? (carried / released) * 100 : 0;
+  const data = res?.data ?? [];
+  const max = Math.max(...data.map((d) => d.count), 1);
+  let run = 0;
+  const rows = data.map((d) => {
+    run += d.count;
+    return {
+      ...d,
+      pct: released > 0 ? (d.count / released) * 100 : 0,
+      cum: released > 0 ? (run / released) * 100 : 0,
+    };
+  });
+  const BAR = 120;
+
+  const seg = (active) => ({
+    padding: "4px 10px",
+    fontSize: "0.68rem",
+    fontWeight: active ? 700 : 500,
+    borderRadius: 8,
+    border: "none",
+    background: neuCardBg(darkMode),
+    color: active ? FB : ui.textMuted,
+    cursor: "pointer",
+    fontFamily: font,
+    boxShadow: active ? neuShadow(darkMode, false) : "none",
+  });
+
+  const pick = (d) => {
+    if (d.count <= 0) return;
+    const [a, b] = range(d.key);
+    (byYear ? onPickReceived : onPickReleased)(a, b, isActive(d.key));
+  };
+
+  return (
+    <div
+      style={{
+        width: 340,
+        flexShrink: 0,
+        borderLeft: `1px solid ${line}`,
+        display: "flex",
+        flexDirection: "column",
+        gap: 12,
+        padding: 16,
+        overflowY: "auto",
+        fontFamily: font,
+      }}
+    >
+      <div>
+        <div
+          style={{
+            fontSize: "0.7rem",
+            fontWeight: 700,
+            textTransform: "uppercase",
+            letterSpacing: "0.06em",
+            color: ui.textMuted,
+          }}
+        >
+          🧭 Release Origin · Released {year}
+        </div>
+        <div style={{ fontSize: "0.68rem", color: ui.textMuted, marginTop: 2 }}>
+          {byYear
+            ? `When the applications released in ${year} were received.`
+            : `How many were released each month of ${year}.`}{" "}
+          Click a bar or row to filter the table.
+        </div>
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+        {[
+          { label: "Released", value: released, color: GREEN },
+          { label: `Received ${year}`, value: sameYear, color: FB },
+          { label: "Carried over", value: carried, color: "#f59e0b" },
+          {
+            label: "Carry-over %",
+            value: `${carriedPct.toFixed(1)}%`,
+            color: "#f59e0b",
+          },
+        ].map((t) => (
+          <div
+            key={t.label}
+            style={{
+              padding: "8px 10px",
+              borderRadius: 10,
+              background: neuCardBg(darkMode),
+              boxShadow: neuShadow(darkMode),
+            }}
+          >
+            <div
+              style={{
+                fontSize: "0.58rem",
+                fontWeight: 700,
+                textTransform: "uppercase",
+                letterSpacing: "0.05em",
+                color: ui.textMuted,
+              }}
+            >
+              {t.label}
+            </div>
+            <div
+              style={{ fontSize: "0.95rem", fontWeight: 800, color: t.color }}
+            >
+              {typeof t.value === "number" ? t.value.toLocaleString() : t.value}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div
+        style={{
+          display: "flex",
+          alignSelf: "flex-start",
+          background: neuCardBg(darkMode),
+          borderRadius: 10,
+          padding: 3,
+          gap: 2,
+          boxShadow: neuShadow(darkMode, false),
+        }}
+      >
+        <button style={seg(byYear)} onClick={() => setView("received_year")}>
+          By Received Year
+        </button>
+        <button style={seg(!byYear)} onClick={() => setView("released_month")}>
+          By Released Month
+        </button>
+      </div>
+
+      <div style={{ opacity: loading ? 0.45 : 1, transition: "opacity 0.2s" }}>
+        {rows.length === 0 || rows.every((d) => d.count === 0) ? (
+          <div
+            style={{
+              textAlign: "center",
+              color: ui.textMuted,
+              fontSize: "0.8rem",
+              padding: "40px 0",
+            }}
+          >
+            {loading ? "Loading…" : "No released applications"}
+          </div>
+        ) : (
+          <>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "flex-end",
+                gap: byYear ? 8 : 3,
+                height: BAR + 44,
+                borderBottom: `1px solid ${line}`,
+              }}
+            >
+              {rows.map((d) => {
+                const active = isActive(d.key);
+                const dim = anyActive && !active;
+                const h = d.count > 0 ? Math.max((d.count / max) * BAR, 4) : 0;
+                return (
+                  <div
+                    key={d.key}
+                    onClick={() => pick(d)}
+                    title={`${d.label}: ${d.count.toLocaleString()} (${d.pct.toFixed(1)}% of released)`}
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      justifyContent: "flex-end",
+                      height: "100%",
+                      cursor: d.count > 0 ? "pointer" : "default",
+                      opacity: dim ? 0.35 : 1,
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontSize: "0.58rem",
+                        fontWeight: 700,
+                        color: active ? GREEN : ui.textMuted,
+                        marginBottom: 3,
+                      }}
+                    >
+                      {byYear && d.count > 0 ? d.count.toLocaleString() : ""}
+                    </span>
+                    <div
+                      style={{
+                        width: "100%",
+                        maxWidth: 44,
+                        height: h,
+                        borderRadius: "6px 6px 0 0",
+                        background: `linear-gradient(180deg, ${GREEN}, ${GREEN}aa)`,
+                        outline: active ? `2px solid ${GREEN}` : "none",
+                        outlineOffset: 1,
+                        transition: "height 0.3s ease",
+                      }}
+                    />
+                    <span
+                      style={{
+                        fontSize: "0.62rem",
+                        fontWeight: active ? 800 : 600,
+                        color: active ? GREEN : ui.textMuted,
+                        padding: "5px 0 4px",
+                      }}
+                    >
+                      {d.label}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div style={{ marginTop: 12 }}>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "1fr 60px 56px 56px",
+                  gap: 6,
+                  padding: "0 6px 4px",
+                  fontSize: "0.58rem",
+                  fontWeight: 700,
+                  textTransform: "uppercase",
+                  letterSpacing: "0.05em",
+                  color: ui.textMuted,
+                }}
+              >
+                <span>{byYear ? "Received in" : "Released in"}</span>
+                <span style={{ textAlign: "right" }}>Count</span>
+                <span style={{ textAlign: "right" }}>% Rel.</span>
+                <span style={{ textAlign: "right" }}>Cum.</span>
+              </div>
+              {rows
+                .filter((d) => d.count > 0)
+                .map((d) => {
+                  const active = isActive(d.key);
+                  return (
+                    <div
+                      key={d.key}
+                      onClick={() => pick(d)}
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "1fr 60px 56px 56px",
+                        gap: 6,
+                        padding: "5px 6px",
+                        marginBottom: 2,
+                        borderRadius: 6,
+                        cursor: "pointer",
+                        fontSize: "0.74rem",
+                        border: `1px solid ${active ? GREEN : "transparent"}`,
+                        background: active
+                          ? `${GREEN}18`
+                          : darkMode
+                            ? "rgba(255,255,255,0.03)"
+                            : "rgba(0,0,0,0.025)",
+                      }}
+                    >
+                      <b style={{ color: ui.textPrimary }}>
+                        {d.label}
+                        {!byYear ? ` ${year}` : ""}
+                      </b>
+                      <b style={{ color: GREEN, textAlign: "right" }}>
+                        {d.count.toLocaleString()}
+                      </b>
+                      <span style={{ color: ui.textMuted, textAlign: "right" }}>
+                        {d.pct.toFixed(1)}%
+                      </span>
+                      <span style={{ color: ui.textMuted, textAlign: "right" }}>
+                        {d.cum.toFixed(1)}%
+                      </span>
+                    </div>
+                  );
+                })}
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  padding: "6px 6px 0",
+                  marginTop: 4,
+                  borderTop: `1px solid ${line}`,
+                  fontSize: "0.74rem",
+                  fontWeight: 800,
+                  color: GREEN,
+                }}
+              >
+                <span>Total</span>
+                <span>
+                  {rows.reduce((s, d) => s + d.count, 0).toLocaleString()}
+                </span>
+              </div>
+              {byYear && (res?.no_received ?? 0) > 0 && (
+                <div
+                  style={{
+                    fontSize: "0.68rem",
+                    color: ui.textMuted,
+                    marginTop: 6,
+                  }}
+                >
+                  ⚠ {res.no_received.toLocaleString()} released record(s) have
+                  no valid Date Received and are not in the list.
+                </div>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
   const [rows, setRows] = useState([]);
   const [total, setTotal] = useState(0);
@@ -1549,6 +2312,14 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
   const [currentUsers, setCurrentUsers] = useState({}); // db_id -> [{ step, user }]
   // ── By User panel ──
   const [showUsers, setShowUsers] = useState(target.kind === "in_progress");
+  // Release timeline: only for "Received Applications" of a year
+  const showRelease =
+    target.kind === "received" && typeof target.year === "number";
+  // Release origin: only for "Released in <year>" (by release date)
+  const showOrigin =
+    target.kind === "released" &&
+    basis === "released" &&
+    typeof target.year === "number";
   const [userRows, setUserRows] = useState({}); // user name -> [records]
   const [usersLoading, setUsersLoading] = useState(false);
   const [userFilter, setUserFilter] = useState(null);
@@ -1557,7 +2328,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
   const [stepFilter, setStepFilter] = useState(null); // step name (works with userFilter)
   const [stepOnly, setStepOnly] = useState(null); // step name, across ALL users
   // ── Entry type filter (multi-select) ──
-  const [entryFilter, setEntryFilter] = useState([]);
+  const [entryFilter, setEntryFilter] = useState(target.entryTypes ?? []);
   const [entryCounts, setEntryCounts] = useState([]);
   // ── Application type filter (multi-select) ──
   const [appFilter, setAppFilter] = useState([]);
@@ -2483,7 +3254,9 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
           }}
           style={{
             width:
-              hasTrend || showUsers ? "min(1560px, 100%)" : "min(1100px, 100%)",
+              hasTrend || showUsers || showRelease || showOrigin
+                ? "min(1560px, 100%)"
+                : "min(1100px, 100%)",
             maxHeight: "88vh",
             display: "flex",
             flexDirection: "column",
@@ -2957,7 +3730,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                           <th style={th}>Date Released</th>
                           {target.fastest && <th style={th}>Working Days</th>}
                           {target.summary && <th style={th}>Validity</th>}
-                                                 <th style={th}>Status</th>
+                          <th style={th}>Status</th>
                           <th style={th}>Application Type</th>
                           <th style={th}>Current User</th>
                           <th style={th}>Brand Name</th>
@@ -3026,7 +3799,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                             {target.summary && (
                               <td style={td}>{r.secpa_exp_date ?? "—"}</td>
                             )}
-                        
+
                             <td style={td}>
                               {r.app_status ? (
                                 <span
@@ -3045,7 +3818,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                                 "—"
                               )}
                             </td>
-                                                        <td style={td}>{r.app_type ?? "—"}</td>
+                            <td style={td}>{r.app_type ?? "—"}</td>
                             <td
                               style={{
                                 ...td,
@@ -3090,7 +3863,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                                 : "—"}
                             </td>
                             <td style={td}>{r.brand_name ?? "—"}</td>
-                                                       <td style={td}>{r.generic_name ?? "—"}</td>
+                            <td style={td}>{r.generic_name ?? "—"}</td>
                             <td style={td}>{r.type_doc_released ?? "—"}</td>
                             {target.quality && (
                               <td style={td}>
@@ -3186,6 +3959,51 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                 </div>
               </div>
             </div>
+
+            {showOrigin && (
+              <ReleaseOriginPanel
+                year={target.year}
+                entryTypes={entryParam}
+                appTypes={appParam}
+                docType={docFilter === "All" ? undefined : docFilter}
+                reloadKey={reloadKey}
+                recFrom={recFrom}
+                recTo={recTo}
+                relFrom={relFrom}
+                relTo={relTo}
+                onPickReceived={(a, b, isActive) => {
+                  setRecFrom(isActive ? "" : a);
+                  setRecTo(isActive ? "" : b);
+                  setPage(1);
+                }}
+                onPickReleased={(a, b, isActive) => {
+                  setRelFrom(isActive ? "" : a);
+                  setRelTo(isActive ? "" : b);
+                  setPage(1);
+                }}
+                ui={ui}
+                darkMode={darkMode}
+              />
+            )}
+            {showRelease && (
+              <ReleaseTimelinePanel
+                year={target.year}
+                entryTypes={entryParam}
+                appTypes={appParam}
+                docType={docFilter === "All" ? undefined : docFilter}
+                reloadKey={reloadKey}
+                relFrom={relFrom}
+                relTo={relTo}
+                onPick={(a, b, isActive) => {
+                  setRelFrom(isActive ? "" : a);
+                  setRelTo(isActive ? "" : b);
+                  setPage(1);
+                }}
+                ui={ui}
+                darkMode={darkMode}
+              />
+            )}
+
             {showUsers && (
               <div
                 data-tour="rm-users"
@@ -4375,7 +5193,6 @@ function LoadingRows({ rows = 5, height = 28, darkMode }) {
 }
 
 export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
-
   // Filtering is temporarily disabled: always show all data.
   const chartYear = "All";
   const chartMonth = "All";
@@ -4419,6 +5236,8 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
   const [rrYears, setRrYears] = useState(["2026"]); // [] = all years
   // Grouping used when more than one year is selected: "month" | "year"
   const [rrGroupBy, setRrGroupBy] = useState("month");
+  const [rrEntry, setRrEntry] = useState(DEFAULT_ENTRY); // No Entry Type + ORIGINAL
+  const rrEntryParam = rrEntry.length ? rrEntry.join("|") : undefined;
   // A single year is always shown by month
   const rrGroup = rrYears.length === 1 ? "month" : rrGroupBy;
   // single value for the old trend query (used by the PDF export)
@@ -4436,6 +5255,9 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
 
   // ── Year summary basis: "released" | "received" ──────────────
   const [yearBasis, setYearBasis] = useState("released");
+  const [yearEntry, setYearEntry] = useState(DEFAULT_ENTRY);
+  const [entryOptionsAll, setEntryOptionsAll] = useState([]);
+  const yearEntryParam = yearEntry.length ? yearEntry.join("|") : undefined;
   const [recordsTarget, setRecordsTarget] = useState(null); // { year, kind }
   const [showInProgress, setShowInProgress] = useState(false);
   const [showExportPdf, setShowExportPdf] = useState(false);
@@ -4483,7 +5305,10 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
 
     // 1)
     await run("kpi", async () => {
-      const sum = await getAnalyticsSummary(params);
+      const sum = await getAnalyticsSummary({
+        ...params,
+        entry_types: rrEntryParam,
+      });
       if (!stale()) setSummary(sum);
     });
     if (stale()) return;
@@ -4557,8 +5382,11 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
     setLoadingYear(true);
     try {
       const [yearSum, docType] = await Promise.all([
-        getAnalyticsYearSummary({ basis: yearBasis }),
-        getDocTypeReleased({ basis: yearBasis }),
+        getAnalyticsYearSummary({
+          basis: yearBasis,
+          entry_types: yearEntryParam,
+        }),
+        getDocTypeReleased({ basis: yearBasis, entry_types: yearEntryParam }),
       ]);
       setYearSummaryData(yearSum.data ?? []);
       setDocTypeData(docType ?? { doc_types: [], data: [] });
@@ -4567,7 +5395,7 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
     } finally {
       setLoadingYear(false);
     }
-  }, [yearBasis]);
+  }, [yearBasis, yearEntryParam]);
 
   const fetchTrend = useCallback(async () => {
     const id = ++trendRunId.current;
@@ -4598,6 +5426,7 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
         month: chartMonth,
         prescription: rxFilter,
         group_by: rrGroup,
+        entry_types: rrEntryParam,
       });
       if (id !== rrRunId.current) return;
       setRrData(res.data ?? []);
@@ -4607,15 +5436,38 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
     } finally {
       if (id === rrRunId.current) setLoadingRR(false);
     }
-  }, [rrYears, chartMonth, rxFilter, rrGroup]);
+  }, [rrYears, chartMonth, rxFilter, rrGroup, rrEntryParam]);
 
   useEffect(() => {
     fetchMain();
   }, [chartYear, chartMonth, rxFilter]);
 
+  // KPI tiles follow the chart's Entry Type filter (skip the first run: fetchMain does it)
+  const kpiFirst = useRef(true);
+  useEffect(() => {
+    if (kpiFirst.current) {
+      kpiFirst.current = false;
+      return;
+    }
+    getAnalyticsSummary({
+      year: chartYear,
+      month: chartMonth,
+      prescription: rxFilter,
+      entry_types: rrEntryParam,
+    })
+      .then(setSummary)
+      .catch((err) => console.error("KPI fetch error:", err));
+  }, [rrEntryParam]);
+
   useEffect(() => {
     fetchYearSummary();
-  }, [yearBasis]);
+  }, [fetchYearSummary]);
+
+  useEffect(() => {
+    getAnalyticsEntryTypes()
+      .then((r) => setEntryOptionsAll(r.data ?? []))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     fetchTrend();
@@ -4944,7 +5796,12 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
     borderTop: `2px solid ${darkMode ? "rgba(255,255,255,0.3)" : "rgba(0,0,0,0.35)"}`,
   };
   const openYearDocRecords = (year, docType) =>
-    setRecordsTarget({ year: yearKey(year), kind: "released", docType });
+    setRecordsTarget({
+      year: yearKey(year),
+      kind: "released",
+      docType,
+      entryTypes: yearEntry,
+    });
 
   const openQualityRecords = (year, issue) => {
     const labels = {
@@ -5112,6 +5969,7 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
       .join(" · ");
     setRecordsTarget({
       title: `${label} — ${scope}`,
+      entryTypes: rrEntry,
       summary: {
         year: chartYear,
         month: chartMonth,
@@ -5144,6 +6002,7 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
       : rrScope;
     setRecordsTarget({
       title: `${label} — ${when}`,
+      entryTypes: rrEntry,
       trendRecords: {
         years: ym ? [ym[1]] : rrYears,
         month: chartMonth,
@@ -5158,6 +6017,7 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
   const openBreakdownRecords = (slice) =>
     setRecordsTarget({
       title: `Received (${rrScope}) — ${slice.name}`,
+      entryTypes: rrEntry,
       trendRecords: {
         years: rrYears,
         month: chartMonth,
@@ -5279,68 +6139,68 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
                     />
                   </div>
                   <div data-tour="kpi-completed">
-                  <KpiTile
-                    icon="🏁"
-                    label="Completed"
-                    value={summary.completed}
-                    color="#0891b2"
-                    sub="With other application categories"
-                    darkMode={darkMode}
-                    ui={ui}
-                    delay={120}
-                    breakdown={[
-                      {
-                        title: "CPR Released",
-                        color: "#36a420",
-                        total: summary.cpr_completed,
-                        onClick: () =>
-                          openSummaryRecords("CPR Released", "cpr"),
-                        rows: [
-                          {
-                            label: "Valid CPR",
-                            value: summary.cpr_not_expired,
-                            color: "#36a420",
-                            onClick: () =>
-                              openSummaryRecords(
-                                "CPR — Not expired",
-                                "cpr",
-                                "not_expired",
-                              ),
-                          },
-                          {
-                            label: "Expired CPR",
-                            value: summary.cpr_expired,
-                            color: "#e87c13",
-                            onClick: () =>
-                              openSummaryRecords(
-                                "CPR — Expired",
-                                "cpr",
-                                "expired",
-                              ),
-                          },
-                          {
-                            label: "No expiry date",
-                            value: summary.cpr_no_expiry,
-                            color: ui.textMuted,
-                            show: summary.cpr_no_expiry > 0,
-                            onClick: () =>
-                              openSummaryRecords(
-                                "CPR — No expiry date",
-                                "cpr",
-                                "none",
-                              ),
-                          },
-                        ],
-                      },
-                      {
-                        title: "LOD Released",
-                        color: "#e02020",
-                        total: summary.lod_completed,
-                        onClick: () =>
-                          openSummaryRecords("LOD Released", "lod"),
-                      },
-                    ]}
-                  />
+                    <KpiTile
+                      icon="🏁"
+                      label="Completed"
+                      value={summary.completed}
+                      color="#0891b2"
+                      sub="With other application categories"
+                      darkMode={darkMode}
+                      ui={ui}
+                      delay={120}
+                      breakdown={[
+                        {
+                          title: "CPR Released",
+                          color: "#36a420",
+                          total: summary.cpr_completed,
+                          onClick: () =>
+                            openSummaryRecords("CPR Released", "cpr"),
+                          rows: [
+                            {
+                              label: "Valid CPR",
+                              value: summary.cpr_not_expired,
+                              color: "#36a420",
+                              onClick: () =>
+                                openSummaryRecords(
+                                  "CPR — Not expired",
+                                  "cpr",
+                                  "not_expired",
+                                ),
+                            },
+                            {
+                              label: "Expired CPR",
+                              value: summary.cpr_expired,
+                              color: "#e87c13",
+                              onClick: () =>
+                                openSummaryRecords(
+                                  "CPR — Expired",
+                                  "cpr",
+                                  "expired",
+                                ),
+                            },
+                            {
+                              label: "No expiry date",
+                              value: summary.cpr_no_expiry,
+                              color: ui.textMuted,
+                              show: summary.cpr_no_expiry > 0,
+                              onClick: () =>
+                                openSummaryRecords(
+                                  "CPR — No expiry date",
+                                  "cpr",
+                                  "none",
+                                ),
+                            },
+                          ],
+                        },
+                        {
+                          title: "LOD Released",
+                          color: "#e02020",
+                          total: summary.lod_completed,
+                          onClick: () =>
+                            openSummaryRecords("LOD Released", "lod"),
+                        },
+                      ]}
+                    />
                   </div>
                 </>
               )}
@@ -5390,6 +6250,34 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
                       </div>
                     )}
                     <div data-tour="trend-years">
+                      <span
+                        style={{
+                          fontSize: "0.65rem",
+                          fontWeight: 700,
+                          textTransform: "uppercase",
+                          letterSpacing: "0.06em",
+                          color: ui.textMuted,
+                        }}
+                      >
+                        Entry Type
+                      </span>
+                      <FacetMultiSelect
+                        options={[
+                          ...entryOptionsAll,
+                          ...rrEntry
+                            .filter(
+                              (k) => !entryOptionsAll.some((x) => x.key === k),
+                            )
+                            .map((k) => ({ key: k, count: 0 })),
+                        ]}
+                        value={rrEntry}
+                        onChange={setRrEntry}
+                        allLabel="All"
+                        noneLabel="No Entry Type"
+                        title="Filter the chart by entry type"
+                        ui={ui}
+                        darkMode={darkMode}
+                      />
                       <YearMultiSelect
                         options={trendYearOptions}
                         value={rrYears}
@@ -5484,8 +6372,33 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
           darkMode={darkMode}
           action={
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <span
+                style={{
+                  fontSize: "0.65rem",
+                  fontWeight: 700,
+                  textTransform: "uppercase",
+                  letterSpacing: "0.06em",
+                  color: ui.textMuted,
+                }}
+              >
+                Entry Type
+              </span>
+              <FacetMultiSelect
+                options={[
+                  ...entryOptionsAll,
+                  ...yearEntry
+                    .filter((k) => !entryOptionsAll.some((x) => x.key === k))
+                    .map((k) => ({ key: k, count: 0 })),
+                ]}
+                value={yearEntry}
+                onChange={setYearEntry}
+                allLabel="All"
+                noneLabel="No Entry Type"
+                title="Filter the Year-by-Year Summary by entry type"
+                ui={ui}
+                darkMode={darkMode}
+              />
               <div
-                data-tour="year-basis"
                 style={{
                   display: "flex",
                   background: neuCardBg(darkMode),
@@ -5638,11 +6551,16 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
                           <td key={kind} style={ysTd()}>
                             {Number(value) > 0 ? (
                               <span
-                                data-tour={kind === "in_progress" ? "year-inprogress" : undefined}
+                                data-tour={
+                                  kind === "in_progress"
+                                    ? "year-inprogress"
+                                    : undefined
+                                }
                                 onClick={() =>
                                   setRecordsTarget({
                                     year: yearKey(row.year),
                                     kind,
+                                    entryTypes: yearEntry,
                                   })
                                 }
                                 title="Click to view records"

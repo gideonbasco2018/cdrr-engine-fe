@@ -1,79 +1,141 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useMemo } from "react";
 import BreakdownPanel from "./BreakdownPanel";
 import PriorityMedsRecordsModal from "./PriorityMedsRecordsModal";
+import { exportPriorityMedsExcel } from "./exportPriorityMedsExcel";
 import {
   getCancerMedsBreakdown,
   getRareDiseaseBreakdown,
   getFluVaccineBreakdown,
   getPneumococcalBreakdown,
   getTbMedsBreakdown,
+  getHivMedsBreakdown,
+  getEntryTypeOptions,
 } from "../../../api/priority-meds";
+
 const FB = "#1877F2";
 const font =
   "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+
+// Records with no entry type are counted as ORIGINAL by the backend
+const DEFAULT_ENTRY_TYPES = ["ORIGINAL"];
+
+const byType = {
+  groupKey: "type",
+  groupLabel: "Pharmaceutical Category",
+  valueKey: "total_pending",
+  valueLabel: "Total Pending",
+};
+const byCategory = {
+  groupKey: "pharma_category",
+  groupLabel: "Pharmaceutical Category",
+  valueKey: "total_count",
+  valueLabel: "Total Count",
+};
 
 const TABS = [
   {
     key: "cancer",
     label: "Cancer Meds",
     fetcher: getCancerMedsBreakdown,
-    groupKey: "type",
-    groupLabel: "Pharmaceutical Category",
-    valueKey: "total_pending",
-    valueLabel: "Total Pending",
     exportFilename: "cancer-meds-breakdown",
+    ...byType,
   },
   {
     key: "rare-disease",
     label: "Rare Disease Meds",
     fetcher: getRareDiseaseBreakdown,
-    groupKey: "type",
-    groupLabel: "Pharmaceutical Category",
-    valueKey: "total_pending",
-    valueLabel: "Total Pending",
     exportFilename: "rare-disease-meds-breakdown",
+    ...byType,
   },
   {
     key: "flu-vaccines",
     label: "Flu Vaccines",
     fetcher: getFluVaccineBreakdown,
-    groupKey: "pharma_category",
-    groupLabel: "Pharmaceutical Category",
-    valueKey: "total_count",
-    valueLabel: "Total Count",
     exportFilename: "flu-vaccine-breakdown",
+    ...byCategory,
   },
   {
     key: "pneumococcal",
     label: "Pneumococcal Vaccines",
     fetcher: getPneumococcalBreakdown,
-    groupKey: "pharma_category",
-    groupLabel: "Pharmaceutical Category",
-    valueKey: "total_count",
-    valueLabel: "Total Count",
     exportFilename: "pneumococcal-breakdown",
+    ...byCategory,
   },
   {
     key: "tb-meds",
     label: "TB Meds",
     fetcher: getTbMedsBreakdown,
-    groupKey: "pharma_category",
-    groupLabel: "Pharmaceutical Category",
-    valueKey: "total_count",
-    valueLabel: "Total Count",
     exportFilename: "tb-meds-breakdown",
+    ...byCategory,
+  },
+  {
+    key: "hiv-meds",
+    label: "HIV Meds",
+    fetcher: getHivMedsBreakdown,
+    exportFilename: "hiv-meds-breakdown",
+    ...byCategory,
   },
 ];
+
+const pill = (active, ui) => ({
+  padding: "7px 16px",
+  borderRadius: 99,
+  border: `1px solid ${active ? FB : ui.cardBorder}`,
+  background: active ? `${FB}15` : "transparent",
+  color: active ? FB : ui.textMuted,
+  fontSize: "0.82rem",
+  fontWeight: active ? 700 : 500,
+  cursor: "pointer",
+  fontFamily: font,
+  whiteSpace: "nowrap",
+});
+
 function PriorityMedsView({ ui, darkMode }) {
   const [activeTab, setActiveTab] = useState("cancer");
+  const [entryTypes, setEntryTypes] = useState(DEFAULT_ENTRY_TYPES);
+  const [entryOptions, setEntryOptions] = useState(DEFAULT_ENTRY_TYPES);
   const [cache, setCache] = useState({});
-  const [loadingKey, setLoadingKey] = useState(null);
-  const [errorKey, setErrorKey] = useState({});
+  const [errors, setErrors] = useState({});
   const [recordsTarget, setRecordsTarget] = useState(null);
+  const [exporting, setExporting] = useState(false);
 
   const activeTabConfig = TABS.find((t) => t.key === activeTab);
+  const entryKey = [...entryTypes].sort().join(",");
+  const dataKey = `${activeTab}|${entryKey}`;
+  const activeData = cache[dataKey];
 
-  // Open the records modal for the active program's grand total
+  useEffect(() => {
+    getEntryTypeOptions()
+      .then((res) =>
+        setEntryOptions([
+          ...new Set([...DEFAULT_ENTRY_TYPES, ...(res.entry_types ?? [])]),
+        ]),
+      )
+      .catch((err) => console.error("Entry types fetch error:", err));
+  }, []);
+
+  useEffect(() => {
+    if (cache[dataKey]) return;
+    const load = async () => {
+      setErrors((prev) => ({ ...prev, [dataKey]: null }));
+      try {
+        const data = await activeTabConfig.fetcher({
+          entry_types: entryTypes,
+        });
+        setCache((prev) => ({ ...prev, [dataKey]: data }));
+      } catch (err) {
+        setErrors((prev) => ({ ...prev, [dataKey]: err.message }));
+      }
+    };
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dataKey]);
+
+  const toggleEntryType = (type) =>
+    setEntryTypes((prev) =>
+      prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type],
+    );
+
   const openRecords = () =>
     setRecordsTarget({
       title: `${activeTabConfig.label} — In-Progress Applications`,
@@ -81,53 +143,42 @@ function PriorityMedsView({ ui, darkMode }) {
       exportFilename: activeTabConfig.exportFilename,
     });
 
-  const loadTab = useCallback(
-    async (key) => {
-      if (cache[key]) return;
-      const config = TABS.find((t) => t.key === key);
-      setLoadingKey(key);
-      try {
-        let data = await config.fetcher();
-
-        // TB Meds should never include Dpp-4 Inhibitor pharmaceutical
-        // categories (those are diabetes meds, not TB meds).
-        if (key === "tb-meds" && data?.items) {
-          const isDpp4Inhibitor = (val) =>
-            typeof val === "string" && /\(dpp-4\)\s*inhibitor/i.test(val);
-
-          const filteredItems = data.items.filter(
-            (item) => !isDpp4Inhibitor(item[config.groupKey]),
-          );
-
-          const filteredTotal = filteredItems.reduce(
-            (sum, item) => sum + (Number(item[config.valueKey]) || 0),
-            0,
-          );
-
-          data = {
-            ...data,
-            items: filteredItems,
-            grand_total: filteredTotal,
-          };
-        }
-
-        setCache((prev) => ({ ...prev, [key]: data }));
-        setErrorKey((prev) => ({ ...prev, [key]: null }));
-      } catch (err) {
-        setErrorKey((prev) => ({ ...prev, [key]: err.message }));
-      } finally {
-        setLoadingKey(null);
-      }
-    },
-    [cache],
+  // Memoized so the inline table does not refetch on every parent render
+  const inlineTarget = useMemo(
+    () => ({
+      title: `${activeTabConfig.label} — Pending Application Details`,
+      program: activeTab,
+      exportFilename: activeTabConfig.exportFilename,
+    }),
+    [activeTab, activeTabConfig],
   );
 
-  useEffect(() => {
-    loadTab(activeTab);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab]);
+  // Counts used by the first sheet of the Excel export
+  const exportSummary = {
+    items: activeData?.items ?? [],
+    groupKey: activeTabConfig.groupKey,
+    groupLabel: activeTabConfig.groupLabel,
+    valueKey: activeTabConfig.valueKey,
+    valueLabel: activeTabConfig.valueLabel,
+  };
 
-  const activeData = cache[activeTab];
+  const handleExportExcel = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      await exportPriorityMedsExcel({
+        program: activeTab,
+        filename: activeTabConfig.exportFilename,
+        summary: exportSummary,
+        entryTypes,
+      });
+    } catch (err) {
+      console.error("Export failed:", err);
+      alert("Failed to export records.");
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <div
@@ -140,50 +191,94 @@ function PriorityMedsView({ ui, darkMode }) {
     >
       {/* Tabs */}
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-        {TABS.map((t) => {
-          const active = activeTab === t.key;
-          return (
-            <button
-              key={t.key}
-              onClick={() => setActiveTab(t.key)}
-              style={{
-                padding: "7px 16px",
-                borderRadius: 99,
-                border: `1px solid ${active ? FB : ui.cardBorder}`,
-                background: active ? `${FB}15` : "transparent",
-                color: active ? FB : ui.textMuted,
-                fontSize: "0.82rem",
-                fontWeight: active ? 700 : 500,
-                cursor: "pointer",
-                fontFamily: font,
-                whiteSpace: "nowrap",
-              }}
-            >
-              {t.label}
-            </button>
-          );
-        })}
+        {TABS.map((t) => (
+          <button
+            key={t.key}
+            onClick={() => setActiveTab(t.key)}
+            style={pill(activeTab === t.key, ui)}
+          >
+            {t.label}
+          </button>
+        ))}
       </div>
 
-      {/* Active panel */}
+      {/* Entry type filter */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 6,
+          flexWrap: "wrap",
+        }}
+      >
+        <span
+          style={{
+            fontSize: "0.65rem",
+            fontWeight: 700,
+            textTransform: "uppercase",
+            letterSpacing: "0.06em",
+            color: ui.textMuted,
+            marginRight: 4,
+          }}
+        >
+          Entry Type
+        </span>
+        <button
+          onClick={() => setEntryTypes([])}
+          style={pill(entryTypes.length === 0, ui)}
+        >
+          All
+        </button>
+        {entryOptions.map((type) => (
+          <button
+            key={type}
+            onClick={() => toggleEntryType(type)}
+            title={
+              type === "ORIGINAL"
+                ? "Includes records with no entry type"
+                : undefined
+            }
+            style={pill(entryTypes.includes(type), ui)}
+          >
+            {type}
+          </button>
+        ))}
+      </div>
+
       <BreakdownPanel
         ui={ui}
         darkMode={darkMode}
-        loading={loadingKey === activeTab && !activeData}
-        error={errorKey[activeTab]}
+        loading={!activeData && !errors[dataKey]}
+        error={errors[dataKey]}
         items={activeData?.items}
         grandTotal={activeData?.grand_total ?? 0}
         groupKey={activeTabConfig.groupKey}
         groupLabel={activeTabConfig.groupLabel}
         valueKey={activeTabConfig.valueKey}
         valueLabel={activeTabConfig.valueLabel}
-        exportFilename={activeTabConfig.exportFilename}
+        onExportExcel={handleExportExcel}
+        exporting={exporting}
         onTotalClick={openRecords}
       />
+
+      {/* Record details below the chart */}
+      {activeData?.grand_total > 0 && (
+        <PriorityMedsRecordsModal
+          key={dataKey}
+          inline
+          target={inlineTarget}
+          summary={exportSummary}
+          entryTypes={entryTypes}
+          ui={ui}
+          darkMode={darkMode}
+        />
+      )}
 
       {recordsTarget && (
         <PriorityMedsRecordsModal
           target={recordsTarget}
+          summary={exportSummary}
+          entryTypes={entryTypes}
           ui={ui}
           darkMode={darkMode}
           onClose={() => setRecordsTarget(null)}

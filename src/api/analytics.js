@@ -249,3 +249,18 @@ export const getAnalyticsCurrentUsers = async (params = {}) => {
     });
     return res.data;
 };
+
+export const getAnalyticsReleaseTimeline = async (params = {}) => {
+    const res = await API.get("/analytics/year-summary/release-timeline", { params });
+    return res.data;
+};
+
+export const getAnalyticsReleaseOrigin = async (params = {}) => {
+    const res = await API.get("/analytics/year-summary/release-origin", { params });
+    return res.data;
+};
+
+export const getAnalyticsEntryTypes = async () => {
+    const res = await API.get("/analytics/entry-types");
+    return res.data;
+};

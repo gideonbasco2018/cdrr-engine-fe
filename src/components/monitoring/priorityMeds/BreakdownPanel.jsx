@@ -26,7 +26,8 @@ function BreakdownPanel({
   labelKey = "generic_name",
   valueKey,
   valueLabel,
-  exportFilename = "breakdown",
+  onExportExcel,
+  exporting = false,
   onTotalClick,
 }) {
   const chartData = useMemo(() => {
@@ -75,42 +76,6 @@ function BreakdownPanel({
         },
       },
     },
-  };
-
-  // ── CSV Export ──────────────────────────────────────────────────────
-  const escapeCsvValue = (val) => {
-    const str = String(val ?? "");
-    if (str.includes(",") || str.includes('"') || str.includes("\n")) {
-      return `"${str.replace(/"/g, '""')}"`;
-    }
-    return str;
-  };
-
-  const handleExportCsv = () => {
-    if (!items?.length) return;
-    const headers = [groupLabel, "Generic Name", valueLabel];
-    const rows = items.map((row) => [
-      escapeCsvValue(row[groupKey]),
-      escapeCsvValue(row[labelKey]),
-      escapeCsvValue(row[valueKey]),
-    ]);
-    const csvContent = [
-      headers.join(","),
-      ...rows.map((r) => r.join(",")),
-    ].join("\n");
-
-    const blob = new Blob([`\ufeff${csvContent}`], {
-      type: "text/csv;charset=utf-8;",
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    const dateStr = new Date().toISOString().slice(0, 10);
-    link.download = `${exportFilename}-${dateStr}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
   };
 
   const colHdr = darkMode ? ui.sidebarBg : "#f8f9fd";
@@ -250,25 +215,29 @@ function BreakdownPanel({
           >
             Breakdown Table
           </span>
-          <button
-            onClick={handleExportCsv}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 6,
-              padding: "5px 12px",
-              fontSize: "0.75rem",
-              fontWeight: 600,
-              borderRadius: 6,
-              border: `1px solid ${FB}`,
-              background: "transparent",
-              color: FB,
-              cursor: "pointer",
-              fontFamily: font,
-            }}
-          >
-            ⬇ Export CSV
-          </button>
+          {onExportExcel && (
+            <button
+              onClick={onExportExcel}
+              disabled={exporting}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 6,
+                padding: "5px 12px",
+                fontSize: "0.75rem",
+                fontWeight: 600,
+                borderRadius: 6,
+                border: `1px solid ${FB}`,
+                background: "transparent",
+                color: FB,
+                cursor: exporting ? "wait" : "pointer",
+                opacity: exporting ? 0.5 : 1,
+                fontFamily: font,
+              }}
+            >
+              {exporting ? "Exporting…" : "⬇ Export Excel"}
+            </button>
+          )}
         </div>
         <div
           style={{
