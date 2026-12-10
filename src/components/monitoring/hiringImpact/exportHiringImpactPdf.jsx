@@ -265,6 +265,7 @@ export function exportHiringImpactPdf({
   insight,
   markIdx,
   labels,
+  filterText = "",
 }) {
   if (!series.length) return;
 
@@ -280,6 +281,15 @@ export function exportHiringImpactPdf({
       ? `${labels.markChart}: ${monthLabel(series[markIdx].month)}`
       : `${labels.markChart}: not selected`,
   });
+
+  // Active filters, shown under the banner
+  if (filterText) {
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    const fl = doc.splitTextToSize(t(`Filters: ${filterText}`), CW);
+    text(doc, fl.join("\n"), M, state.y, { size: 8, color: C.muted });
+    state.y += fl.length * 3.8 + 3;
+  }
 
   // ── Summary ───────────────────────────────────────────────
   sectionTitle(doc, state, "Summary", "Before vs after the selected month");

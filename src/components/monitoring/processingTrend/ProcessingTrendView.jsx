@@ -4,8 +4,7 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { Chart, registerables } from "chart.js";
 import * as XLSX from "xlsx";
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
+
 import {
   getProcessingTrend,
   getProcessingBreakdown,
@@ -117,14 +116,26 @@ function SkeletonBox({ height = 74, borderRadius = 10, ui }) {
 }
 
 // ── Trend Donut Chart ─────────────────────────────────────────────────────────
-function TrendDonutChart({ totalReceived, totalReleased, darkMode, font, ui }) {
+// Received / Released are totals over the whole range; In Progress is the
+// balance at the end of the range (a snapshot), so the center shows In Progress.
+function TrendDonutChart({
+  totalReceived,
+  totalReleased,
+  inProgress,
+  darkMode,
+  font,
+  ui,
+}) {
   const canvasRef = useRef(null);
   const chartRef = useRef(null);
-  const total = totalReceived + totalReleased;
-  const receivedPct =
-    total > 0 ? ((totalReceived / total) * 100).toFixed(1) : 0;
-  const releasedPct =
-    total > 0 ? ((totalReleased / total) * 100).toFixed(1) : 0;
+  const sum = totalReceived + totalReleased + inProgress;
+  const pctOf = (v) => (sum > 0 ? ((v / sum) * 100).toFixed(1) : "0.0");
+
+  const items = [
+    { label: "Received", value: totalReceived, color: "#2563eb" },
+    { label: "Released", value: totalReleased, color: "#10b981" },
+    { label: "In Progress", value: inProgress, color: "#8b5cf6" },
+  ];
 
   useEffect(() => {
     if (!canvasRef.current) return;
@@ -132,11 +143,11 @@ function TrendDonutChart({ totalReceived, totalReleased, darkMode, font, ui }) {
     chartRef.current = new Chart(canvasRef.current, {
       type: "doughnut",
       data: {
-        labels: ["Received", "Released"],
+        labels: items.map((i) => i.label),
         datasets: [
           {
-            data: [totalReceived, totalReleased],
-            backgroundColor: ["#2563eb", "#10b981"],
+            data: items.map((i) => i.value),
+            backgroundColor: items.map((i) => i.color),
             borderColor: darkMode ? "#1a1d23" : "#ffffff",
             borderWidth: 3,
             hoverOffset: 6,
@@ -151,18 +162,15 @@ function TrendDonutChart({ totalReceived, totalReleased, darkMode, font, ui }) {
           legend: { display: false },
           tooltip: {
             callbacks: {
-              label: (ctx) => {
-                const pct =
-                  total > 0 ? ((ctx.raw / total) * 100).toFixed(1) : 0;
-                return ` ${ctx.label}: ${ctx.raw.toLocaleString()} (${pct}%)`;
-              },
+              label: (ctx) =>
+                ` ${ctx.label}: ${ctx.raw.toLocaleString()} (${pctOf(ctx.raw)}%)`,
             },
           },
         },
       },
     });
     return () => chartRef.current?.destroy();
-  }, [totalReceived, totalReleased, darkMode]);
+  }, [totalReceived, totalReleased, inProgress, darkMode]);
 
   return (
     <div
@@ -191,11 +199,11 @@ function TrendDonutChart({ totalReceived, totalReleased, darkMode, font, ui }) {
             style={{
               fontSize: "1.6rem",
               fontWeight: 800,
-              color: ui?.textPrimary || "#fff",
+              color: "#8b5cf6",
               fontFamily: font,
             }}
           >
-            {total.toLocaleString()}
+            {inProgress.toLocaleString()}
           </span>
           <span
             style={{
@@ -207,25 +215,19 @@ function TrendDonutChart({ totalReceived, totalReleased, darkMode, font, ui }) {
               fontFamily: font,
             }}
           >
-            Total
+            In Progress
           </span>
         </div>
       </div>
-      <div style={{ display: "flex", gap: 24 }}>
-        {[
-          {
-            label: "Received",
-            value: totalReceived,
-            pct: receivedPct,
-            color: "#2563eb",
-          },
-          {
-            label: "Released",
-            value: totalReleased,
-            pct: releasedPct,
-            color: "#10b981",
-          },
-        ].map((item) => (
+      <div
+        style={{
+          display: "flex",
+          gap: 24,
+          flexWrap: "wrap",
+          justifyContent: "center",
+        }}
+      >
+        {items.map((item) => (
           <div
             key={item.label}
             style={{
@@ -271,7 +273,7 @@ function TrendDonutChart({ totalReceived, totalReleased, darkMode, font, ui }) {
                 fontFamily: font,
               }}
             >
-              {item.pct}%
+              {pctOf(item.value)}%
             </span>
           </div>
         ))}
@@ -426,7 +428,9 @@ export default function ProcessingTrendView({ ui, darkMode }) {
   // ── Categorical filters ───────────────────────────────────────────────────
   const [selectedDocTypes, setSelectedDocTypes] = useState([]);
   const [selectedProcessingTypes, setSelectedProcessingTypes] = useState([]);
-  const [selectedEntryTypes, setSelectedEntryTypes] = useState([]);
+  const DEFAULT_ENTRY_TYPES = ["ORIGINAL"];
+  const [selectedEntryTypes, setSelectedEntryTypes] =
+    useState(DEFAULT_ENTRY_TYPES);
   const [selectedAppStatuses, setSelectedAppStatuses] = useState([]);
   const [selectedAppTypes, setSelectedAppTypes] = useState([]);
 
@@ -444,7 +448,8 @@ export default function ProcessingTrendView({ ui, darkMode }) {
   const [monthTo, setMonthTo] = useState(currentYearMonth());
 
   const [dateMode, setDateMode] = useState("year");
-  const [selectedYears, setSelectedYears] = useState([]);
+  const DEFAULT_YEARS = [String(CURRENT_YEAR)];
+  const [selectedYears, setSelectedYears] = useState(DEFAULT_YEARS);
   const [yearDropdownOpen, setYearDropdownOpen] = useState(false);
   const yearDropdownRef = useRef(null);
 
@@ -874,17 +879,25 @@ export default function ProcessingTrendView({ ui, darkMode }) {
   const DEFAULT_DATE_TO = todayISO();
   const DEFAULT_MONTH = currentYearMonth();
 
+  const yearsAreDefault =
+    selectedYears.length === DEFAULT_YEARS.length &&
+    selectedYears.every((y) => DEFAULT_YEARS.includes(y));
+
   const hasDateFilter =
     dateMode === "year"
-      ? selectedYears.length > 0
+      ? !yearsAreDefault
       : dateMode === "month"
         ? monthFrom !== DEFAULT_MONTH || monthTo !== DEFAULT_MONTH
         : dateFrom !== DEFAULT_DATE_FROM || dateTo !== DEFAULT_DATE_TO;
 
+  const entryIsDefault =
+    selectedEntryTypes.length === DEFAULT_ENTRY_TYPES.length &&
+    selectedEntryTypes.every((v) => DEFAULT_ENTRY_TYPES.includes(v));
+
   const hasDropdownFilter = !!(
     selectedDocTypes.length ||
     selectedProcessingTypes.length ||
-    selectedEntryTypes.length ||
+    !entryIsDefault ||
     selectedAppStatuses.length ||
     selectedAppTypes.length ||
     classification
@@ -894,11 +907,11 @@ export default function ProcessingTrendView({ ui, darkMode }) {
   function resetAll() {
     setSelectedDocTypes([]);
     setSelectedProcessingTypes([]);
-    setSelectedEntryTypes([]);
+    setSelectedEntryTypes(DEFAULT_ENTRY_TYPES);
     setSelectedAppStatuses([]);
     setSelectedAppTypes([]);
     setClassification("");
-    setSelectedYears([]);
+    setSelectedYears(DEFAULT_YEARS);
     setMonthFrom(DEFAULT_MONTH);
     setMonthTo(DEFAULT_MONTH);
     setDateFrom(DEFAULT_DATE_FROM);
@@ -980,7 +993,7 @@ export default function ProcessingTrendView({ ui, darkMode }) {
               ? [
                   [
                     "Total",
-                    trendData[0].carry_over ?? 0,
+                    "-",
                     totalReceived,
                     totalReleased,
                     trendData[trendData.length - 1].in_progress ?? 0,
@@ -1068,31 +1081,54 @@ export default function ProcessingTrendView({ ui, darkMode }) {
     XLSX.writeFile(wb, exportFileName("xlsx"));
   }
 
-  function exportPDF() {
-    const doc = new jsPDF({
-      orientation: "portrait",
-      unit: "pt",
-      format: "a4",
+  async function exportPDF() {
+    // Loaded on demand so jsPDF stays out of the initial bundle
+    const { exportProcessingTrendPdf } =
+      await import("./exportProcessingTrendPdf");
+
+    const filterText = [
+      selectedDocTypes.length && `Doc: ${selectedDocTypes.join(", ")}`,
+      selectedProcessingTypes.length &&
+        `Processing: ${selectedProcessingTypes.join(", ")}`,
+      selectedEntryTypes.length && `Entry: ${selectedEntryTypes.join(", ")}`,
+      selectedAppStatuses.length && `Status: ${selectedAppStatuses.join(", ")}`,
+      selectedAppTypes.length && `App Type: ${selectedAppTypes.join(", ")}`,
+      classification && `Class: ${classification}`,
+    ]
+      .filter(Boolean)
+      .join("  |  ");
+
+    const dateText =
+      dateMode === "year"
+        ? selectedYears.length
+          ? `Years: ${[...selectedYears].sort().join(", ")}`
+          : "All years"
+        : dateMode === "month"
+          ? `Period: ${monthFrom} to ${monthTo}`
+          : `Period: ${dateFrom} to ${dateTo}`;
+
+    exportProcessingTrendPdf({
+      tab: activeTab,
+      groupBy,
+      filterText,
+      dateText,
+      trend: { data: trendData, totalReceived, totalReleased },
+      breakdown: {
+        data: breakdownData,
+        dimLabel:
+          DIMENSION_OPTIONS.find((o) => o.value === dimension)?.label ||
+          "Category",
+        basisLabel:
+          breakdownBasis === "released" ? "Date Released" : "Date Received",
+      },
+      summary: {
+        rows: weeklyData?.rows || [],
+        totals: weeklyTotals,
+        showCarryOver,
+        cutoff: weeklyData?.carryOverCutoff,
+      },
+      status: { data: statusData, total: totalInProgress },
     });
-    let y = 40;
-    doc.setFontSize(14);
-    doc.text("Application Processing Trend", 40, y);
-    doc.setFontSize(9);
-    doc.text(`Generated: ${new Date().toLocaleString()}`, 40, y + 14);
-    y += 30;
-    getExportSheets().forEach((s) => {
-      doc.setFontSize(11);
-      doc.text(s.name, 40, y);
-      autoTable(doc, {
-        startY: y + 6,
-        head: [s.head],
-        body: s.body,
-        styles: { fontSize: 9 },
-        headStyles: { fillColor: [37, 99, 235] },
-      });
-      y = doc.lastAutoTable.finalY + 24;
-    });
-    doc.save(exportFileName("pdf"));
   }
 
   // ── Drill-down ────────────────────────────────────────────────────────────
@@ -1619,10 +1655,12 @@ export default function ProcessingTrendView({ ui, darkMode }) {
                 lbl: `Proc: ${selectedProcessingTypes.join(", ")}`,
                 clear: () => setSelectedProcessingTypes([]),
               },
-              selectedEntryTypes.length > 0 && {
+              !entryIsDefault && {
                 k: "et",
-                lbl: `Entry: ${selectedEntryTypes.join(", ")}`,
-                clear: () => setSelectedEntryTypes([]),
+                lbl: selectedEntryTypes.length
+                  ? `Entry: ${selectedEntryTypes.join(", ")}`
+                  : "Entry: All",
+                clear: () => setSelectedEntryTypes(DEFAULT_ENTRY_TYPES),
               },
               selectedAppStatuses.length > 0 && {
                 k: "as",
@@ -1642,8 +1680,10 @@ export default function ProcessingTrendView({ ui, darkMode }) {
               hasDateFilter &&
                 dateMode === "year" && {
                   k: "dr",
-                  lbl: `Years: ${[...selectedYears].sort().join(", ")}`,
-                  clear: () => setSelectedYears([]),
+                  lbl: selectedYears.length
+                    ? `Years: ${[...selectedYears].sort().join(", ")}`
+                    : "Years: All",
+                  clear: () => setSelectedYears(DEFAULT_YEARS),
                 },
               hasDateFilter &&
                 dateMode === "month" && {
@@ -2092,11 +2132,11 @@ export default function ProcessingTrendView({ ui, darkMode }) {
                                 >
                                   Total
                                 </td>
-                                <td style={{ ...cell, color: "#f59e0b" }}>
-                                  {num(first.carry_over ?? 0, "carry_over", {
-                                    date_from: rFrom,
-                                    date_to: rTo,
-                                  })}
+                                <td
+                                  style={{ ...cell, color: ui.textMuted }}
+                                  title="Carry over is a balance at the start of each period, so it is not totaled"
+                                >
+                                  -
                                 </td>
                                 <td style={{ ...cell, color: "#2563eb" }}>
                                   {num(totalReceived, "received", {
@@ -2142,6 +2182,9 @@ export default function ProcessingTrendView({ ui, darkMode }) {
                   <TrendDonutChart
                     totalReceived={totalReceived}
                     totalReleased={totalReleased}
+                    inProgress={
+                      trendData[trendData.length - 1]?.in_progress ?? 0
+                    }
                     darkMode={darkMode}
                     font={font}
                     ui={ui}
