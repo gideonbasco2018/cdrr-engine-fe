@@ -26,6 +26,7 @@ import {
   getAnalyticsTrendTimeline,
   getAnalyticsCountryRecords,
   getAnalyticsInProgressAsOf,
+  getAnalyticsInProgressDailyReduction,
   getAnalyticsCurrentUsers,
   getAnalyticsReleaseTimeline,
   getAnalyticsReleaseOrigin,
@@ -1345,6 +1346,459 @@ function RRTrendChart({ data, ui, darkMode, onPointClick }) {
   );
 }
 
+// ── Daily reduction calendars (opened from the In Progress comparison) ──
+function DailyReductionModal({ year, dateA, dateB, ui, darkMode, onClose }) {
+  const [res, setRes] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const line = darkMode ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.12)";
+  const GREEN = "#36a420";
+  const RED = "#e02020";
+  const MONTH_NAMES = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+  ];
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    getAnalyticsInProgressDailyReduction({
+      year,
+      date_a: dateA,
+      date_b: dateB,
+    })
+      .then((r) => !cancelled && setRes(r))
+      .catch((err) => {
+        console.error("Daily reduction fetch error:", err);
+        if (!cancelled) setError("Failed to load the daily reduction.");
+      })
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [year, dateA, dateB]);
+
+  // Capture phase so Esc closes only this modal, not the records modal below it
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      onClose();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [onClose]);
+
+  // Every month touched by the range
+  const months = useMemo(() => {
+    const [ya, ma] = dateA.split("-").map(Number);
+    const [yb, mb] = dateB.split("-").map(Number);
+    const out = [];
+    let y = ya;
+    let m = ma;
+    while (y < yb || (y === yb && m <= mb)) {
+      out.push({ y, m });
+      m += 1;
+      if (m > 12) {
+        m = 1;
+        y += 1;
+      }
+    }
+    return out;
+  }, [dateA, dateB]);
+  const [monthIdx, setMonthIdx] = useState(months.length - 1);
+  const cur = months[Math.min(monthIdx, months.length - 1)];
+
+  // Per-day and running-total maps for every day in (dateA, dateB]
+  const { daily, cumulative, total, peak, activeDays } = useMemo(() => {
+    const per = {};
+    (res?.data ?? []).forEach((r) => {
+      per[r.date] = r.reduced;
+    });
+    const dailyMap = {};
+    const cumMap = {};
+    let run = 0;
+    let peakDay = null;
+    let active = 0;
+    const end = new Date(`${dateB}T00:00:00Z`);
+    const d = new Date(`${dateA}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + 1);
+    while (d <= end) {
+      const k = d.toISOString().slice(0, 10);
+      const v = per[k] ?? 0;
+      run += v;
+      dailyMap[k] = v;
+      cumMap[k] = run;
+      if (v !== 0) active += 1;
+      if (v > 0 && (!peakDay || v > peakDay.value))
+        peakDay = { date: k, value: v };
+      d.setUTCDate(d.getUTCDate() + 1);
+    }
+    return {
+      daily: dailyMap,
+      cumulative: cumMap,
+      total: run,
+      peak: peakDay,
+      activeDays: active,
+    };
+  }, [res, dateA, dateB]);
+
+  const maxDaily = Math.max(...Object.values(daily).map((v) => Math.abs(v)), 1);
+  const maxCum = Math.max(
+    ...Object.values(cumulative).map((v) => Math.abs(v)),
+    1,
+  );
+
+  const tint = (color, ratio) =>
+    `${color}${Math.round(Math.min(Math.max(ratio, 0), 1) * 0.45 * 255)
+      .toString(16)
+      .padStart(2, "0")}`;
+
+  const fmtDate = (d) =>
+    new Date(`${d}T00:00:00`).toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
+
+  const renderCalendar = (map, max, isCumulative) => {
+    const firstDow = new Date(Date.UTC(cur.y, cur.m - 1, 1)).getUTCDay();
+    const daysInMonth = new Date(Date.UTC(cur.y, cur.m, 0)).getUTCDate();
+    const cells = [];
+    for (let i = 0; i < firstDow; i++) cells.push(<div key={`b${i}`} />);
+    for (let day = 1; day <= daysInMonth; day++) {
+      const k = `${cur.y}-${String(cur.m).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      const v = map[k];
+      const inRange = v !== undefined;
+      const color = inRange && v < 0 ? RED : GREEN;
+      cells.push(
+        <div
+          key={k}
+          title={
+            inRange
+              ? `${fmtDate(k)}: ${isCumulative ? "total reduced" : "reduced"} ${v.toLocaleString()}`
+              : undefined
+          }
+          style={{
+            height: 48,
+            borderRadius: 8,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            opacity: inRange ? 1 : 0.3,
+            background:
+              inRange && v !== 0
+                ? tint(color, Math.abs(v) / max)
+                : "transparent",
+            border: `1px solid ${inRange ? line : "transparent"}`,
+          }}
+        >
+          <span style={{ fontSize: "0.6rem", color: ui.textMuted }}>{day}</span>
+          <span
+            style={{
+              fontSize: "0.82rem",
+              fontWeight: v ? 800 : 500,
+              color: !inRange
+                ? ui.textMuted
+                : v < 0
+                  ? RED
+                  : v === 0
+                    ? ui.textMuted
+                    : ui.textPrimary,
+            }}
+          >
+            {inRange ? v.toLocaleString() : ""}
+          </span>
+        </div>,
+      );
+    }
+    return (
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(7, 1fr)",
+          gap: 4,
+        }}
+      >
+        {["S", "M", "T", "W", "T", "F", "S"].map((h, i) => (
+          <div
+            key={i}
+            style={{
+              textAlign: "center",
+              fontSize: "0.62rem",
+              fontWeight: 700,
+              color: ui.textMuted,
+              paddingBottom: 2,
+            }}
+          >
+            {h}
+          </div>
+        ))}
+        {cells}
+      </div>
+    );
+  };
+
+  const navBtn = (disabled) => ({
+    padding: "4px 12px",
+    fontSize: "0.8rem",
+    borderRadius: 8,
+    border: "none",
+    background: neuCardBg(darkMode),
+    color: ui.textPrimary,
+    boxShadow: neuShadow(darkMode, true),
+    fontFamily: font,
+    opacity: disabled ? 0.35 : 1,
+    cursor: disabled ? "not-allowed" : "pointer",
+  });
+
+  const chips = [
+    {
+      label: "Total reduced",
+      value: total.toLocaleString(),
+      color: total >= 0 ? GREEN : RED,
+    },
+    {
+      label: "Days with movement",
+      value: activeDays.toLocaleString(),
+      color: FB,
+    },
+    {
+      label: "Best day",
+      value: peak
+        ? `${fmtDate(peak.date)} · ${peak.value.toLocaleString()}`
+        : "—",
+      color: "#f59e0b",
+    },
+  ];
+
+  return createPortal(
+    <div
+      onClick={onClose}
+      style={{
+        position: "fixed",
+        inset: 0,
+        background: "rgba(0,0,0,0.55)",
+        zIndex: 1200,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: 20,
+      }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          width: "min(900px, 100%)",
+          maxHeight: "90vh",
+          overflowY: "auto",
+          background: neuCardBg(darkMode),
+          borderRadius: 16,
+          boxShadow: "0 20px 60px rgba(0,0,0,0.45)",
+          fontFamily: font,
+        }}
+      >
+        {/* Header */}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+            padding: "14px 18px",
+            borderBottom: `1px solid ${line}`,
+          }}
+        >
+          <div>
+            <div
+              style={{
+                fontSize: "0.95rem",
+                fontWeight: 700,
+                color: ui.textPrimary,
+              }}
+            >
+              {year} — Daily reduction (In Progress)
+            </div>
+            <div style={{ fontSize: "0.72rem", color: ui.textMuted }}>
+              {fmtDate(dateA)} (baseline, excluded) to {fmtDate(dateB)}
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            title="Close (Esc)"
+            style={{
+              ...navBtn(false),
+              fontSize: "0.9rem",
+              padding: "4px 10px",
+            }}
+          >
+            ✕
+          </button>
+        </div>
+
+        <div style={{ padding: "14px 18px 18px" }}>
+          {/* Summary chips */}
+          <div
+            style={{
+              display: "flex",
+              gap: 8,
+              flexWrap: "wrap",
+              marginBottom: 14,
+            }}
+          >
+            {chips.map((c) => (
+              <div
+                key={c.label}
+                style={{
+                  padding: "8px 12px",
+                  borderRadius: 10,
+                  background: neuCardBg(darkMode),
+                  boxShadow: neuShadow(darkMode),
+                  minWidth: 130,
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: "0.58rem",
+                    fontWeight: 700,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.05em",
+                    color: ui.textMuted,
+                  }}
+                >
+                  {c.label}
+                </div>
+                <div
+                  style={{
+                    fontSize: "0.95rem",
+                    fontWeight: 800,
+                    color: c.color,
+                  }}
+                >
+                  {loading ? "…" : c.value}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Month navigation (drives both calendars) */}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 12,
+              marginBottom: 12,
+            }}
+          >
+            <button
+              style={navBtn(monthIdx <= 0)}
+              disabled={monthIdx <= 0}
+              onClick={() => setMonthIdx((i) => Math.max(i - 1, 0))}
+            >
+              ‹
+            </button>
+            <span
+              style={{
+                minWidth: 150,
+                textAlign: "center",
+                fontSize: "0.85rem",
+                fontWeight: 700,
+                color: ui.textPrimary,
+              }}
+            >
+              {MONTH_NAMES[cur.m - 1]} {cur.y}
+            </span>
+            <button
+              style={navBtn(monthIdx >= months.length - 1)}
+              disabled={monthIdx >= months.length - 1}
+              onClick={() =>
+                setMonthIdx((i) => Math.min(i + 1, months.length - 1))
+              }
+            >
+              ›
+            </button>
+          </div>
+
+          {error ? (
+            <div
+              style={{
+                textAlign: "center",
+                padding: 40,
+                color: ui.textMuted,
+                fontSize: "0.85rem",
+              }}
+            >
+              {error}
+            </div>
+          ) : (
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
+                gap: 20,
+                opacity: loading ? 0.5 : 1,
+                transition: "opacity 0.2s",
+              }}
+            >
+              <div>
+                <div
+                  style={{
+                    fontSize: "0.68rem",
+                    fontWeight: 700,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.06em",
+                    color: ui.textMuted,
+                    marginBottom: 8,
+                  }}
+                >
+                  Reduced per day
+                </div>
+                {renderCalendar(daily, maxDaily, false)}
+              </div>
+              <div>
+                <div
+                  style={{
+                    fontSize: "0.68rem",
+                    fontWeight: 700,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.06em",
+                    color: ui.textMuted,
+                    marginBottom: 8,
+                  }}
+                >
+                  Running total reduced
+                </div>
+                {renderCalendar(cumulative, maxCum, true)}
+              </div>
+            </div>
+          )}
+
+          <div
+            style={{ fontSize: "0.66rem", color: ui.textMuted, marginTop: 12 }}
+          >
+            Net change of the In Progress backlog per day. Negative values (red)
+            mean more applications entered the backlog than left it that day.
+          </div>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 // ── In Progress comparison (2 controllable "as of" dates) ──
 function InProgressCompare({ year, ui, darkMode }) {
   const today = new Date().toISOString().slice(0, 10);
@@ -1352,6 +1806,7 @@ function InProgressCompare({ year, ui, darkMode }) {
   const [cmpDate, setCmpDate] = useState(today);
   const [res, setRes] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [showDaily, setShowDaily] = useState(false);
   const line = darkMode ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.12)";
   const invalid = !baseDate || !cmpDate || baseDate > cmpDate;
 
@@ -1463,6 +1918,21 @@ function InProgressCompare({ year, ui, darkMode }) {
         >
           Today
         </button>
+        <button
+          onClick={() => setShowDaily(true)}
+          disabled={invalid}
+          title="See how many applications were reduced per day"
+          style={{
+            ...dateSt,
+            cursor: invalid ? "not-allowed" : "pointer",
+            opacity: invalid ? 0.4 : 1,
+            fontWeight: 700,
+            color: FB,
+            borderColor: FB,
+          }}
+        >
+          📅 Daily reduction
+        </button>
         {invalid && (
           <span style={{ color: "#e02020" }}>
             Baseline must be on or before the compare date
@@ -1522,6 +1992,17 @@ function InProgressCompare({ year, ui, darkMode }) {
           </tr>
         </tbody>
       </table>
+
+      {showDaily && !invalid && (
+        <DailyReductionModal
+          year={year}
+          dateA={baseDate}
+          dateB={cmpDate}
+          ui={ui}
+          darkMode={darkMode}
+          onClose={() => setShowDaily(false)}
+        />
+      )}
     </div>
   );
 }
