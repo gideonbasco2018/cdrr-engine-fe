@@ -6,7 +6,12 @@ import {
   useRef,
   useState,
 } from "react";
-import { getHiringImpactSeries, IS_MOCK } from "../../../api/hiringImpact";
+import {
+  getHiringImpactSeries,
+  getHiringImpactFilterOptions,
+  IS_MOCK,
+} from "../../../api/hiringImpact";
+import MultiSelect, { optLabel } from "./MultiSelect";
 
 // All user-facing wording lives here so it is easy to change in one place.
 const LABELS = {
@@ -1031,6 +1036,38 @@ function MonthlyTable({ ui, points, markIdx }) {
   );
 }
 
+// Filter dropdowns. `id` is the key in the filters state, `param` is the API field,
+// `opt` is the key in the filter-options response.
+const FILTER_DEFS = [
+  {
+    id: "entry",
+    label: "Entry Type",
+    param: "entry_types",
+    opt: "entry_types",
+  },
+  { id: "app", label: "App Type", param: "app_types", opt: "app_types" },
+  {
+    id: "cls",
+    label: "Classification",
+    param: "classifications",
+    opt: "classifications",
+  },
+  { id: "status", label: "App Status", param: "statuses", opt: "statuses" },
+  {
+    id: "proc",
+    label: "Processing Type",
+    param: "processing_types",
+    opt: "processing_types",
+  },
+];
+const EMPTY_FILTERS = { entry: [], app: [], cls: [], status: [], proc: [] };
+// Starting selection when the page opens. Keys must match the API keys exactly
+// (upper-case; blank is "__NONE__").
+const DEFAULT_FILTERS = {
+  ...EMPTY_FILTERS,
+  entry: ["ORIGINAL"],
+};
+
 function HiringImpactView({ ui, darkMode }) {
   const font =
     "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
@@ -1039,6 +1076,8 @@ function HiringImpactView({ ui, darkMode }) {
   const [markMonth, setMarkMonth] = useState(
     () => localStorage.getItem(STORAGE_KEY) || "",
   );
+  const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  const [options, setOptions] = useState({});
   const [series, setSeries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -1048,18 +1087,40 @@ function HiringImpactView({ ui, darkMode }) {
     localStorage.setItem(STORAGE_KEY, markMonth);
   }, [markMonth]);
 
+  // Dropdown options are loaded once
+  useEffect(() => {
+    getHiringImpactFilterOptions()
+      .then((o) => setOptions(o ?? {}))
+      .catch((e) => setError(e.message));
+  }, []);
+
+  // Pipe-separated strings for the API. The JSON key keeps the effect stable.
+  const filterKey = useMemo(() => {
+    const p = {};
+    FILTER_DEFS.forEach((f) => {
+      p[f.param] = filters[f.id].join("|");
+    });
+    return JSON.stringify(p);
+  }, [filters]);
+
+  const activeCount = FILTER_DEFS.filter((f) => filters[f.id].length).length;
+
+  const filterText = FILTER_DEFS.filter((f) => filters[f.id].length)
+    .map((f) => `${f.label}: ${filters[f.id].map(optLabel).join(", ")}`)
+    .join("  |  ");
+
   useEffect(() => {
     if (!from || !to || from > to) return;
     setLoading(true);
     setError("");
-    getHiringImpactSeries({ from, to })
+    getHiringImpactSeries({ from, to, filters: JSON.parse(filterKey) })
       .then((data) => setSeries(data ?? []))
       .catch((e) => {
         setSeries([]);
         setError(e.message);
       })
       .finally(() => setLoading(false));
-  }, [from, to]);
+  }, [from, to, filterKey]);
 
   const markIdx = useMemo(
     () => (markMonth ? series.findIndex((p) => p.month >= markMonth) : -1),
@@ -1128,6 +1189,7 @@ function HiringImpactView({ ui, darkMode }) {
         insight,
         markIdx,
         labels: LABELS,
+        filterText,
       });
     } catch (e) {
       setError(e.message || "Failed to export PDF");
@@ -1205,10 +1267,6 @@ function HiringImpactView({ ui, darkMode }) {
 
       <div
         style={{
-          display: "flex",
-          gap: 12,
-          flexWrap: "wrap",
-          alignItems: "flex-end",
           background: ui.cardBg,
           border: `1px solid ${ui.cardBorder}`,
           borderRadius: 12,
@@ -1216,55 +1274,108 @@ function HiringImpactView({ ui, darkMode }) {
           marginBottom: 14,
         }}
       >
-        <div>
-          <label style={labelStyle}>From</label>
-          <input
-            type="month"
-            value={from}
-            max={to}
-            onChange={(e) => setFrom(e.target.value)}
-            style={inputStyle}
-          />
+        {/* Row 1: period, marker, export */}
+        <div
+          style={{
+            display: "flex",
+            gap: 12,
+            flexWrap: "wrap",
+            alignItems: "flex-end",
+          }}
+        >
+          <div>
+            <label style={labelStyle}>From</label>
+            <input
+              type="month"
+              value={from}
+              max={to}
+              onChange={(e) => setFrom(e.target.value)}
+              style={inputStyle}
+            />
+          </div>
+          <div>
+            <label style={labelStyle}>To</label>
+            <input
+              type="month"
+              value={to}
+              min={from}
+              onChange={(e) => setTo(e.target.value)}
+              style={inputStyle}
+            />
+          </div>
+          <div>
+            <label style={labelStyle}>{LABELS.markInput}</label>
+            <input
+              type="month"
+              value={markMonth}
+              min={from}
+              max={to}
+              onChange={(e) => setMarkMonth(e.target.value)}
+              style={inputStyle}
+            />
+          </div>
+          <div style={{ marginLeft: "auto" }}>
+            <button
+              onClick={handleExport}
+              disabled={exportDisabled}
+              style={{
+                background: exportDisabled ? ui.inputBg : FB,
+                color: exportDisabled ? ui.textMuted : "#fff",
+                border: "none",
+                borderRadius: 7,
+                padding: "7px 16px",
+                fontSize: "0.8rem",
+                fontWeight: 700,
+                fontFamily: font,
+                cursor: exportDisabled ? "not-allowed" : "pointer",
+              }}
+            >
+              {exporting ? "Exporting…" : "Export PDF"}
+            </button>
+          </div>
         </div>
-        <div>
-          <label style={labelStyle}>To</label>
-          <input
-            type="month"
-            value={to}
-            min={from}
-            onChange={(e) => setTo(e.target.value)}
-            style={inputStyle}
-          />
-        </div>
-        <div>
-          <label style={labelStyle}>{LABELS.markInput}</label>
-          <input
-            type="month"
-            value={markMonth}
-            min={from}
-            max={to}
-            onChange={(e) => setMarkMonth(e.target.value)}
-            style={inputStyle}
-          />
-        </div>
-        <div style={{ marginLeft: "auto" }}>
-          <button
-            onClick={handleExport}
-            disabled={exportDisabled}
-            style={{
-              background: exportDisabled ? ui.inputBg : FB,
-              color: exportDisabled ? ui.textMuted : "#fff",
-              border: "none",
-              borderRadius: 7,
-              padding: "7px 16px",
-              fontSize: "0.8rem",
-              fontWeight: 700,
-              fontFamily: font,
-              cursor: exportDisabled ? "not-allowed" : "pointer",
-            }}
-          >
-            {exporting ? "Exporting…" : "Export PDF"}
-          </button>
+
+        {/* Row 2: multi-select filters */}
+        <div
+          style={{
+            display: "flex",
+            gap: 12,
+            flexWrap: "wrap",
+            alignItems: "flex-end",
+            marginTop: 12,
+            paddingTop: 12,
+            borderTop: `1px solid ${ui.gridLine}`,
+          }}
+        >
+          {FILTER_DEFS.map((f) => (
+            <MultiSelect
+              key={f.id}
+              ui={ui}
+              label={f.label}
+              options={options[f.opt] || []}
+              value={filters[f.id]}
+              onChange={(v) => setFilters((prev) => ({ ...prev, [f.id]: v }))}
+              width={f.id === "proc" ? 190 : 160}
+            />
+          ))}
+          {activeCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setFilters(DEFAULT_FILTERS)}
+              style={{
+                background: "transparent",
+                border: `1px solid ${ui.cardBorder}`,
+                borderRadius: 7,
+                padding: "7px 12px",
+                fontSize: "0.75rem",
+                color: ui.textSub,
+                cursor: "pointer",
+                fontFamily: font,
+              }}
+            >
+              Clear all filters ({activeCount})
+            </button>
+          )}
         </div>
       </div>
 
