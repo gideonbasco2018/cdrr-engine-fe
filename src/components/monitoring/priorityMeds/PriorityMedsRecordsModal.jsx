@@ -1,7 +1,7 @@
 // src/components/monitoring/priorityMeds/PriorityMedsRecordsModal.jsx
 import { useState, useEffect, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
-import * as XLSX from "xlsx";
+import { exportPriorityMedsExcel } from "./exportPriorityMedsExcel";
 import {
   getPriorityMedsRecords,
   getPriorityMedsGenericNames,
@@ -11,7 +11,6 @@ const FB = "#1877F2";
 const font =
   "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 const PAGE_SIZE = 50;
-const EXPORT_PAGE_SIZE = 500;
 
 // ── Multi-select dropdown for generic names (rendered in <body>) ──────
 function GenericNamePicker({ options, selected, onChange, ui, darkMode }) {
@@ -41,20 +40,29 @@ function GenericNamePicker({ options, selected, onChange, ui, darkMode }) {
       }
     };
     const close = () => setOpen(false);
+    // Close the dropdown when the page scrolls, but not when its own list scrolls
+    const onScroll = (e) => {
+      if (!popRef.current?.contains(e.target)) setOpen(false);
+    };
     document.addEventListener("mousedown", outside);
     window.addEventListener("keydown", onKey, true);
     window.addEventListener("resize", close);
+    window.addEventListener("scroll", onScroll, true);
     return () => {
       document.removeEventListener("mousedown", outside);
       window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("resize", close);
+      window.removeEventListener("scroll", onScroll, true);
     };
   }, [open]);
 
   const toggleOpen = () => {
     if (!open && btnRef.current) {
       const r = btnRef.current.getBoundingClientRect();
-      setPos({ top: r.bottom + 6, left: r.left });
+      setPos({
+        top: Math.max(8, Math.min(r.bottom + 6, window.innerHeight - 390)),
+        left: r.left,
+      });
     }
     setOpen((o) => !o);
   };
@@ -255,7 +263,15 @@ function GenericNamePicker({ options, selected, onChange, ui, darkMode }) {
 /**
  * target = { title, program, exportFilename }
  */
-function PriorityMedsRecordsModal({ target, ui, darkMode, onClose }) {
+function PriorityMedsRecordsModal({
+  target,
+  ui,
+  darkMode,
+  onClose,
+  inline = false,
+  summary,
+  entryTypes,
+}) {
   const [rows, setRows] = useState([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -281,7 +297,10 @@ function PriorityMedsRecordsModal({ target, ui, darkMode, onClose }) {
   // Load the generic name options once per program
   useEffect(() => {
     let cancelled = false;
-    getPriorityMedsGenericNames({ program: target.program })
+    getPriorityMedsGenericNames({
+      program: target.program,
+      entry_types: entryTypes,
+    })
       .then((res) => {
         if (!cancelled) setGenericOptions(res.data ?? []);
       })
@@ -295,6 +314,7 @@ function PriorityMedsRecordsModal({ target, ui, darkMode, onClose }) {
     program: target.program,
     search: query || undefined,
     generic_names: selectedGenerics.length ? selectedGenerics : undefined,
+    entry_types: entryTypes,
     page: pageNum,
     page_size: pageSize,
   });
@@ -322,12 +342,13 @@ function PriorityMedsRecordsModal({ target, ui, darkMode, onClose }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target, page, query, selectedGenerics]);
 
-  // Close on Escape
+  // Close on Escape (modal mode only)
   useEffect(() => {
+    if (inline) return;
     const onKey = (e) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, inline]);
 
   const changeGenerics = (next) => {
     setSelectedGenerics(next);
@@ -339,32 +360,14 @@ function PriorityMedsRecordsModal({ target, ui, darkMode, onClose }) {
     if (exporting || total === 0) return;
     setExporting(true);
     try {
-      const pages = Math.ceil(total / EXPORT_PAGE_SIZE);
-      let all = [];
-      for (let p = 1; p <= pages; p++) {
-        const res = await getPriorityMedsRecords(
-          buildParams(p, EXPORT_PAGE_SIZE),
-        );
-        all = all.concat(res.data ?? []);
-      }
-
-      const header = ["DTN", "Generic Name", "Brand Name"];
-      const body = all.map((r) => [
-        r.dtn ?? "",
-        r.generic_name ?? "",
-        r.brand_name ?? "",
-      ]);
-
-      const ws = XLSX.utils.aoa_to_sheet([header, ...body]);
-      ws["!cols"] = [{ wch: 18 }, { wch: 40 }, { wch: 40 }];
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "Records");
-      XLSX.writeFile(
-        wb,
-        `${target.exportFilename ?? "priority-meds"}-records-${new Date()
-          .toISOString()
-          .slice(0, 10)}.xlsx`,
-      );
+      await exportPriorityMedsExcel({
+        program: target.program,
+        filename: target.exportFilename,
+        summary,
+        search: query,
+        genericNames: selectedGenerics,
+        entryTypes,
+      });
     } catch (err) {
       console.error("Export failed:", err);
       alert("Failed to export records.");
@@ -412,6 +415,288 @@ function PriorityMedsRecordsModal({ target, ui, darkMode, onClose }) {
     borderBottom: `1px solid ${line}`,
   };
 
+  const panel = (
+    <div
+      onClick={(e) => e.stopPropagation()}
+      style={{
+        width: inline ? "100%" : "min(900px, 100%)",
+        maxHeight: inline ? 640 : "88vh",
+        flexShrink: 0,
+        display: "flex",
+        flexDirection: "column",
+        background: ui.cardBg,
+        border: `1px solid ${ui.cardBorder}`,
+        borderRadius: inline ? 12 : 16,
+        boxShadow: inline ? "none" : "0 20px 60px rgba(0,0,0,0.45)",
+        fontFamily: font,
+        overflow: "hidden",
+      }}
+    >
+      {/* Header */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 12,
+          padding: "14px 18px",
+          borderBottom: `1px solid ${line}`,
+          flexWrap: "wrap",
+        }}
+      >
+        <div>
+          <div
+            style={{
+              fontSize: "0.95rem",
+              fontWeight: 700,
+              color: ui.textPrimary,
+            }}
+          >
+            {target.title}
+          </div>
+          <div style={{ fontSize: "0.72rem", color: ui.textMuted }}>
+            {loading && rows.length === 0
+              ? "Loading…"
+              : `${total.toLocaleString()} record(s)${filtersActive ? " (filtered)" : ""}`}
+          </div>
+        </div>
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <input
+            type="text"
+            name="priority-meds-search"
+            autoComplete="off"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search DTN, generic or brand…"
+            style={{
+              width: 230,
+              background: "transparent",
+              border: `1px solid ${ui.cardBorder}`,
+              borderRadius: 8,
+              padding: "6px 10px",
+              fontSize: "0.78rem",
+              color: ui.textPrimary,
+              outline: "none",
+              fontFamily: font,
+              colorScheme: darkMode ? "dark" : "light",
+            }}
+          />
+          <button
+            onClick={handleExport}
+            disabled={exporting || loading || total === 0}
+            title="Export the filtered records to Excel"
+            style={{
+              ...btn(exporting || loading || total === 0),
+              color: FB,
+              border: `1px solid ${FB}`,
+            }}
+          >
+            {exporting ? "Exporting…" : "⬇ Export Excel"}
+          </button>
+          {!inline && (
+            <button onClick={onClose} title="Close (Esc)" style={btn(false)}>
+              ✕
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Generic name filter */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 10,
+          padding: "10px 18px",
+          borderBottom: `1px solid ${line}`,
+          flexWrap: "wrap",
+        }}
+      >
+        <span
+          style={{
+            fontSize: "0.65rem",
+            fontWeight: 700,
+            textTransform: "uppercase",
+            letterSpacing: "0.06em",
+            color: ui.textMuted,
+          }}
+        >
+          Generic Name
+        </span>
+        <GenericNamePicker
+          options={genericOptions}
+          selected={selectedGenerics}
+          onChange={changeGenerics}
+          ui={ui}
+          darkMode={darkMode}
+        />
+        {selectedGenerics.length > 0 && (
+          <div
+            style={{
+              display: "flex",
+              gap: 6,
+              flexWrap: "wrap",
+              maxHeight: 64,
+              overflowY: "auto",
+              flex: 1,
+              minWidth: 0,
+            }}
+          >
+            {selectedGenerics.map((name) => (
+              <span
+                key={name}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                  padding: "2px 10px",
+                  borderRadius: 99,
+                  border: `1px solid ${FB}`,
+                  background: `${FB}15`,
+                  color: FB,
+                  fontSize: "0.7rem",
+                  fontWeight: 600,
+                }}
+              >
+                {name}
+                <span
+                  onClick={() =>
+                    changeGenerics(selectedGenerics.filter((n) => n !== name))
+                  }
+                  title="Remove"
+                  style={{ cursor: "pointer", opacity: 0.8 }}
+                >
+                  ✕
+                </span>
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Table */}
+      <div
+        style={{
+          flex: 1,
+          minHeight: 240,
+          overflow: "auto",
+          opacity: loading && rows.length > 0 ? 0.5 : 1,
+          transition: "opacity 0.2s",
+        }}
+      >
+        {error ? (
+          <div
+            style={{
+              textAlign: "center",
+              padding: 40,
+              color: "#f87171",
+              fontSize: "0.85rem",
+            }}
+          >
+            {error}
+          </div>
+        ) : loading && rows.length === 0 ? (
+          <div
+            style={{
+              textAlign: "center",
+              padding: 40,
+              color: ui.textMuted,
+              fontSize: "0.85rem",
+            }}
+          >
+            Loading records…
+          </div>
+        ) : rows.length === 0 ? (
+          <div
+            style={{
+              textAlign: "center",
+              padding: 40,
+              color: ui.textMuted,
+              fontSize: "0.85rem",
+            }}
+          >
+            No records found
+          </div>
+        ) : (
+          <table style={{ width: "100%", borderCollapse: "collapse" }}>
+            <thead>
+              <tr>
+                <th style={{ ...th, textAlign: "center", width: 50 }}>#</th>
+                <th style={th}>DTN</th>
+                <th style={th}>Generic Name</th>
+                <th style={th}>Brand Name</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr
+                  key={r.db_id ?? `${r.dtn}-${i}`}
+                  onMouseEnter={(e) =>
+                    (e.currentTarget.style.background = ui.hoverBg)
+                  }
+                  onMouseLeave={(e) =>
+                    (e.currentTarget.style.background = "transparent")
+                  }
+                >
+                  <td
+                    style={{
+                      ...td,
+                      textAlign: "center",
+                      color: ui.textMuted,
+                    }}
+                  >
+                    {(page - 1) * PAGE_SIZE + i + 1}
+                  </td>
+                  <td style={{ ...td, fontWeight: 600, color: FB }}>
+                    {r.dtn ?? "—"}
+                  </td>
+                  <td style={td}>{r.generic_name ?? "—"}</td>
+                  <td style={td}>{r.brand_name ?? "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      {/* Footer / pagination */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          padding: "10px 18px",
+          borderTop: `1px solid ${line}`,
+        }}
+      >
+        <span style={{ fontSize: "0.72rem", color: ui.textMuted }}>
+          {start}–{end} of {total.toLocaleString()}
+        </span>
+        <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+          <button
+            style={btn(page === 1 || loading)}
+            disabled={page === 1 || loading}
+            onClick={() => setPage((p) => p - 1)}
+          >
+            ‹ Prev
+          </button>
+          <span style={{ fontSize: "0.72rem", color: ui.textMuted }}>
+            Page {page} / {totalPages}
+          </span>
+          <button
+            style={btn(page >= totalPages || loading)}
+            disabled={page >= totalPages || loading}
+            onClick={() => setPage((p) => p + 1)}
+          >
+            Next ›
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  if (inline) return panel;
+
   return createPortal(
     <div
       onClick={onClose}
@@ -426,280 +711,7 @@ function PriorityMedsRecordsModal({ target, ui, darkMode, onClose }) {
         padding: 20,
       }}
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        style={{
-          width: "min(900px, 100%)",
-          maxHeight: "88vh",
-          display: "flex",
-          flexDirection: "column",
-          background: ui.cardBg,
-          border: `1px solid ${ui.cardBorder}`,
-          borderRadius: 16,
-          boxShadow: "0 20px 60px rgba(0,0,0,0.45)",
-          fontFamily: font,
-          overflow: "hidden",
-        }}
-      >
-        {/* Header */}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 12,
-            padding: "14px 18px",
-            borderBottom: `1px solid ${line}`,
-            flexWrap: "wrap",
-          }}
-        >
-          <div>
-            <div
-              style={{
-                fontSize: "0.95rem",
-                fontWeight: 700,
-                color: ui.textPrimary,
-              }}
-            >
-              {target.title}
-            </div>
-            <div style={{ fontSize: "0.72rem", color: ui.textMuted }}>
-              {loading && rows.length === 0
-                ? "Loading…"
-                : `${total.toLocaleString()} record(s)${filtersActive ? " (filtered)" : ""}`}
-            </div>
-          </div>
-          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <input
-              type="text"
-              name="priority-meds-search"
-              autoComplete="off"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search DTN, generic or brand…"
-              style={{
-                width: 230,
-                background: "transparent",
-                border: `1px solid ${ui.cardBorder}`,
-                borderRadius: 8,
-                padding: "6px 10px",
-                fontSize: "0.78rem",
-                color: ui.textPrimary,
-                outline: "none",
-                fontFamily: font,
-                colorScheme: darkMode ? "dark" : "light",
-              }}
-            />
-            <button
-              onClick={handleExport}
-              disabled={exporting || loading || total === 0}
-              title="Export the filtered records to Excel"
-              style={{
-                ...btn(exporting || loading || total === 0),
-                color: FB,
-                border: `1px solid ${FB}`,
-              }}
-            >
-              {exporting ? "Exporting…" : "⬇ Export Excel"}
-            </button>
-            <button onClick={onClose} title="Close (Esc)" style={btn(false)}>
-              ✕
-            </button>
-          </div>
-        </div>
-
-        {/* Generic name filter */}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 10,
-            padding: "10px 18px",
-            borderBottom: `1px solid ${line}`,
-            flexWrap: "wrap",
-          }}
-        >
-          <span
-            style={{
-              fontSize: "0.65rem",
-              fontWeight: 700,
-              textTransform: "uppercase",
-              letterSpacing: "0.06em",
-              color: ui.textMuted,
-            }}
-          >
-            Generic Name
-          </span>
-          <GenericNamePicker
-            options={genericOptions}
-            selected={selectedGenerics}
-            onChange={changeGenerics}
-            ui={ui}
-            darkMode={darkMode}
-          />
-          {selectedGenerics.length > 0 && (
-            <div
-              style={{
-                display: "flex",
-                gap: 6,
-                flexWrap: "wrap",
-                maxHeight: 64,
-                overflowY: "auto",
-                flex: 1,
-                minWidth: 0,
-              }}
-            >
-              {selectedGenerics.map((name) => (
-                <span
-                  key={name}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 6,
-                    padding: "2px 10px",
-                    borderRadius: 99,
-                    border: `1px solid ${FB}`,
-                    background: `${FB}15`,
-                    color: FB,
-                    fontSize: "0.7rem",
-                    fontWeight: 600,
-                  }}
-                >
-                  {name}
-                  <span
-                    onClick={() =>
-                      changeGenerics(selectedGenerics.filter((n) => n !== name))
-                    }
-                    title="Remove"
-                    style={{ cursor: "pointer", opacity: 0.8 }}
-                  >
-                    ✕
-                  </span>
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Table */}
-        <div
-          style={{
-            flex: 1,
-            minHeight: 240,
-            overflow: "auto",
-            opacity: loading && rows.length > 0 ? 0.5 : 1,
-            transition: "opacity 0.2s",
-          }}
-        >
-          {error ? (
-            <div
-              style={{
-                textAlign: "center",
-                padding: 40,
-                color: "#f87171",
-                fontSize: "0.85rem",
-              }}
-            >
-              {error}
-            </div>
-          ) : loading && rows.length === 0 ? (
-            <div
-              style={{
-                textAlign: "center",
-                padding: 40,
-                color: ui.textMuted,
-                fontSize: "0.85rem",
-              }}
-            >
-              Loading records…
-            </div>
-          ) : rows.length === 0 ? (
-            <div
-              style={{
-                textAlign: "center",
-                padding: 40,
-                color: ui.textMuted,
-                fontSize: "0.85rem",
-              }}
-            >
-              No records found
-            </div>
-          ) : (
-            <table style={{ width: "100%", borderCollapse: "collapse" }}>
-              <thead>
-                <tr>
-                  <th style={{ ...th, textAlign: "center", width: 50 }}>#</th>
-                  <th style={th}>DTN</th>
-                  <th style={th}>Generic Name</th>
-                  <th style={th}>Brand Name</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r, i) => (
-                  <tr
-                    key={r.db_id ?? `${r.dtn}-${i}`}
-                    onMouseEnter={(e) =>
-                      (e.currentTarget.style.background = ui.hoverBg)
-                    }
-                    onMouseLeave={(e) =>
-                      (e.currentTarget.style.background = "transparent")
-                    }
-                  >
-                    <td
-                      style={{
-                        ...td,
-                        textAlign: "center",
-                        color: ui.textMuted,
-                      }}
-                    >
-                      {(page - 1) * PAGE_SIZE + i + 1}
-                    </td>
-                    <td style={{ ...td, fontWeight: 600, color: FB }}>
-                      {r.dtn ?? "—"}
-                    </td>
-                    <td style={td}>{r.generic_name ?? "—"}</td>
-                    <td style={td}>{r.brand_name ?? "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-
-        {/* Footer / pagination */}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            padding: "10px 18px",
-            borderTop: `1px solid ${line}`,
-          }}
-        >
-          <span style={{ fontSize: "0.72rem", color: ui.textMuted }}>
-            {start}–{end} of {total.toLocaleString()}
-          </span>
-          <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-            <button
-              style={btn(page === 1 || loading)}
-              disabled={page === 1 || loading}
-              onClick={() => setPage((p) => p - 1)}
-            >
-              ‹ Prev
-            </button>
-            <span style={{ fontSize: "0.72rem", color: ui.textMuted }}>
-              Page {page} / {totalPages}
-            </span>
-            <button
-              style={btn(page >= totalPages || loading)}
-              disabled={page >= totalPages || loading}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              Next ›
-            </button>
-          </div>
-        </div>
-      </div>
+      {panel}
     </div>,
     document.body,
   );
