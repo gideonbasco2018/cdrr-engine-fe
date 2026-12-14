@@ -380,6 +380,7 @@ export default function WorkloadRecordsModal({
         >
           {/* Header */}
           <div
+            data-tour="wr-header"
             style={{
               display: "flex",
               alignItems: "center",
@@ -425,6 +426,7 @@ export default function WorkloadRecordsModal({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search DTN…"
+                data-tour="wr-search"
                 style={field}
               />
               <button
@@ -432,10 +434,11 @@ export default function WorkloadRecordsModal({
                 disabled={exporting || loading || total === 0}
                 style={btn(exporting || loading || total === 0)}
                 title="Export filtered records to Excel"
+                data-tour="wr-export"
               >
                 ⬇ {exporting ? "Exporting…" : "Export Excel"}
               </button>
-              <button onClick={onClose} style={btn(false)} title="Close (Esc)">
+              <button data-tour="wr-close" onClick={onClose} style={btn(false)} title="Close (Esc)">
                 ✕
               </button>
             </div>
@@ -443,6 +446,7 @@ export default function WorkloadRecordsModal({
 
           {/* Status chips + Doc type */}
           <div
+            data-tour="wr-filters"
             style={{
               display: "flex",
               alignItems: "center",
@@ -516,6 +520,7 @@ export default function WorkloadRecordsModal({
 
           {/* Date ranges */}
           <div
+            data-tour="wr-dates"
             style={{
               display: "flex",
               alignItems: "center",
@@ -664,7 +669,7 @@ export default function WorkloadRecordsModal({
                   No records found
                 </div>
               ) : (
-                <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                <table data-tour="wr-table" style={{ width: "100%", borderCollapse: "collapse" }}>
                   <thead>
                     <tr>
                       <th style={{ ...th, textAlign: "center" }}>#</th>
@@ -708,6 +713,7 @@ export default function WorkloadRecordsModal({
                         <td style={td}>
                           {r.dtn ? (
                             <span
+                              data-tour={i === 0 ? "wr-dtn" : undefined}
                               onClick={() => setDoctrackRow(r)}
                               title="View document tracking"
                               style={{
@@ -763,6 +769,7 @@ export default function WorkloadRecordsModal({
                           }}
                         >
                           <button
+                            data-tour={i === 0 ? "wr-actions" : undefined}
                             onClick={(e) => {
                               e.stopPropagation();
                               const rect =
@@ -788,6 +795,7 @@ export default function WorkloadRecordsModal({
 
           {/* Footer */}
           <div
+            data-tour="wr-pages"
             style={{
               display: "flex",
               alignItems: "center",

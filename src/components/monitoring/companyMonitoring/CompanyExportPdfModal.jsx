@@ -114,6 +114,7 @@ export default function CompanyExportPdfModal({
         </div>
 
         <label
+          data-tour="ce-all"
           style={{
             display: "flex",
             gap: 8,
@@ -140,6 +141,7 @@ export default function CompanyExportPdfModal({
         {PDF_SECTIONS.map((s) => (
           <label
             key={s.key}
+            data-tour={`ce-sec-${s.key}`}
             style={{
               display: "flex",
               gap: 8,
@@ -190,6 +192,7 @@ export default function CompanyExportPdfModal({
           }}
         >
           <button
+            data-tour="ce-cancel"
             onClick={onClose}
             disabled={busy}
             style={{
@@ -206,6 +209,7 @@ export default function CompanyExportPdfModal({
             {result && !result.error ? "Close" : "Cancel"}
           </button>
           <button
+            data-tour="ce-generate"
             onClick={generate}
             disabled={busy || picked.size === 0}
             style={{

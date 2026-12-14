@@ -436,6 +436,7 @@ function UsersView({
 
       {/* ── KPI Cards ── */}
       <div
+        data-tour="us-kpis"
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(4,1fr)",
@@ -525,7 +526,7 @@ function UsersView({
         }}
       >
         {/* Search */}
-        <div style={{ flex: "1 1 200px" }}>
+        <div data-tour="us-search" style={{ flex: "1 1 200px" }}>
           <label
             style={{
               fontSize: "0.63rem",
@@ -576,7 +577,7 @@ function UsersView({
         </div>
 
         {/* Role filter */}
-        <div>
+        <div data-tour="us-roles">
           <label
             style={{
               fontSize: "0.63rem",
@@ -614,7 +615,7 @@ function UsersView({
         </div>
 
         {/* Status filter */}
-        <div>
+        <div data-tour="us-status">
           <label
             style={{
               fontSize: "0.63rem",
@@ -669,7 +670,7 @@ function UsersView({
 
       {/* ── Results count ── */}
       {search || roleFilter !== "All" || statusFilter !== "All" ? (
-        <p style={{ margin: 0, fontSize: "0.72rem", color: textS }}>
+        <p data-tour="us-count" style={{ margin: 0, fontSize: "0.72rem", color: textS }}>
           Showing <strong style={{ color: textP }}>{filtered.length}</strong> of{" "}
           {users.length} users
         </p>
@@ -677,6 +678,7 @@ function UsersView({
 
       {/* ── User Cards Grid ── */}
       <div
+        data-tour="us-grid"
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))",
@@ -695,6 +697,7 @@ function UsersView({
 
           return (
             <div
+              data-tour={idx === 0 ? "us-card" : undefined}
               key={user.id}
               className="uv2-card"
               style={{
@@ -817,6 +820,7 @@ function UsersView({
                     {/* Action button */}
                     {isViewing ? (
                       <button
+                        data-tour={idx === 0 ? "us-viewas" : undefined}
                         className="uv2-btn-view"
                         onClick={() => setImpersonating(null)}
                         style={{
@@ -839,6 +843,7 @@ function UsersView({
                       </button>
                     ) : (
                       <button
+                        data-tour={idx === 0 ? "us-viewas" : undefined}
                         className="uv2-btn-view"
                         onClick={() =>
                           user.status !== "Suspended" &&
@@ -898,6 +903,7 @@ function UsersView({
 
                   {/* Role + Status badges */}
                   <div
+                    data-tour={idx === 0 ? "us-badges" : undefined}
                     style={{
                       display: "flex",
                       gap: 5,

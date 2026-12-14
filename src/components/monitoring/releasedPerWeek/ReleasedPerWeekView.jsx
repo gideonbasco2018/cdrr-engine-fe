@@ -1394,6 +1394,7 @@ function ReleasedModal({
       >
         {/* Header */}
         <div
+          data-tour="rq-header"
           style={{
             display: "flex",
             alignItems: "center",
@@ -1422,6 +1423,7 @@ function ReleasedModal({
           {isCompleted && (
             <button
               type="button"
+              data-tour="rq-dup"
               onClick={() => setHighlightDup((v) => !v)}
               disabled={!summary}
               title="Highlight rows that share the same DTN"
@@ -1442,7 +1444,7 @@ function ReleasedModal({
               {highlightDup ? "✓ " : ""}Highlight duplicates ({dupDtnCount})
             </button>
           )}
-          <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+          <div data-tour="rq-tools" style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
             <input
               type="text"
               value={search}
@@ -1507,6 +1509,7 @@ function ReleasedModal({
               {exporting ? "Exporting…" : `⬇ Export Excel (${total})`}
             </button>
             <button
+              data-tour="rq-close"
               onClick={onClose}
               style={{
                 width: 28,
@@ -1557,6 +1560,7 @@ function ReleasedModal({
                 }}
               >
                 <table
+                  data-tour="rq-table"
                   style={{
                     width: "100%",
                     borderCollapse: "collapse",
@@ -1608,6 +1612,7 @@ function ReleasedModal({
                         <td style={{ padding: "8px 12px", fontWeight: 600 }}>
                           <button
                             type="button"
+                            data-tour={i === 0 ? "rq-dtn" : undefined}
                             onClick={() => onDoctrack(t)}
                             title="Open Doctrack"
                             style={{
@@ -1718,7 +1723,7 @@ function ReleasedModal({
                         <td
                           style={{ padding: "8px 12px", whiteSpace: "nowrap" }}
                         >
-                          <div style={{ display: "flex", gap: 6 }}>
+                          <div data-tour={i === 0 ? "rq-actions" : undefined} style={{ display: "flex", gap: 6 }}>
                             <button
                               type="button"
                               onClick={() => onDetails(t)}
@@ -1761,6 +1766,7 @@ function ReleasedModal({
 
           {isCompleted && (
             <aside
+              data-tour="rq-side"
               style={{
                 width: 300,
                 flexShrink: 0,
@@ -1945,6 +1951,7 @@ function ReleasedModal({
 
           {!isCompleted && (
             <aside
+              data-tour="rq-side"
               style={{
                 width: 300,
                 flexShrink: 0,
@@ -1988,6 +1995,7 @@ function ReleasedModal({
         {/* Pagination */}
         {total > 0 && (
           <div
+            data-tour="rq-pages"
             style={{
               display: "flex",
               alignItems: "center",
@@ -2564,6 +2572,7 @@ export default function ReleasedPerWeekView({ darkMode }) {
     <div style={{ display: "flex", flexDirection: "column", gap: "0.9rem" }}>
       {/* Toolbar */}
       <div
+        data-tour="rw-toolbar"
         style={{
           ...card,
           display: "flex",
@@ -2593,6 +2602,7 @@ export default function ReleasedPerWeekView({ darkMode }) {
           }}
         >
           <select
+            data-tour="rw-weeks"
             value={draftWeeks}
             onChange={(e) => setDraftWeeks(Number(e.target.value))}
             style={{
@@ -2641,6 +2651,7 @@ export default function ReleasedPerWeekView({ darkMode }) {
             buttonStyle={btn}
           />
           <button
+            data-tour="rw-search"
             onClick={applyFilters}
             disabled={loading || (hasSearched && !filtersDirty)}
             title={
@@ -2663,10 +2674,11 @@ export default function ReleasedPerWeekView({ darkMode }) {
           >
             🔍 Search
           </button>
-          <button onClick={load} disabled={loading || !hasSearched} style={btn}>
+          <button data-tour="rw-refresh" onClick={load} disabled={loading || !hasSearched} style={btn}>
             {loading ? "Refreshing…" : "↻ Refresh"}
           </button>
           <button
+            data-tour="rw-export"
             onClick={exportExcel}
             disabled={exporting || !data || data.total === 0}
             style={{
@@ -2690,6 +2702,7 @@ export default function ReleasedPerWeekView({ darkMode }) {
 
       {!hasSearched ? (
         <div
+          data-tour="rw-empty"
           style={{
             padding: "2rem",
             textAlign: "center",
@@ -2704,7 +2717,7 @@ export default function ReleasedPerWeekView({ darkMode }) {
         data && (
           <>
             {/* KPI tiles */}
-            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <div data-tour="rw-tiles" style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
               {tile(
                 "This week (so far)",
                 thisWeek,
@@ -2731,7 +2744,7 @@ export default function ReleasedPerWeekView({ darkMode }) {
             </div>
 
             {/* Week cards */}
-            <div style={{ ...card, padding: "0.8rem 1rem" }}>
+            <div data-tour="rw-cards" style={{ ...card, padding: "0.8rem 1rem" }}>
               <div
                 style={{
                   fontSize: "0.74rem",
@@ -2850,7 +2863,7 @@ export default function ReleasedPerWeekView({ darkMode }) {
             )}
 
             {/* Evaluator × week matrix */}
-            <div style={{ ...card, overflow: "hidden" }}>
+            <div data-tour="rw-matrix" style={{ ...card, overflow: "hidden" }}>
               <div style={{ maxHeight: 480, overflow: "auto" }}>
                 <table style={{ borderCollapse: "collapse", width: "100%" }}>
                   <thead>

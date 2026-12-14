@@ -38,6 +38,21 @@ const ADVANCED_INSIDE = [
       "many they hold; pick a step first to see only the people at that step.",
   },
   {
+    target: "gqa-decked-to",
+    section: S_ADV,
+    action: "pick",
+    title: "Decked to (first deck)",
+    body:
+      "Only applications that were first decked to this person, wherever they " +
+      "are now. Each name shows how many; Anyone = no filter.",
+    tips: [
+      "With a person picked, the Decked Date range below applies to that first deck, and the names' counts follow those dates.",
+    ],
+    counted:
+      "First deck = the earliest Evaluator task of the application. Each " +
+      "application counts once, for the person it was first decked to.",
+  },
+  {
     target: "gqa-rec",
     section: S_ADV,
     action: "pick",
@@ -72,7 +87,9 @@ const ADVANCED_INSIDE = [
     body:
       "From-to ranges for Released, End, Date Printed, Compliance Docs and " +
       "Decked Date. Fill in one side only to get everything before or after a date.",
-    counted: "Decked Date = when the Decker last forwarded the application to the Evaluator.",
+    counted:
+      "Decked Date = when the Decker last forwarded the application to the " +
+      "Evaluator. With Decked to picked, it is the date of that first deck instead.",
   },
   {
     target: "gqa-reset",
@@ -719,6 +736,7 @@ export const GMP_QUEUE_TOUR_STEPS = [
     body: "Use this button any time you need a reminder.",
     tips: [
       "In the way? Drag it up to the top-right corner, or back down. It stays where you put it.",
+      "Don't need it? Rest the mouse on it for 1 second, then click the small × to hide it on this page until you log in again.",
     ],
   },
 ];

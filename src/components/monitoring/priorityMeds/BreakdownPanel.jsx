@@ -151,6 +151,7 @@ function BreakdownPanel({
     >
       {/* Grand total strip */}
       <div
+        data-tour="pm-total"
         style={{
           ...cardStyle,
           padding: "14px 20px",
@@ -177,6 +178,7 @@ function BreakdownPanel({
           )}
         </span>
         <span
+          data-tour="pm-total-num"
           onClick={totalClickable ? onTotalClick : undefined}
           title={totalClickable ? "Click to view records" : undefined}
           style={{
@@ -193,7 +195,7 @@ function BreakdownPanel({
       </div>
 
       {/* Table */}
-      <div style={cardStyle}>
+      <div data-tour="pm-table" style={cardStyle}>
         <div
           style={{
             display: "flex",
@@ -217,6 +219,7 @@ function BreakdownPanel({
           </span>
           {onExportExcel && (
             <button
+              data-tour="pm-export"
               onClick={onExportExcel}
               disabled={exporting}
               style={{
@@ -319,7 +322,7 @@ function BreakdownPanel({
 
       {/* Chart */}
       {chartData && (
-        <div style={{ ...cardStyle, padding: "16px 20px 24px" }}>
+        <div data-tour="pm-chart" style={{ ...cardStyle, padding: "16px 20px 24px" }}>
           <p
             style={{
               margin: "0 0 12px",

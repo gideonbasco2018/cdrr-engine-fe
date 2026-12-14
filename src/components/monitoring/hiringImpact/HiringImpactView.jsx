@@ -320,6 +320,7 @@ function Chart({ points, series, type, markIdx, onMarkChange, ui }) {
         {/* draggable marker */}
         {markX != null && (
           <g
+            data-tour="hi-marker"
             onPointerDown={startDrag}
             onPointerMove={doDrag}
             onPointerUp={endDrag}
@@ -436,6 +437,7 @@ function StatCard({
   toLabel,
   badge,
   tone,
+  tour,
 }) {
   const color =
     badge == null
@@ -447,6 +449,7 @@ function StatCard({
           : FB;
   return (
     <div
+      data-tour={tour}
       style={{
         background: ui.cardBg,
         border: `1px solid ${ui.cardBorder}`,
@@ -516,9 +519,10 @@ function StatCard({
   );
 }
 
-function ChartCard({ ui, title, legend, children }) {
+function ChartCard({ ui, title, legend, children, tour }) {
   return (
     <div
+      data-tour={tour}
       style={{
         background: ui.cardBg,
         border: `1px solid ${ui.cardBorder}`,
@@ -645,6 +649,7 @@ function MonthlyTable({ ui, points, markIdx }) {
 
   return (
     <div
+      data-tour="hi-table"
       style={{
         background: ui.cardBg,
         border: `1px solid ${ui.cardBorder}`,
@@ -675,12 +680,14 @@ function MonthlyTable({ ui, points, markIdx }) {
         </span>
         <div style={{ display: "flex", gap: 6 }}>
           <button
+            data-tour="hi-how"
             onClick={() => setShowHow((v) => !v)}
             style={smallBtn(showHow)}
           >
             ⓘ How is this computed?
           </button>
           <button
+            data-tour="hi-order"
             onClick={() => setNewestFirst((v) => !v)}
             style={smallBtn(false)}
           >
@@ -810,7 +817,7 @@ function MonthlyTable({ ui, points, markIdx }) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => {
+            {rows.map((r, ri) => {
               const after = markIdx >= 0 && r.idx >= markIdx;
               const isMark = r.idx === markIdx;
               return (
@@ -844,6 +851,7 @@ function MonthlyTable({ ui, points, markIdx }) {
                     {signed(r.net)}
                   </td>
                   <td
+                    data-tour={ri === 0 ? "hi-backlog-cell" : undefined}
                     style={{ ...td, cursor: "help" }}
                     onMouseEnter={(e) => {
                       const b = e.currentTarget.getBoundingClientRect();
@@ -1283,7 +1291,7 @@ function HiringImpactView({ ui, darkMode }) {
             alignItems: "flex-end",
           }}
         >
-          <div>
+          <div data-tour="hi-from">
             <label style={labelStyle}>From</label>
             <input
               type="month"
@@ -1293,7 +1301,7 @@ function HiringImpactView({ ui, darkMode }) {
               style={inputStyle}
             />
           </div>
-          <div>
+          <div data-tour="hi-to">
             <label style={labelStyle}>To</label>
             <input
               type="month"
@@ -1303,7 +1311,7 @@ function HiringImpactView({ ui, darkMode }) {
               style={inputStyle}
             />
           </div>
-          <div>
+          <div data-tour="hi-mark">
             <label style={labelStyle}>{LABELS.markInput}</label>
             <input
               type="month"
@@ -1316,6 +1324,7 @@ function HiringImpactView({ ui, darkMode }) {
           </div>
           <div style={{ marginLeft: "auto" }}>
             <button
+              data-tour="hi-export"
               onClick={handleExport}
               disabled={exportDisabled}
               style={{
@@ -1337,6 +1346,7 @@ function HiringImpactView({ ui, darkMode }) {
 
         {/* Row 2: multi-select filters */}
         <div
+          data-tour="hi-filters"
           style={{
             display: "flex",
             gap: 12,
@@ -1418,6 +1428,7 @@ function HiringImpactView({ ui, darkMode }) {
             <StatCard
               ui={ui}
               title="Did more documents come in?"
+              tour="hi-stat-received"
               fromValue={stats ? stats.receivedBefore.toLocaleString() : "—"}
               fromLabel="received per month, before"
               toValue={stats ? stats.receivedAfter.toLocaleString() : "—"}
@@ -1428,6 +1439,7 @@ function HiringImpactView({ ui, darkMode }) {
             <StatCard
               ui={ui}
               title="Did we release more documents?"
+              tour="hi-stat-released"
               fromValue={stats ? stats.releasedBefore.toLocaleString() : "—"}
               fromLabel="released per month, before"
               toValue={stats ? stats.releasedAfter.toLocaleString() : "—"}
@@ -1438,6 +1450,7 @@ function HiringImpactView({ ui, darkMode }) {
             <StatCard
               ui={ui}
               title="Did the backlog go down?"
+              tour="hi-stat-backlog"
               fromValue={stats ? stats.backlogBefore.toLocaleString() : "—"}
               fromLabel={LABELS.backlogBefore}
               toValue={stats ? stats.backlogNow.toLocaleString() : "—"}
@@ -1449,6 +1462,7 @@ function HiringImpactView({ ui, darkMode }) {
 
           {stats ? (
             <p
+              data-tour="hi-insight"
               style={{
                 fontSize: "0.78rem",
                 color: ui.textSub,
@@ -1459,6 +1473,7 @@ function HiringImpactView({ ui, darkMode }) {
             </p>
           ) : (
             <p
+              data-tour="hi-insight"
               style={{
                 fontSize: "0.78rem",
                 color: ui.textMuted,
@@ -1479,6 +1494,7 @@ function HiringImpactView({ ui, darkMode }) {
             <ChartCard
               ui={ui}
               title="Received vs released per month"
+              tour="hi-chart-rr"
               legend={
                 <>
                   <Swatch color={FB} label="Received" />
@@ -1499,6 +1515,7 @@ function HiringImpactView({ ui, darkMode }) {
             <ChartCard
               ui={ui}
               title="Backlog (still in progress) at end of month"
+              tour="hi-chart-backlog"
               legend={<Swatch color={BACKLOG.color} label="Backlog" />}
             >
               <Chart

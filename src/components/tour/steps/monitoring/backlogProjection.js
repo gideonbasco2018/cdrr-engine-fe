@@ -179,6 +179,7 @@ export const BACKLOG_PROJECTION_TOUR_STEPS = [
     body: "Use this button any time you need a reminder.",
     tips: [
       "In the way? Drag it up to the top-right corner, or back down. It stays where you put it.",
+      "Don't need it? Rest the mouse on it for 1 second, then click the small × to hide it on this page until you log in again.",
     ],
   },
 ];

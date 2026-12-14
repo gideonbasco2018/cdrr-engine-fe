@@ -822,6 +822,7 @@ export default function CompanyMonitoringView({ ui, darkMode }) {
     const clickable = !!kind && Number(n) > 0;
     return (
       <div
+        data-tour={kind ? `cm-kpi-${kind}` : undefined}
         onClick={clickable ? () => setKpiModal({ kind, label }) : undefined}
         title={clickable ? "Click to see the applications" : undefined}
         style={{
@@ -904,6 +905,7 @@ export default function CompanyMonitoringView({ ui, darkMode }) {
         title="Company Monitoring"
         subtitle="Search one or more companies to see what was received, what was processed and how long each application took"
         icon="🏢"
+        tourId="cm-filters"
         ui={ui}
         darkMode={darkMode}
       >
@@ -931,6 +933,7 @@ export default function CompanyMonitoringView({ ui, darkMode }) {
               }}
               onBlur={() => setTimeout(() => setSugOpen(false), 150)}
               placeholder="Search company name (at least 2 letters)…"
+              data-tour="cm-search"
               autoComplete="off"
               style={{ ...inputSt, width: "100%", boxSizing: "border-box" }}
             />
@@ -963,7 +966,7 @@ export default function CompanyMonitoringView({ ui, darkMode }) {
             ))}
           </select>
           {hasCompany && (
-            <button onClick={clear} style={seg(false)}>
+            <button data-tour="cm-clear" onClick={clear} style={seg(false)}>
               ✕ Clear
             </button>
           )}
@@ -972,6 +975,7 @@ export default function CompanyMonitoringView({ ui, darkMode }) {
         {/* Selected companies */}
         {hasCompany && (
           <div
+            data-tour="cm-picked"
             style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}
           >
             {groups.map((g) => (
@@ -1029,6 +1033,7 @@ export default function CompanyMonitoringView({ ui, darkMode }) {
         debouncedQuery.length >= 2 &&
         createPortal(
           <div
+            data-tour="cm-sugs"
             onMouseDown={(e) => e.preventDefault()}
             style={{
               position: "fixed",
@@ -1140,6 +1145,7 @@ export default function CompanyMonitoringView({ ui, darkMode }) {
                 )}
               </span>
               <button
+                data-tour="cm-apply"
                 onClick={applyPending}
                 disabled={pendingList.length === 0}
                 style={{
@@ -1178,6 +1184,7 @@ export default function CompanyMonitoringView({ ui, darkMode }) {
 
       {!hasCompany && (
         <div
+          data-tour="cm-empty"
           style={{
             textAlign: "center",
             padding: "56px 20px",
@@ -1241,6 +1248,7 @@ export default function CompanyMonitoringView({ ui, darkMode }) {
               <span style={{ fontSize: "0.74rem", color: FB }}>Loading…</span>
             )}
             <button
+              data-tour="cm-export"
               onClick={() => setShowExportPdf(true)}
               disabled={exportDisabled}
               title="Generate a PDF report"
@@ -1259,6 +1267,7 @@ export default function CompanyMonitoringView({ ui, darkMode }) {
             </button>
           </div>
           <div
+            data-tour="cm-kpis"
             style={{
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
@@ -1332,10 +1341,11 @@ export default function CompanyMonitoringView({ ui, darkMode }) {
                 : `${scopeLabel} · applications released in each ${periodWord}, no matter when received`
             }
             icon="📊"
+            tourId="cm-period"
             ui={ui}
             darkMode={darkMode}
             action={
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              <div data-tour="cm-view" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                 <button
                   onClick={() => setShowFormula((v) => !v)}
                   style={seg(showFormula)}
@@ -1739,6 +1749,7 @@ export default function CompanyMonitoringView({ ui, darkMode }) {
             title="Evaluators"
             subtitle={`Quality Evaluation, applications ${basis} in ${scopeLabel}`}
             icon="👤"
+            tourId="cm-evals"
             ui={ui}
             darkMode={darkMode}
           >
@@ -1809,6 +1820,7 @@ export default function CompanyMonitoringView({ ui, darkMode }) {
           {/* ── Applications ── */}
           <SectionCard
             title="Applications"
+            tourId="cm-apps"
             subtitle={`${fmt(records.total)} application${records.total === 1 ? "" : "s"} ${basis} in ${scopeLabel}${evalFilter != null ? " (filtered by evaluator)" : ""}`}
             icon="📄"
             ui={ui}
@@ -1839,12 +1851,14 @@ export default function CompanyMonitoringView({ ui, darkMode }) {
               }}
             >
               <input
+                data-tour="cm-appsearch"
                 value={recSearch}
                 onChange={(e) => setRecSearch(e.target.value)}
                 placeholder="Search DTN or drug…"
                 style={{ ...inputSt, width: 220 }}
               />
               <select
+                data-tour="cm-sort"
                 value={sort}
                 onChange={(e) => setSort(e.target.value)}
                 style={inputSt}
@@ -2024,7 +2038,7 @@ export default function CompanyMonitoringView({ ui, darkMode }) {
                 color: ui.textMuted,
               }}
             >
-              <span>
+              <span data-tour="cm-pages">
                 Page {page} of {totalPages} · {fmt(records.total)} total
               </span>
               <span style={{ display: "flex", gap: 6 }}>

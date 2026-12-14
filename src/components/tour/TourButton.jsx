@@ -81,7 +81,19 @@ const FAB_CSS = `
 /* being dragged: no lift or slide, follow the pointer at once */
 .pt-fab { touch-action: none; }
 .pt-fab-drag, .pt-fab-drag:hover { cursor: grabbing; transform: scale(1.06); transition: none; }
-@media print { .pt-fab { display: none; } }
+/* the small × that hides the button (shows after resting on it 1 second) */
+.pt-fab-x {
+  position: fixed; z-index: 851; width: 20px; height: 20px; padding: 0;
+  border-radius: 50%; border: 1px solid rgba(0,0,0,.12);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: .7rem; font-weight: 700; line-height: 1; cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0,0,0,.25);
+  animation: pt-fab-x-in .18s ease-out;
+}
+.pt-fab-x:hover, .pt-fab-x:focus-visible { background: #ef4444 !important; color: #fff !important; border-color: #ef4444; }
+.pt-fab-x:focus-visible { outline: 2px solid rgba(239,68,68,.45); outline-offset: 2px; }
+@keyframes pt-fab-x-in { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: scale(1); } }
+@media print { .pt-fab, .pt-fab-x { display: none; } }
 @media (prefers-reduced-motion: reduce) {
   .pt-fab, .pt-fab-label { transition: none; }
   .pt-fab, .pt-fab::before, .pt-fab-shine::after { animation: none !important; }
@@ -128,6 +140,23 @@ function spotBottom(spot) {
   if (spot !== "top") return EDGE;
   return Math.max(EDGE, window.innerHeight - TOP_BAR - TOP_GAP - FAB);
 }
+// ── hidden until the next login ──────────────────────────────────
+// Resting the mouse on the button for 1 second shows a small ×; clicking it
+// hides the button on THIS page (or Monitoring tab) only. The key holds the
+// list of hidden pages (their `name`s). LoginPage.jsx removes the key on a
+// successful login, so the button comes back everywhere.
+const HIDE_KEY = "pageTourHidden";
+const HIDE_AFTER_MS = 1000; // rest on the button this long for the × to show
+const X_LEAVE_MS = 250; // time to move from the button onto the ×
+function readHiddenList() {
+  try {
+    const v = JSON.parse(localStorage.getItem(HIDE_KEY) || "[]");
+    return Array.isArray(v) ? v : []; // an old "1" (all pages) counts as none
+  } catch {
+    return [];
+  }
+}
+
 function readSpot() {
   try {
     return localStorage.getItem(SPOT_KEY) === "top" ? "top" : "bottom";
@@ -155,6 +184,53 @@ export function TourButton({ steps, name, label, darkMode }) {
   const popTimer = useRef(null);
   const waitTimer = useRef(null);
   const rec = useRef(null); // this tab's record, for the reminders
+  // the pages / tabs hidden until the next login; this one is hidden if listed
+  const [hiddenList, setHiddenList] = useState(readHiddenList);
+  const hidden = hiddenList.includes(tab);
+  const [showX, setShowX] = useState(false); // the × is out
+  const xTimer = useRef(null); // the 1-second rest
+  const xLeave = useRef(null); // the short wait after leaving the button / ×
+
+  // resting on the button: the × comes out after 1 second. Leaving the
+  // button (and not going onto the ×) puts it away and starts the count over.
+  const restStart = () => {
+    clearTimeout(xLeave.current);
+    if (showX || drag.current) return;
+    clearTimeout(xTimer.current);
+    xTimer.current = setTimeout(() => setShowX(true), HIDE_AFTER_MS);
+  };
+  const restEnd = () => {
+    clearTimeout(xTimer.current);
+    clearTimeout(xLeave.current);
+    xLeave.current = setTimeout(() => setShowX(false), X_LEAVE_MS);
+  };
+  const keepX = () => clearTimeout(xLeave.current);
+  const hide = () => {
+    clearTimeout(xTimer.current);
+    clearTimeout(xLeave.current);
+    setShowX(false);
+    // read again first: another page may have been hidden since this one loaded
+    const next = [...new Set([...readHiddenList(), tab])];
+    setHiddenList(next);
+    try {
+      localStorage.setItem(HIDE_KEY, JSON.stringify(next));
+    } catch {
+      /* storage blocked: hidden until this page is left */
+    }
+  };
+  // a new page or tab: no × left out from the one before
+  useEffect(() => {
+    clearTimeout(xTimer.current);
+    clearTimeout(xLeave.current);
+    setShowX(false);
+  }, [tab]);
+  useEffect(
+    () => () => {
+      clearTimeout(xTimer.current);
+      clearTimeout(xLeave.current);
+    },
+    [],
+  );
 
   // Pop the label out for POP_MS. If the tour or a popup is open, wait until
   // it is closed (checked every second).
@@ -261,11 +337,13 @@ export function TourButton({ steps, name, label, darkMode }) {
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  if (!steps) return null;
+  if (!steps || hidden) return null;
 
   // ── drag up or down; on letting go it snaps to the nearer spot ──
   const onPointerDown = (e) => {
     if (e.button !== 0) return;
+    clearTimeout(xTimer.current); // pressing / dragging is not resting
+    setShowX(false);
     drag.current = { y: e.clientY, bottom: spotBottom(spot), moved: false };
   };
   const onPointerMove = (e) => {
@@ -312,6 +390,8 @@ export function TourButton({ steps, name, label, darkMode }) {
   const start = () => {
     clearTimeout(popTimer.current);
     clearTimeout(waitTimer.current);
+    clearTimeout(xTimer.current);
+    setShowX(false);
     setPopped(false);
     setOpen(true);
     setUsed(true); // from now on: shine only
@@ -340,6 +420,8 @@ export function TourButton({ steps, name, label, darkMode }) {
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
+        onPointerEnter={restStart}
+        onPointerLeave={restEnd}
         className={`pt-fab${popped ? " pt-fab-open" : ""}${dragging ? " pt-fab-drag" : ""}${used ? "" : " pt-fab-new"}${blink && !popped ? " pt-fab-blink" : ""}`}
         aria-label={`How this page works: ${label}`}
         style={{
@@ -356,6 +438,26 @@ export function TourButton({ steps, name, label, darkMode }) {
         <span className="pt-fab-label">How this page works</span>
         <span aria-hidden="true" className="pt-fab-icon">?</span>
       </button>
+      {/* the × on the ?'s top-right corner (a separate button: a button can't
+          hold another button); it hides the ? until the next login */}
+      {showX && !open && !dragging && (
+        <button
+          type="button"
+          className="pt-fab-x"
+          onClick={hide}
+          onPointerEnter={keepX}
+          onPointerLeave={restEnd}
+          aria-label="Hide the walkthrough button until you log in again"
+          style={{
+            right: `calc(${EDGE - 6}px + env(safe-area-inset-right, 0px))`,
+            bottom: spotBottom(spot) + FAB - 14,
+            background: darkMode ? "#3a3b3c" : "#fff",
+            color: darkMode ? "#e4e6eb" : "#475569",
+          }}
+        >
+          ✕
+        </button>
+      )}
       <PageTour
         key={tab} // a fresh tour for each tab
         steps={steps}

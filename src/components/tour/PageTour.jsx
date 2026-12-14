@@ -567,7 +567,7 @@ export default function PageTour({ steps: allSteps, open, onClose, darkMode, sta
     const below = inner; // the level it opens from (none = the page)
     setOpening(true);
     reopen();
-    // wait (up to 2.5 s) for its parts to appear, then keep those there. A
+    // wait (up to 2.5 s, or spec.waitMs) for its parts to appear, then keep those there. A
     // step with `before` (it changes what the popup shows first, e.g. presses
     // its Next) is kept: its part appears only after `before` runs.
     const t0 = performance.now();
@@ -575,11 +575,12 @@ export default function PageTour({ steps: allSteps, open, onClose, darkMode, sta
       if (spec.steps.some((s) => s.target && findTarget(s.target))) {
         setOpening(false);
         const there = spec.steps.filter((s) => !s.target || s.before || findTarget(s.target));
-        setLevels((ls) => [...ls, { title: spec.title, steps: there, parent, close: spec.close || "popup", base, reopen }]);
+        // spec.onLeave: run when this walk is left (e.g. undo a sample it set up)
+        setLevels((ls) => [...ls, { title: spec.title, steps: there, parent, close: spec.close || "popup", base, reopen, onLeave: spec.onLeave }]);
         setI(0);
         return;
       }
-      if (performance.now() - t0 > 2500) {
+      if (performance.now() - t0 > (spec.waitMs || 2500)) {
         // nothing opened: stay on this step and say so. A menu closes when
         // one of its items is clicked, so open it again.
         setOpening(false);
@@ -631,9 +632,16 @@ export default function PageTour({ steps: allSteps, open, onClose, darkMode, sta
     if (!inner || busyRef.current) return;
     busyRef.current = true;
     try {
-      const { parent, close, base } = inner;
+      const { parent, close, base, onLeave } = inner;
       setOpening(true);
       await closeOpened(close, base);
+      if (onLeave) {
+        try {
+          await onLeave();
+        } catch {
+          /* leaving must never get stuck */
+        }
+      }
       if (outer?.close === "menu") {
         const back = outer.steps[parent]?.target;
         if (back && !findTarget(back)) {
@@ -653,6 +661,13 @@ export default function PageTour({ steps: allSteps, open, onClose, darkMode, sta
   const exitAll = useCallback(async () => {
     for (let k = levels.length - 1; k >= 0; k--) {
       await closeOpened(levels[k].close, levels[k].base);
+      if (levels[k].onLeave) {
+        try {
+          await levels[k].onLeave();
+        } catch {
+          /* closing must never get stuck */
+        }
+      }
     }
     setLevels([]);
     onClose();
@@ -1207,7 +1222,7 @@ export default function PageTour({ steps: allSteps, open, onClose, darkMode, sta
           )}
           {openFailed && !insideOff && (
             <div role="status" style={{ fontSize: "0.74rem", color: darkMode ? "#fca5a5" : "#b91c1c" }}>
-              It didn't open. Close any open window and try again.
+              {step.inside?.failText || "It didn't open. Close any open window and try again."}
             </div>
           )}
           {step.tryIt && step.target && (

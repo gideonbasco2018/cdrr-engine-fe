@@ -204,7 +204,7 @@ function ClidpEservicesView({ ui, darkMode }) {
       }}
     >
       {/* Drug group tabs */}
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+      <div data-tour="cl-groups" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
         {groups.map((g) => (
           <button
             key={g.key}
@@ -218,6 +218,7 @@ function ClidpEservicesView({ ui, darkMode }) {
 
       {/* Status filter + refresh */}
       <div
+        data-tour="cl-status"
         style={{
           display: "flex",
           alignItems: "center",
@@ -250,6 +251,7 @@ function ClidpEservicesView({ ui, darkMode }) {
           ))}
         </div>
         <button
+          data-tour="cl-refresh"
           onClick={handleRefresh}
           style={{
             padding: "5px 12px",
@@ -269,6 +271,7 @@ function ClidpEservicesView({ ui, darkMode }) {
 
       {/* Current step filter */}
       <div
+        data-tour="cl-step"
         style={{
           display: "flex",
           alignItems: "center",
