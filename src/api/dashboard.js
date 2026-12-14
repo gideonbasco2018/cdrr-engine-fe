@@ -37,6 +37,8 @@ export async function getDashboardProcessingTypeSummary(params = {}) {
 export async function getDashboardProcessingTypeChart(params = {}) {
   const { data } = await axios.get("/dashboard/stats/processing-type-chart", {
     params,
+    // Repeat the key per value (entry_types=a&entry_types=b) for FastAPI List[str]
+    paramsSerializer: { indexes: null },
   });
   return data;
 }

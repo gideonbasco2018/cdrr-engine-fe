@@ -6,7 +6,7 @@ const BLUE = "#1877F2";
 const GREEN = "#36a420";
 const fmt = (n) => (typeof n === "number" ? n.toLocaleString() : "—");
 
-// onCellClick(processingType | null, "received" | "completed")
+// onCellClick(processingType | null, "received" | "completed", entryType?)
 // processingType === null means the Total row.
 export default function ProcessingTypeCard({
   ui,
@@ -38,7 +38,9 @@ export default function ProcessingTypeCard({
   const rows = data?.rows ?? [];
 
   const numCell = (value, color, onClick) => (
-    <td style={{ padding: "8px 12px", textAlign: "right" }}>
+    <td
+      style={{ padding: "8px 12px", textAlign: "right", verticalAlign: "top" }}
+    >
       <button
         onClick={onClick}
         disabled={!value}
@@ -68,6 +70,10 @@ export default function ProcessingTypeCard({
     letterSpacing: "0.05em",
     borderBottom: `1px solid ${ui.cardBorder}`,
     whiteSpace: "nowrap",
+    position: "sticky",
+    top: 0,
+    background: ui.cardBg,
+    zIndex: 1,
   };
 
   return (
@@ -104,7 +110,10 @@ export default function ProcessingTypeCard({
             color: ui.textMuted,
           }}
         >
-          Applications you received and completed, per processing type
+          Applications you received and completed, per processing type. Entry
+          type chips show{" "}
+          <span style={{ color: BLUE, fontWeight: 700 }}>received</span> /{" "}
+          <span style={{ color: GREEN, fontWeight: 700 }}>completed</span>.
         </p>
 
         {loading && (
@@ -145,7 +154,7 @@ export default function ProcessingTypeCard({
         )}
 
         {!loading && !error && rows.length > 0 && (
-          <div style={{ overflowX: "auto", maxHeight: 320, overflowY: "auto" }}>
+          <div style={{ overflowX: "auto", maxHeight: 420, overflowY: "auto" }}>
             <table
               style={{
                 width: "100%",
@@ -178,15 +187,64 @@ export default function ProcessingTypeCard({
                     key={r.processing_type}
                     style={{ borderBottom: `1px solid ${ui.divider}` }}
                   >
-                    <td
-                      style={{
-                        padding: "8px 12px",
-                        fontSize: "0.8rem",
-                        fontWeight: 600,
-                        color: ui.textPrimary,
-                      }}
-                    >
-                      {r.processing_type}
+                    <td style={{ padding: "8px 12px", verticalAlign: "top" }}>
+                      <div
+                        style={{
+                          fontSize: "0.8rem",
+                          fontWeight: 600,
+                          color: ui.textPrimary,
+                        }}
+                      >
+                        {r.processing_type}
+                      </div>
+                      {(r.entry_types ?? []).length > 0 && (
+                        <div
+                          style={{
+                            display: "flex",
+                            flexWrap: "wrap",
+                            gap: 6,
+                            marginTop: 6,
+                          }}
+                        >
+                          {r.entry_types.map((e) => (
+                            <button
+                              key={e.entry_type}
+                              onClick={() =>
+                                onCellClick?.(
+                                  r.processing_type,
+                                  "received",
+                                  e.entry_type,
+                                )
+                              }
+                              title={`${e.entry_type}: ${e.received} received, ${e.completed} completed`}
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 5,
+                                padding: "2px 8px",
+                                borderRadius: 99,
+                                border: `1px solid ${ui.cardBorder}`,
+                                background: ui.inputBg,
+                                color: ui.textSub,
+                                fontSize: "0.68rem",
+                                fontWeight: 600,
+                                fontFamily: "inherit",
+                                cursor: "pointer",
+                                whiteSpace: "nowrap",
+                              }}
+                            >
+                              {e.entry_type}
+                              <span style={{ color: BLUE, fontWeight: 700 }}>
+                                {fmt(e.received)}
+                              </span>
+                              <span style={{ color: ui.textMuted }}>/</span>
+                              <span style={{ color: GREEN, fontWeight: 700 }}>
+                                {fmt(e.completed)}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </td>
                     {numCell(r.received, BLUE, () =>
                       onCellClick?.(r.processing_type, "received"),
