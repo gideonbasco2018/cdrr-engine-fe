@@ -463,6 +463,7 @@ function RecordsListModal({
       >
         {/* Header */}
         <div
+          data-tour="cq-header"
           style={{
             display: "flex",
             alignItems: "center",
@@ -489,7 +490,7 @@ function RecordsListModal({
                 : `${total.toLocaleString()} record(s)${filtersActive ? " (filtered)" : ""}`}
             </div>
           </div>
-          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <div data-tour="cq-tools" style={{ display: "flex", gap: 8, alignItems: "center" }}>
             <input
               type="text"
               name="records-search"
@@ -522,7 +523,7 @@ function RecordsListModal({
             >
               {exporting ? "Exporting…" : "⬇ Export Excel"}
             </button>
-            <button onClick={onClose} title="Close (Esc)" style={btn(false)}>
+            <button data-tour="cq-close" onClick={onClose} title="Close (Esc)" style={btn(false)}>
               ✕
             </button>
           </div>
@@ -530,6 +531,7 @@ function RecordsListModal({
 
         {/* Generic name filter */}
         <div
+          data-tour="cq-generic"
           style={{
             display: "flex",
             alignItems: "center",
@@ -603,6 +605,7 @@ function RecordsListModal({
 
         {/* Table */}
         <div
+          data-tour="cq-table"
           style={{
             flex: 1,
             minHeight: 240,
@@ -688,6 +691,7 @@ function RecordsListModal({
 
         {/* Footer / pagination */}
         <div
+          data-tour="cq-pages"
           style={{
             display: "flex",
             alignItems: "center",

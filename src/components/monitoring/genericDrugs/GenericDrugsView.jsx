@@ -332,6 +332,7 @@ export default function GenericDrugsView({ ui, darkMode }) {
           onClick={() => setShowExport(true)}
           disabled={exportDisabled}
           title="Export the picked generic names to PDF"
+          data-tour="gd-export"
           style={{
             ...seg(false),
             borderRadius: 8,
@@ -359,11 +360,13 @@ export default function GenericDrugsView({ ui, darkMode }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search generic name (at least 2 letters), then tick the ones you want…"
+            data-tour="gd-search"
             autoComplete="off"
             style={{ ...inputSt, width: "100%", boxSizing: "border-box" }}
           />
           {debouncedQuery.length >= 2 && (
             <div
+              data-tour="gd-results"
               style={{
                 marginTop: 6,
                 border: `1px solid ${line}`,
@@ -446,6 +449,7 @@ export default function GenericDrugsView({ ui, darkMode }) {
                 >
                   <span>{suggestions.length} result(s)</span>
                   <span
+                    data-tour="gd-tickall"
                     onClick={toggleAllResults}
                     style={{ color: FB, cursor: "pointer", fontWeight: 700 }}
                   >
@@ -460,6 +464,7 @@ export default function GenericDrugsView({ ui, darkMode }) {
         {/* Selected generics */}
         {selected.length > 0 && (
           <div
+            data-tour="gd-picked"
             style={{
               display: "flex",
               gap: 6,
@@ -517,6 +522,7 @@ export default function GenericDrugsView({ ui, darkMode }) {
 
         {selected.length === 0 && (
           <div
+            data-tour="gd-empty"
             style={{
               textAlign: "center",
               padding: "36px 20px",
@@ -539,6 +545,7 @@ export default function GenericDrugsView({ ui, darkMode }) {
           <>
             {/* KPIs */}
             <div
+              data-tour="gd-kpis"
               style={{
                 display: "grid",
                 gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
@@ -565,7 +572,7 @@ export default function GenericDrugsView({ ui, darkMode }) {
             </div>
 
             {/* Per generic */}
-            <div style={{ overflowX: "auto", opacity: loading ? 0.55 : 1 }}>
+            <div data-tour="gd-table" style={{ overflowX: "auto", opacity: loading ? 0.55 : 1 }}>
               <table style={{ width: "100%", borderCollapse: "collapse" }}>
                 <thead>
                   <tr>
@@ -638,6 +645,7 @@ export default function GenericDrugsView({ ui, darkMode }) {
             {/* Applications */}
             <div style={{ borderTop: `1px solid ${line}`, paddingTop: 12 }}>
               <div
+                data-tour="gd-groups"
                 style={{
                   display: "flex",
                   gap: 8,
@@ -662,10 +670,12 @@ export default function GenericDrugsView({ ui, darkMode }) {
                   value={recSearch}
                   onChange={(e) => setRecSearch(e.target.value)}
                   placeholder="Search DTN, brand or company…"
+                  data-tour="gd-appsearch"
                   style={{ ...inputSt, marginLeft: "auto", width: 240 }}
                 />
               </div>
               <div
+                data-tour="gd-apps"
                 style={{
                   overflowX: "auto",
                   opacity: recLoading ? 0.55 : 1,
@@ -748,6 +758,7 @@ export default function GenericDrugsView({ ui, darkMode }) {
                 </table>
               </div>
               <div
+                data-tour="gd-pages"
                 style={{
                   display: "flex",
                   justifyContent: "space-between",

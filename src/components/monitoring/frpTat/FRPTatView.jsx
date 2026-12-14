@@ -2323,6 +2323,7 @@ export default function FRPTatView({ ui, darkMode }) {
           Filters:
         </span>
         <div
+          data-tour="ft-years"
           style={{
             display: "flex",
             gap: 5,
@@ -2360,6 +2361,7 @@ export default function FRPTatView({ ui, darkMode }) {
               ))}
         </div>
         <select
+          data-tour="ft-month"
           value={month}
           onChange={(e) => {
             setMonth(e.target.value);
@@ -2391,6 +2393,7 @@ export default function FRPTatView({ ui, darkMode }) {
 
         {/* ✅ DAGDAG — Date mode toggle */}
         <div
+          data-tour="ft-basis"
           style={{
             display: "flex",
             gap: 4,
@@ -2446,6 +2449,7 @@ export default function FRPTatView({ ui, darkMode }) {
       {/* Timeline tabs */}
       {!error && (
         <div
+          data-tour="ft-tracks"
           style={{
             overflowX: "auto",
             WebkitOverflowScrolling: "touch",
@@ -2500,6 +2504,7 @@ export default function FRPTatView({ ui, darkMode }) {
 
       {/* Metric cards */}
       <div
+        data-tour="ft-cards"
         style={{
           display: "grid",
           gridTemplateColumns: isMobile
@@ -2615,6 +2620,7 @@ export default function FRPTatView({ ui, darkMode }) {
       {!error && !loading && currentMonthRow && (
         <FadeIn visible={revealed(7)}>
           <div
+            data-tour="ft-current"
             style={{
               background: darkMode ? "#1a2744" : "#e7f0fd",
               border: `1px solid ${darkMode ? "#2a3f6f" : "#bfd4f9"}`,
@@ -2704,7 +2710,7 @@ export default function FRPTatView({ ui, darkMode }) {
 
       {/* Charts */}
       {!error && (
-        <div style={{ position: "relative", zIndex: 1 }}>
+        <div data-tour="ft-charts" style={{ position: "relative", zIndex: 1 }}>
           <ChartPanel
             aggregatedRows={aggregatedRows}
             rawRows={rawRows}
@@ -2723,7 +2729,7 @@ export default function FRPTatView({ ui, darkMode }) {
 
       {/* Additional charts */}
       {!error && (
-        <div style={{ position: "relative", zIndex: 1 }}>
+        <div data-tour="ft-more" style={{ position: "relative", zIndex: 1 }}>
           <AdditionalChartsPanel
             aggregatedRows={aggregatedRows}
             rawRows={rawRows}
@@ -2742,6 +2748,7 @@ export default function FRPTatView({ ui, darkMode }) {
       {!error && (
         <FadeIn visible={loading || revealed(11)}>
           <div
+            data-tour="ft-table"
             style={{
               background: ui.cardBg,
               border: `1px solid ${ui.cardBorder}`,
@@ -3095,6 +3102,7 @@ export default function FRPTatView({ ui, darkMode }) {
             {/* Pagination */}
             {!loading && totalPages > 1 && (
               <div
+                data-tour="ft-pages"
                 style={{
                   padding: isMobile ? "8px 12px" : "10px 16px",
                   borderTop: `1px solid ${ui.cardBorder}`,

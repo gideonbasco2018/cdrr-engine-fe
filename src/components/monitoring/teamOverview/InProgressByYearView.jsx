@@ -538,6 +538,7 @@ function DrilldownModal({
       >
         {/* Header */}
         <div
+          data-tour="iq-header"
           style={{
             display: "flex",
             alignItems: "center",
@@ -562,7 +563,7 @@ function DrilldownModal({
               {subtitle}
             </div>
           </div>
-          <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+          <div data-tour="iq-tools" style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
             <input
               type="text"
               value={search}
@@ -603,6 +604,7 @@ function DrilldownModal({
             </button>
 
             <button
+              data-tour="iq-close"
               onClick={onClose}
               style={{
                 width: 28,
@@ -704,6 +706,7 @@ function DrilldownModal({
                         <td style={{ padding: "8px 12px", fontWeight: 600 }}>
                           <button
                             type="button"
+                            data-tour={i === 0 ? "iq-dtn" : undefined}
                             onClick={() => onDoctrack && onDoctrack(t)}
                             title="Open Doctrack"
                             style={{
@@ -739,7 +742,7 @@ function DrilldownModal({
                         <td
                           style={{ padding: "8px 12px", whiteSpace: "nowrap" }}
                         >
-                          <div style={{ display: "flex", gap: 6 }}>
+                          <div data-tour={i === 0 ? "iq-actions" : undefined} style={{ display: "flex", gap: 6 }}>
                             <button
                               type="button"
                               onClick={() => onDetails && onDetails(t)}
@@ -782,6 +785,7 @@ function DrilldownModal({
 
           {/* Step summary panel */}
           <aside
+            data-tour="iq-steps"
             style={{
               width: 250,
               flexShrink: 0,
@@ -924,6 +928,7 @@ function DrilldownModal({
         {/* Pagination */}
         {total > 0 && (
           <div
+            data-tour="iq-pages"
             style={{
               display: "flex",
               alignItems: "center",
@@ -1489,6 +1494,7 @@ function ExportChoiceModal({ colors, busy, onPdf, onExcel, onClose }) {
             Export table
           </span>
           <button
+            data-tour="ie-close"
             onClick={onClose}
             disabled={busy}
             style={{
@@ -1513,7 +1519,7 @@ function ExportChoiceModal({ colors, busy, onPdf, onExcel, onClose }) {
         >
           Piliin ang format. Kasama ang kasalukuyang mga filter.
         </div>
-        <div style={{ display: "flex", gap: 10 }}>
+        <div data-tour="ie-options" style={{ display: "flex", gap: 10 }}>
           {option("📄", "PDF", "Pang-print o ipadala", onPdf)}
           {option("📊", "Excel", "Pwedeng i-edit o i-compute", onExcel)}
         </div>
@@ -2145,6 +2151,7 @@ export default function InProgressByYearView({ darkMode }) {
     >
       {/* Toolbar */}
       <div
+        data-tour="ib-toolbar"
         style={{
           display: "flex",
           alignItems: "center",
@@ -2216,6 +2223,7 @@ export default function InProgressByYearView({ darkMode }) {
           />
           <button
             type="button"
+            data-tour="ib-supervisors"
             onClick={() => setIncludeSupervisors((v) => !v)}
             title="Show or hide supervisors in the table"
             style={{
@@ -2259,6 +2267,7 @@ export default function InProgressByYearView({ darkMode }) {
 
           <button
             type="button"
+            data-tour="ib-charts"
             onClick={() => setShowCharts((v) => !v)}
             title="Show or hide the charts"
             style={{
@@ -2270,10 +2279,11 @@ export default function InProgressByYearView({ darkMode }) {
             📈 Charts
           </button>
 
-          <button onClick={load} disabled={loading} style={btn}>
+          <button data-tour="ib-refresh" onClick={load} disabled={loading} style={btn}>
             {loading ? "Refreshing…" : "↻ Refresh"}
           </button>
           <button
+            data-tour="ib-export"
             onClick={() => setShowExport(true)}
             disabled={exporting || visibleUnits.length === 0}
             style={{
@@ -2316,6 +2326,7 @@ export default function InProgressByYearView({ darkMode }) {
           </div>
         ) : (
           <table
+            data-tour="ib-table"
             style={{
               borderCollapse: "collapse",
               background: colors.cardBg,
@@ -2343,6 +2354,7 @@ export default function InProgressByYearView({ darkMode }) {
                     rowSpan={2}
                   >
                     <div
+                      data-tour="ib-chartmode"
                       style={{
                         display: "flex",
                         gap: 6,
@@ -2382,7 +2394,7 @@ export default function InProgressByYearView({ darkMode }) {
                   </th>
                 )}
               </tr>
-              <tr>
+              <tr data-tour="ib-years">
                 {years.map((y) => (
                   <th key={y} style={thTop2}>
                     {y}
@@ -2416,7 +2428,7 @@ export default function InProgressByYearView({ darkMode }) {
               ))}
             </tbody>
             <tfoot>
-              <tr>
+              <tr data-tour="ib-grand">
                 <td style={{ ...thFoot, textAlign: "left" }} colSpan={2}>
                   Grand total
                 </td>
@@ -2692,7 +2704,7 @@ function UnitRows({
       {hasSup && (
         <>
           {/* Total of the member rows above (supervisors excluded) */}
-          <tr>
+          <tr data-tour="ib-total">
             <td style={{ ...plainTotal, textAlign: "left" }}>Total</td>
             {years.map((y) => (
               <CountCell
@@ -2720,7 +2732,7 @@ function UnitRows({
         </>
       )}
 
-      <tr>
+      <tr data-tour="ib-unittotal">
         <td style={{ ...subtotal, textAlign: "left" }}>Unit total</td>
         {years.map((y) => (
           <CountCell

@@ -20,7 +20,8 @@ const S_KPI = "Main numbers";
 const S_RM = "Records list";
 const openFirstInProgress = () =>
   document.querySelector('[data-tour="year-inprogress"]')?.click();
-const RECORDS_INSIDE = [
+// also used by Top Applicants (same popup)
+export const RECORDS_INSIDE = [
   {
     target: "rm-asof",
     section: S_RM,
@@ -29,6 +30,21 @@ const RECORDS_INSIDE = [
     body:
       "Pick two dates to see how many of this year's applications were still " +
       "in progress on each, and how many were cleared in between.",
+  },
+  {
+    target: "rm-daily",
+    section: S_RM,
+    action: "click",
+    title: "Daily reduction",
+    body:
+      "Opens calendars of each day between the two dates: how many were " +
+      "released, how many came in, and the net reduction. Click a day to see " +
+      "it split by processing type.",
+    counted:
+      "Released on a day = received that year before the day, COMPLETED and " +
+      "released on it. Entered = received that year on the day and still " +
+      "pending after it. Reduced = released − entered; all the days add up to " +
+      "the Reduced number above.",
   },
   {
     target: "rm-search",
@@ -43,15 +59,15 @@ const RECORDS_INSIDE = [
     action: "click",
     title: "Filters",
     body:
-      "Status chips with how many each has, entry type, and type of document " +
-      "released. Clear puts them all back.",
+      "Status chips with how many each has, entry type, application type and " +
+      "type of document released. Clear puts them all back.",
     before: waitTag("rm-filters"),
   },
   {
     target: "rm-table",
     section: S_RM,
     title: "The applications",
-    body: "One row per application, with its dates, status and who holds it now.",
+    body: "One row per application, with its dates, status, application type and who holds it now.",
     before: waitTag("rm-table"),
   },
   {
@@ -99,6 +115,24 @@ const RECORDS_INSIDE = [
     body:
       "Click a name to show only their applications in the list. Click the " +
       "chip above to undo it.",
+  },
+  {
+    target: "rm-release",
+    section: S_RM,
+    action: "click",
+    title: "When were they released?",
+    body:
+      "Lists of applications received in a year only: of those received, how " +
+      "many were released and when. Click a part to show only those in the list; click again to undo.",
+  },
+  {
+    target: "rm-origin",
+    section: S_RM,
+    action: "click",
+    title: "When were they received?",
+    body:
+      "Lists of applications released in a year (by release date) only: of " +
+      "those released, when they were received. Click a part to show only those in the list.",
   },
   {
     target: "rm-export",
@@ -200,6 +234,7 @@ export const ANALYTICS_TOUR_STEPS = [
       "Open this box and tick one or more years to show. With one year the " +
       "chart shows its months. The Received Breakdown next to it follows the " +
       "same years.",
+    tips: ["The Entry Type box next to it narrows the chart to some entry types (or No Entry Type)."],
   },
   {
     target: "trend-chart",
@@ -259,7 +294,10 @@ export const ANALYTICS_TOUR_STEPS = [
       "By Release Date puts each released app in the year it was released. " +
       "By Received Date shows, for the apps received each year, how many are " +
       "released by now.",
-    tips: ["Use By Received Date to follow one year's batch of applications."],
+    tips: [
+      "Use By Received Date to follow one year's batch of applications.",
+      "The Entry Type box next to it narrows the whole table to some entry types (or No Entry Type).",
+    ],
   },
   {
     target: "year-table",
@@ -525,6 +563,7 @@ export const ANALYTICS_TOUR_STEPS = [
       "Monitoring tab is open. Use it any time you need a reminder.",
     tips: [
       "In the way? Drag it up to the top-right corner, or back down. It stays where you put it.",
+      "Don't need it? Rest the mouse on it for 1 second, then click the small × to hide it on this page until you log in again.",
     ],
   },
 ];

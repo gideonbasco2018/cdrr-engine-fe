@@ -109,6 +109,7 @@ export default function ExportGenericPdfModal({
         </div>
 
         <label
+          data-tour="ge-all"
           style={{
             display: "flex",
             gap: 8,
@@ -137,6 +138,7 @@ export default function ExportGenericPdfModal({
         {GENERIC_PDF_SECTIONS.map((s) => (
           <label
             key={s.key}
+            data-tour={`ge-sec-${s.key}`}
             style={{
               display: "flex",
               gap: 8,
@@ -158,6 +160,7 @@ export default function ExportGenericPdfModal({
 
         {picked.has("applications") && (
           <div
+            data-tour="ge-group"
             style={{
               display: "flex",
               alignItems: "center",
@@ -226,6 +229,7 @@ export default function ExportGenericPdfModal({
           }}
         >
           <button
+            data-tour="ge-cancel"
             onClick={onClose}
             disabled={busy}
             style={{
@@ -242,6 +246,7 @@ export default function ExportGenericPdfModal({
             {result && !result.error ? "Close" : "Cancel"}
           </button>
           <button
+            data-tour="ge-generate"
             onClick={generate}
             disabled={disabled}
             style={{

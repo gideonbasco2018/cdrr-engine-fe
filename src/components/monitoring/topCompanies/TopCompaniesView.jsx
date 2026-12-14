@@ -212,7 +212,7 @@ export default function TopCompaniesView({ ui, darkMode }) {
           flexWrap: "wrap",
         }}
       >
-        <div>
+        <div data-tour="ta-year">
           <p style={label}>Year</p>
           <select
             value={year}
@@ -226,7 +226,7 @@ export default function TopCompaniesView({ ui, darkMode }) {
             ))}
           </select>
         </div>
-        <div>
+        <div data-tour="ta-month">
           <p style={label}>Month</p>
           <select
             value={month}
@@ -241,7 +241,7 @@ export default function TopCompaniesView({ ui, darkMode }) {
             ))}
           </select>
         </div>
-        <div>
+        <div data-tour="ta-top">
           <p style={label}>Show</p>
           <div style={seg}>
             {TOP_OPTIONS.map((n) => (
@@ -251,7 +251,7 @@ export default function TopCompaniesView({ ui, darkMode }) {
             ))}
           </div>
         </div>
-        <div>
+        <div data-tour="ta-basis">
           <p style={label}>Month based on</p>
           <div style={seg}>
             {[
@@ -272,6 +272,7 @@ export default function TopCompaniesView({ ui, darkMode }) {
 
       {/* Summary tiles */}
       <div
+        data-tour="ta-tiles"
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
@@ -341,11 +342,13 @@ export default function TopCompaniesView({ ui, darkMode }) {
         title={`Top ${top} companies — ${periodLabel}`}
         subtitle="Applications per company, with the evaluator breakdown"
         icon="🏢"
+        tourId="ta-list"
         ui={ui}
         darkMode={darkMode}
         action={
           <div style={{ display: "flex", gap: 8 }}>
             <button
+              data-tour="ta-export"
               onClick={exportCsv}
               disabled={data.length === 0 || loading}
               title="Download as CSV (includes evaluator breakdown)"
@@ -357,6 +360,7 @@ export default function TopCompaniesView({ ui, darkMode }) {
               ⬇ Export CSV
             </button>
             <button
+              data-tour="ta-expand"
               onClick={() =>
                 setOpen(
                   allOpen
@@ -417,7 +421,7 @@ export default function TopCompaniesView({ ui, darkMode }) {
               transition: "opacity 0.2s",
             }}
           >
-            {data.map((c) => {
+            {data.map((c, ci) => {
               const isOpen = !!open[c.rank];
               return (
                 <div
@@ -429,6 +433,7 @@ export default function TopCompaniesView({ ui, darkMode }) {
                   }}
                 >
                   <div
+                    data-tour={ci === 0 ? "ta-row" : undefined}
                     onClick={() =>
                       setOpen((o) => ({ ...o, [c.rank]: !o[c.rank] }))
                     }
@@ -496,6 +501,7 @@ export default function TopCompaniesView({ ui, darkMode }) {
                       }}
                     >
                       <span
+                        data-tour={ci === 0 ? "ta-num" : undefined}
                         onClick={(e) => {
                           e.stopPropagation();
                           openRecords(c);
@@ -650,6 +656,7 @@ export default function TopCompaniesView({ ui, darkMode }) {
 
         {/* How it is counted */}
         <div
+          data-tour="ta-how"
           style={{
             marginTop: 14,
             paddingTop: 10,

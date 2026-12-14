@@ -170,7 +170,7 @@ function SkeletonBox({ height = 74, borderRadius = 14, darkMode, ui, style = {} 
   );
 }
 
-function TileFadeIn({ children, ready, delay = 0 }) {
+function TileFadeIn({ children, ready, delay = 0, tour }) {
   const [visible, setVisible] = React.useState(false);
   const hasBeenReady = React.useRef(false);
   React.useEffect(() => {
@@ -182,7 +182,7 @@ function TileFadeIn({ children, ready, delay = 0 }) {
     if (!hasBeenReady.current) setVisible(false);
   }, [ready, delay]);
   return (
-    <div style={{ opacity: visible ? 1 : 0, transform: visible ? "translateY(0)" : "translateY(16px)", transition: "opacity 0.45s ease, transform 0.45s ease", willChange: "opacity, transform" }}>
+    <div data-tour={tour} style={{ opacity: visible ? 1 : 0, transform: visible ? "translateY(0)" : "translateY(16px)", transition: "opacity 0.45s ease, transform 0.45s ease", willChange: "opacity, transform" }}>
       {children}
     </div>
   );
@@ -310,6 +310,7 @@ function KpiCard({ item, statusData, ui, darkMode, onOpenModal }) {
         transform: hovered ? "translateY(-2px)" : "translateY(0)",
         cursor: item.filterType ? "pointer" : "default",
       }}
+      data-tour={item.filterType === "all" ? "fm-kpi-all" : undefined}
       onClick={() => { if (item.filterType) onOpenModal(item.filterType); }}
     >
       <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
@@ -356,7 +357,7 @@ function KpiSection({ summary, statusData, loading, ui, darkMode, onOpenModal })
     { label: "Overdue",              value: formatNumber(summary?.overdue), sub: "Exceeded processing timeline",          icon: "🚫", accent: "#ef4444", filterType: "overdue" },
   ];
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 14, marginBottom: 16, position: "relative", zIndex: 100, overflow: "visible" }}>
+    <div data-tour="fm-kpis" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 14, marginBottom: 16, position: "relative", zIndex: 100, overflow: "visible" }}>
       {items.map((item) =>
         loading
           ? <KpiSkeletonCard key={item.label} ui={ui} darkMode={darkMode} />
@@ -1029,7 +1030,7 @@ export default function FRPMonitoringView({ ui, darkMode }) {
           </h2>
           <p style={{ margin: 0, fontSize: "0.74rem", color: ui.textMuted, lineHeight: 1.4 }}>Facilitated Review Pathway and Collaborative Registration Procedure Monitoring</p>
         </div>
-        <button onClick={handleRefresh} disabled={loading} style={{ padding: "6px 14px", fontSize: "0.72rem", fontFamily: FONT, fontWeight: 600, borderRadius: 8, border: `1px solid ${darkMode ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.1)"}`, background: darkMode ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.03)", color: ui.textPrimary, cursor: loading ? "not-allowed" : "pointer", opacity: loading ? 0.5 : 1, display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+        <button data-tour="fm-refresh" onClick={handleRefresh} disabled={loading} style={{ padding: "6px 14px", fontSize: "0.72rem", fontFamily: FONT, fontWeight: 600, borderRadius: 8, border: `1px solid ${darkMode ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.1)"}`, background: darkMode ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.03)", color: ui.textPrimary, cursor: loading ? "not-allowed" : "pointer", opacity: loading ? 0.5 : 1, display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
           <span style={{ display: "inline-block", animation: loading ? "frpShimmer 1.2s infinite" : "none" }}>🔄</span>
           {loading ? "Loading…" : "Refresh"}
         </button>
@@ -1048,12 +1049,12 @@ export default function FRPMonitoringView({ ui, darkMode }) {
 
       {/* 2 — Status + Doc Type */}
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 14, marginBottom: 14 }}>
-        <TileFadeIn ready={!loadingStatus} delay={0}><StatusDonutSection statusData={statusData} loading={loadingStatus} ui={ui} darkMode={darkMode} /></TileFadeIn>
-        <TileFadeIn ready={!loadingDocTypes} delay={80}><DocTypeDonutSection docTypeData={docTypeData} loading={loadingDocTypes} ui={ui} darkMode={darkMode} /></TileFadeIn>
+        <TileFadeIn ready={!loadingStatus} delay={0} tour="fm-status"><StatusDonutSection statusData={statusData} loading={loadingStatus} ui={ui} darkMode={darkMode} /></TileFadeIn>
+        <TileFadeIn ready={!loadingDocTypes} delay={80} tour="fm-doctypes"><DocTypeDonutSection docTypeData={docTypeData} loading={loadingDocTypes} ui={ui} darkMode={darkMode} /></TileFadeIn>
       </div>
 
       {/* 3 — Trend chart */}
-      <TileFadeIn ready={!loadingCpr} delay={120}>
+      <TileFadeIn ready={!loadingCpr} delay={120} tour="fm-trend">
         <div style={{ marginBottom: 12 }}>
           <TrendChartSection cprTrend={cprTrend} loading={loadingCpr} ui={ui} darkMode={darkMode} isMobile={isMobile} onPointClick={(month) => openModal("all", month)} />
         </div>
@@ -1061,18 +1062,18 @@ export default function FRPMonitoringView({ ui, darkMode }) {
 
       {/* 4 — Countries + Category */}
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 12, marginBottom: 12 }}>
-        <TileFadeIn ready={true} delay={160}><TopCountriesSection loading={false} ui={ui} darkMode={darkMode} isMobile={isMobile} /></TileFadeIn>
-        <TileFadeIn ready={!loadingCategories} delay={200}><ProductCategorySection categoryData={categoryData} loading={loadingCategories} ui={ui} darkMode={darkMode} isMobile={isMobile} /></TileFadeIn>
+        <TileFadeIn ready={true} delay={160} tour="fm-countries"><TopCountriesSection loading={false} ui={ui} darkMode={darkMode} isMobile={isMobile} /></TileFadeIn>
+        <TileFadeIn ready={!loadingCategories} delay={200} tour="fm-categories"><ProductCategorySection categoryData={categoryData} loading={loadingCategories} ui={ui} darkMode={darkMode} isMobile={isMobile} /></TileFadeIn>
       </div>
 
       {/* 5 — Compliance + Alerts */}
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 12, marginBottom: 12 }}>
-        <TileFadeIn ready={!loadingCompliance && !loadingCpr} delay={240}><CprTrendSection complianceData={complianceData} cprTrend={cprTrend} loading={loadingCompliance || loadingCpr} ui={ui} darkMode={darkMode} isMobile={isMobile} /></TileFadeIn>
-        <TileFadeIn ready={!loadingAlerts} delay={280}><AlertsSection summary={summary} alertsData={alertsData} loading={loadingAlerts} ui={ui} darkMode={darkMode} /></TileFadeIn>
+        <TileFadeIn ready={!loadingCompliance && !loadingCpr} delay={240} tour="fm-compliance"><CprTrendSection complianceData={complianceData} cprTrend={cprTrend} loading={loadingCompliance || loadingCpr} ui={ui} darkMode={darkMode} isMobile={isMobile} /></TileFadeIn>
+        <TileFadeIn ready={!loadingAlerts} delay={280} tour="fm-alerts"><AlertsSection summary={summary} alertsData={alertsData} loading={loadingAlerts} ui={ui} darkMode={darkMode} /></TileFadeIn>
       </div>
 
       {/* 6 — Activity Feed */}
-      <TileFadeIn ready={!loadingActivity} delay={320}>
+      <TileFadeIn ready={!loadingActivity} delay={320} tour="fm-activity">
         <div style={{ marginBottom: 12 }}>
           <ActivityFeedSection activityData={activityData} loading={loadingActivity} ui={ui} darkMode={darkMode} />
         </div>

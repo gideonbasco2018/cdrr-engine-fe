@@ -2234,6 +2234,7 @@ function InProgressCompare({ year, ui, darkMode }) {
           onClick={() => setShowDaily(true)}
           disabled={invalid}
           title="See how many applications were reduced per day"
+          data-tour="rm-daily"
           style={{
             ...dateSt,
             cursor: invalid ? "not-allowed" : "pointer",
@@ -2428,6 +2429,7 @@ function ReleaseTimelinePanel({
 
   return (
     <div
+      data-tour="rm-release"
       style={{
         width: 340,
         flexShrink: 0,
@@ -2806,6 +2808,7 @@ function ReleaseOriginPanel({
 
   return (
     <div
+      data-tour="rm-origin"
       style={{
         width: 340,
         flexShrink: 0,
@@ -4525,7 +4528,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                           {target.summary && <th style={th}>Validity</th>}
                           <th style={th}>Status</th>
                           <th style={th}>Application Type</th>
-                          <th style={th}>Current User</th>
+                          <th style={th} data-tour="rm-user-col">Current User</th>
                           <th style={th}>Brand Name</th>
                           <th style={th}>Generic Name</th>
                           <th style={th}>Type of Doc Released</th>
@@ -7192,6 +7195,7 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
                 darkMode={darkMode}
               />
               <div
+                data-tour="year-basis"
                 style={{
                   display: "flex",
                   background: neuCardBg(darkMode),

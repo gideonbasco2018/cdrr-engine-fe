@@ -595,6 +595,7 @@ export default function FastestProcessingView({ ui, darkMode }) {
   const tile = (t) => (
     <div
       key={t.label}
+      data-tour={t.onClick ? "fp-tile-open" : undefined}
       onClick={t.onClick}
       title={t.onClick ? "Click to view applications" : undefined}
       style={{
@@ -655,7 +656,7 @@ export default function FastestProcessingView({ ui, darkMode }) {
           flexWrap: "wrap",
         }}
       >
-        <div>
+        <div data-tour="fp-year">
           <p style={label}>Year</p>
           <select
             value={year}
@@ -669,7 +670,7 @@ export default function FastestProcessingView({ ui, darkMode }) {
             ))}
           </select>
         </div>
-        <div>
+        <div data-tour="fp-month">
           <p style={label}>Month (released)</p>
           <select
             value={month}
@@ -684,7 +685,7 @@ export default function FastestProcessingView({ ui, darkMode }) {
             ))}
           </select>
         </div>
-        <div>
+        <div data-tour="fp-top">
           <p style={label}>Show</p>
           <div style={seg}>
             {TOP_OPTIONS.map((n) => (
@@ -694,7 +695,7 @@ export default function FastestProcessingView({ ui, darkMode }) {
             ))}
           </div>
         </div>
-        <div>
+        <div data-tour="fp-min">
           <p style={label}>Companies: min. apps</p>
           <div style={seg}>
             {MIN_OPTIONS.map((n) => (
@@ -712,6 +713,7 @@ export default function FastestProcessingView({ ui, darkMode }) {
 
       {/* Summary tiles */}
       <div
+        data-tour="fp-tiles"
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
@@ -760,10 +762,11 @@ export default function FastestProcessingView({ ui, darkMode }) {
         title={`Fastest ${docLabel} applications — ${periodLabel}`}
         subtitle="Shortest processing time, Date Received to Date Released (working days)"
         icon="⚡"
+        tourId="fp-apps"
         ui={ui}
         darkMode={darkMode}
         action={
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <div data-tour="fp-apps-filters" style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span style={{ ...label, margin: 0 }}>Entry Type</span>
             <select
               value={entry}
@@ -860,7 +863,7 @@ export default function FastestProcessingView({ ui, darkMode }) {
                 </tr>
               </thead>
               <tbody>
-                {apps.data.map((r) => (
+                {apps.data.map((r, ri) => (
                   <tr key={r.db_id}>
                     <td
                       style={{
@@ -874,6 +877,7 @@ export default function FastestProcessingView({ ui, darkMode }) {
                     <td style={td}>
                       {r.dtn ? (
                         <span
+                          data-tour={ri === 0 ? "fp-dtn" : undefined}
                           onClick={() => setDoctrackRow(r)}
                           title="View document tracking"
                           style={{
@@ -951,7 +955,7 @@ export default function FastestProcessingView({ ui, darkMode }) {
                     >
                       {evLabel(r.evaluator)}
                     </td>
-                    <td style={td}>
+                    <td style={td} data-tour={ri === 0 ? "fp-row-actions" : undefined}>
                       <RowActions
                         row={r}
                         items={rowActions}
@@ -966,6 +970,7 @@ export default function FastestProcessingView({ ui, darkMode }) {
           </div>
         )}
         <div
+          data-tour="fp-apps-how"
           style={{
             marginTop: 14,
             paddingTop: 10,
@@ -987,12 +992,14 @@ export default function FastestProcessingView({ ui, darkMode }) {
       {/* Fastest companies */}
       <SectionCard
         title={`Fastest companies (CPR + Cert) — ${periodLabel}`}
+        tourId="fp-cos"
         subtitle={`Lowest average processing time, companies with ${minApps}+ applications`}
         icon="🏢"
         ui={ui}
         darkMode={darkMode}
         action={
           <button
+            data-tour="fp-expand"
             onClick={() =>
               setOpen(
                 allOpen
@@ -1025,7 +1032,7 @@ export default function FastestProcessingView({ ui, darkMode }) {
               transition: "opacity 0.2s",
             }}
           >
-            {cData.map((c) => {
+            {cData.map((c, ci) => {
               const isOpen = !!open[c.rank];
               return (
                 <div
@@ -1037,6 +1044,7 @@ export default function FastestProcessingView({ ui, darkMode }) {
                   }}
                 >
                   <div
+                    data-tour={ci === 0 ? "fp-co-row" : undefined}
                     onClick={() =>
                       setOpen((o) => ({ ...o, [c.rank]: !o[c.rank] }))
                     }
@@ -1236,6 +1244,7 @@ export default function FastestProcessingView({ ui, darkMode }) {
           </div>
         )}
         <div
+          data-tour="fp-cos-how"
           style={{
             marginTop: 14,
             paddingTop: 10,
