@@ -27,6 +27,20 @@ export async function getDashboardInProgressByYear(params = {}) {
   return data;
 }
 
+export async function getDashboardProcessingTypeSummary(params = {}) {
+  const { data } = await axios.get("/dashboard/stats/processing-type-summary", {
+    params,
+  });
+  return data;
+}
+
+export async function getDashboardProcessingTypeChart(params = {}) {
+  const { data } = await axios.get("/dashboard/stats/processing-type-chart", {
+    params,
+  });
+  return data;
+}
+
 export async function getDashboardChart(params = {}) {
   const { data } = await axios.get(`/dashboard/stats/chart`, { params });
   return data;
