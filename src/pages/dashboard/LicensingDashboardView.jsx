@@ -27,6 +27,8 @@ import RecentApplicationsModal from "../../components/dashboard/RecentApplicatio
 import TargetModal from "../../components/dashboard/TargetModal";
 import UploadHistoryCard from "../../components/dashboard/UploadHistoryCard";
 import InProgressCard from "../../components/dashboard/InProgressCard";
+import ProcessingTypeCard from "../../components/dashboard/ProcessingTypeCard";
+import ProcessingTypeDetailModal from "../../components/dashboard/ProcessingTypeDetailModal";
 import InsightsSection, {
   ErrorToasts,
 } from "../../components/dashboard/InsightsSection";
@@ -47,7 +49,7 @@ export default function LicensingDashboardView({ darkMode, ui, isMobile }) {
   const { showGuide, openGuide, closeGuide } = useHowToUseDashboardGuide();
   const [logsModal, setLogsModal] = useState(null);
   const [detailModal, setDetailModal] = useState(null);
-
+  const [ptypeModal, setPtypeModal] = useState(null);
   // ── KPI state ─────────────────────────────────────────────────────────────
   const [liveStats, setLiveStats] = useState(null);
   const [statsLoading, setStatsLoading] = useState(true);
@@ -264,6 +266,11 @@ export default function LicensingDashboardView({ darkMode, ui, isMobile }) {
     });
   }, []);
 
+  // processingType === null -> Total row (all types)
+  const handleProcessingTypeClick = useCallback((processingType, metricKey) => {
+    setPtypeModal({ processingType, metricKey });
+  }, []);
+
   const handleDetailRowClick = useCallback(async (row) => {
     if (!row?.dtn) return;
     try {
@@ -336,6 +343,13 @@ export default function LicensingDashboardView({ darkMode, ui, isMobile }) {
           }
         />
 
+        <ProcessingTypeCard
+          ui={ui}
+          dateParams={currentDateParams}
+          subtitle={chartSubtitle}
+          onCellClick={handleProcessingTypeClick}
+        />
+
         {/* Recent Applications | Upload History — side by side */}
         <div
           style={{
@@ -383,6 +397,21 @@ export default function LicensingDashboardView({ darkMode, ui, isMobile }) {
           ui={ui}
         />
       )}
+
+      {ptypeModal && (
+        <ProcessingTypeDetailModal
+          processingType={ptypeModal.processingType}
+          initialMetric={ptypeModal.metricKey}
+          initialBreakdown={breakdown}
+          initialYear={selYear}
+          initialMonth={selMonth}
+          onClose={() => setPtypeModal(null)}
+          onRowClick={handleDetailRowClick}
+          ui={ui}
+          darkMode={darkMode}
+        />
+      )}
+
       {selectedDtnRecord && (
         <ViewDetailsModal
           record={selectedDtnRecord}
