@@ -62,6 +62,16 @@ export const getAnalyticsFRPTATTrend = async (params = {}) => {
     return res.data;
 };
 
+export const getAnalyticsFRPTATEntryTypes = async () => {
+    const res = await API.get("/analytics/frp-tat-trend/entry-types");
+    return res.data;
+};
+
+export const getAnalyticsFRPTATRecords = async (params = {}) => {
+    const res = await API.get("/analytics/frp-tat-trend/records", { params });
+    return res.data;
+};
+
 export const getCountryYearTrend = async (country, entityType = "mfr", prescription = "All") => {
     const res = await API.get("/analytics/country-year-trend", {
         params: { country, entity_type: entityType, prescription },
