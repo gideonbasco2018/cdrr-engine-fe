@@ -3,7 +3,11 @@
 
 import { useState, useEffect, useRef, useMemo } from "react";
 import { Chart, registerables } from "chart.js";
-import { getAnalyticsFRPTATTrend } from "../../../api/analytics";
+import {
+  getAnalyticsFRPTATTrend,
+  getAnalyticsFRPTATEntryTypes,
+} from "../../../api/analytics";
+import FRPTatRecordsModal, { ClickValue } from "./FRPTatRecordsModal";
 
 Chart.register(...registerables);
 
@@ -22,7 +26,9 @@ const MONTH_OPTIONS = [
   { value: "11", label: "November" },
   { value: "12", label: "December" },
 ];
-const PAGE_SIZE_OPTIONS = [10, 20, 50];
+const PAGE_SIZE_OPTIONS = [12, 24, 50];
+const DEFAULT_YEARS = ["2026"];
+const DEFAULT_ENTRY_TYPES = ["ORIGINAL"];
 // Doc type config
 
 const DOC_COLORS = {
@@ -109,6 +115,99 @@ function normalizeDocType(raw) {
 
   return t;
 }
+const entryLabel = (k) => (k === "__NONE__" ? "(Blank)" : k);
+
+// Multi-select Entry Type filter
+function EntryTypeFilter({
+  options,
+  selected,
+  onChange,
+  ui,
+  buttonStyle,
+  style,
+}) {
+  const [open, setOpen] = useState(false);
+  const boxRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const h = (e) => !boxRef.current?.contains(e.target) && setOpen(false);
+    document.addEventListener("mousedown", h);
+    return () => document.removeEventListener("mousedown", h);
+  }, [open]);
+
+  const toggle = (k) =>
+    onChange(
+      selected.includes(k) ? selected.filter((x) => x !== k) : [...selected, k],
+    );
+  const rowStyle = {
+    display: "flex",
+    alignItems: "center",
+    gap: 8,
+    padding: "6px 8px",
+    fontSize: "0.78rem",
+    color: ui.textPrimary,
+    cursor: "pointer",
+    whiteSpace: "nowrap",
+  };
+
+  return (
+    <div ref={boxRef} style={{ position: "relative", zIndex: 200, ...style }}>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        style={buttonStyle}
+      >
+        {!selected.length
+          ? "All entry types"
+          : selected.length === 1
+            ? entryLabel(selected[0])
+            : `${selected.length} entry types`}{" "}
+        ▾
+      </button>
+      {open && (
+        <div
+          style={{
+            position: "absolute",
+            top: "calc(100% + 4px)",
+            left: 0,
+            minWidth: 220,
+            maxHeight: 280,
+            overflowY: "auto",
+            padding: 4,
+            background: ui.cardBg,
+            border: `1px solid ${ui.cardBorder}`,
+            borderRadius: 8,
+            boxShadow: "0 4px 20px rgba(0,0,0,0.3)",
+          }}
+        >
+          <label style={rowStyle}>
+            <input
+              type="checkbox"
+              checked={!selected.length}
+              onChange={() => onChange([])}
+            />
+            All entry types
+          </label>
+          {options.map((o) => (
+            <label key={o.key} style={rowStyle}>
+              <input
+                type="checkbox"
+                checked={selected.includes(o.key)}
+                onChange={() => toggle(o.key)}
+              />
+              <span style={{ flex: 1 }}>{entryLabel(o.key)}</span>
+              <span style={{ color: ui.textMuted }}>
+                {o.count.toLocaleString()}
+              </span>
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 //Hooks
 function useIsMobile(bp = 640) {
   const [m, setM] = useState(() =>
@@ -692,7 +791,7 @@ function DocBreakdownTooltip({ breakdown, mode, target, ui, darkMode }) {
 
 function TableCellTooltip({ breakdown, mode, target, ui, darkMode, children }) {
   const [hov, setH] = useState(false);
-
+  const isMobile = useIsMobile();
   return (
     <div
       onMouseEnter={() => setH(true)}
@@ -704,7 +803,7 @@ function TableCellTooltip({ breakdown, mode, target, ui, darkMode, children }) {
       }}
     >
       {children}
-      {hov && (
+      {hov && !isMobile && (
         <div
           style={{
             position: "absolute",
@@ -982,11 +1081,13 @@ function MetricCard({
   breakdown,
   tooltipMode,
   target,
+  onClick,
 }) {
   const font =
     "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
   const [hov, setH] = useState(false);
-  const hasTooltip = breakdown && tooltipMode;
+  const isMobile = useIsMobile();
+  const hasTooltip = !isMobile && breakdown && tooltipMode;
 
   return (
     <div
@@ -1032,7 +1133,7 @@ function MetricCard({
           wordBreak: "break-word",
         }}
       >
-        {value}
+        {onClick ? <ClickValue onClick={onClick}>{value}</ClickValue> : value}
       </p>
       {sub && (
         <p
@@ -1374,6 +1475,7 @@ function ChartPanel({
   ]);
 
   const chartH = isMobile ? 240 : 420;
+  const isNarrow = useIsMobile(1100);
 
   const MONTHS_SHORT = [
     "Jan",
@@ -1397,8 +1499,9 @@ function ChartPanel({
       <div
         style={{
           display: "grid",
-
-          gridTemplateColumns: isMobile ? "1fr" : "1fr 420px",
+          gridTemplateColumns: isNarrow
+            ? "minmax(0,1fr)"
+            : "minmax(0,1fr) 420px",
 
           gap: 12,
 
@@ -1505,9 +1608,8 @@ function ChartPanel({
               <table
                 style={{
                   borderCollapse: "separate",
-
-                  borderSpacing: 3,
-
+                  borderSpacing: isMobile ? 2 : 3,
+                  width: isMobile ? "100%" : undefined,
                   fontSize: "0.65rem",
                 }}
               >
@@ -1527,8 +1629,8 @@ function ChartPanel({
                         key={m}
                         style={{
                           color: ui.textMuted,
-                          padding: "2px",
-                          minWidth: 28,
+                          padding: isMobile ? 0 : "2px",
+                          minWidth: isMobile ? 0 : 28,
                         }}
                       >
                         {m}
@@ -1551,13 +1653,9 @@ function ChartPanel({
 
                       {MONTHS_SHORT.map((m) => {
                         const key = `${m} ${yr}`;
-
                         const entry = heatmapData[key];
-
                         const status = entry?.status ?? "unknown";
-
                         const avg = entry?.avg ?? null;
-
                         const bg =
                           status === "on"
                             ? "#22c55e"
@@ -1574,19 +1672,14 @@ function ChartPanel({
                               avg != null ? `${avg.toFixed(1)} days` : "No data"
                             }
                             style={{
-                              width: 28,
-                              height: 28,
-
+                              width: isMobile ? "auto" : 28,
+                              height: isMobile ? 24 : 28,
+                              padding: 0,
                               borderRadius: 4,
-
                               background: bg,
-
                               color: "#fff",
-
                               textAlign: "center",
-
                               fontWeight: 700,
-
                               opacity: status === "unknown" ? 0.35 : 0.85,
                             }}
                           >
@@ -1956,22 +2049,32 @@ export default function FRPTatView({ ui, darkMode }) {
     "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
   const isMobile = useIsMobile(640);
 
-  const [selectedYears, setSelectedYears] = useState([]);
+  const [selectedYears, setSelectedYears] = useState(DEFAULT_YEARS);
   const [month, setMonth] = useState("All");
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(PAGE_SIZE_OPTIONS[0]);
   const [allData, setAllData] = useState([]);
   const [years, setYears] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [activeTimeline, setActiveTimeline] = useState(null);
   const [dateMode, setDateMode] = useState("received");
+  const [entryTypes, setEntryTypes] = useState(DEFAULT_ENTRY_TYPES);
+  const [entryOptions, setEntryOptions] = useState([]);
+  const [modal, setModal] = useState(null);
+
+  useEffect(() => {
+    getAnalyticsFRPTATEntryTypes()
+      .then((res) => setEntryOptions(res.data || []))
+      .catch(() => setEntryOptions([]));
+  }, []);
 
   useEffect(() => {
     setLoading(true);
     setError(null);
     const params = {};
     if (month !== "All") params.month = month;
+    if (entryTypes.length) params.entry_types = entryTypes.join("|");
     getAnalyticsFRPTATTrend(params)
       .then((res) => {
         const rows = res.data || [];
@@ -1989,7 +2092,7 @@ export default function FRPTatView({ ui, darkMode }) {
       })
       .catch(() => setError("Failed to load TAT data. Please try again."))
       .finally(() => setLoading(false));
-  }, [month]);
+  }, [month, entryTypes]);
 
   const toggleYear = (y) => {
     setCurrentPage(1);
@@ -2133,7 +2236,7 @@ export default function FRPTatView({ ui, darkMode }) {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [activeTimeline, selectedYears, month]);
+  }, [activeTimeline, selectedYears, month, entryTypes]);
 
   // Summary metrics from aggregatedRows
   const totalApps = aggregatedRows.reduce(
@@ -2190,6 +2293,49 @@ export default function FRPTatView({ ui, darkMode }) {
     currentPage * pageSize,
   );
 
+  // ── Records modal ──
+  const bucketOf = (row) =>
+    `${row.year}-${dateMode === "released" ? row.month_num_released : row.month_num}`;
+
+  const openRecords = (title, { rows, docType, tatDays, sort } = {}) => {
+    const params = {
+      timeline_days: activeTimeline ?? "__NONE__",
+      date_mode: dateMode,
+      sort: sort ?? "received",
+    };
+    if (month !== "All") params.month = month;
+    if (selectedYears.length) params.years = selectedYears.join("|");
+    if (entryTypes.length) params.entry_types = entryTypes.join("|");
+    if (rows) params.buckets = rows.map(bucketOf).join("|");
+    if (tatDays != null) params.tat_days = tatDays;
+    if (docType) {
+      params.doc_types = [
+        ...new Set(
+          rawRows
+            .filter((d) => normalizeDocType(d.type_of_doc_released) === docType)
+            .map((d) => d.type_of_doc_released ?? ""),
+        ),
+      ].join("|");
+    }
+    setModal({
+      title: `${title} · ${activeTimeline ?? "Unknown"}-Day Track`,
+      params,
+    });
+  };
+
+  const onTargetRows = aggregatedRows.filter(
+    (d) =>
+      d.avg_tat_days != null &&
+      activeTimeline != null &&
+      d.avg_tat_days <= activeTimeline,
+  );
+  const exceededRows = aggregatedRows.filter(
+    (d) =>
+      d.avg_tat_days != null &&
+      activeTimeline != null &&
+      d.avg_tat_days > activeTimeline,
+  );
+
   const TOTAL_SECTIONS = 11;
   const hasData = !loading && !error;
   const revealedCount = useProgressiveReveal(hasData, TOTAL_SECTIONS, 130);
@@ -2224,7 +2370,7 @@ export default function FRPTatView({ ui, darkMode }) {
     whiteSpace: "nowrap",
   });
 
-  const mobileTableCols = ["Month", "Avg TAT", "vs Target", "Status"];
+  const mobileTableCols = ["Month", "Apps", "Avg TAT", "vs Target", "Status"];
   const allTableCols = [
     "Month",
     "Applications",
@@ -2367,7 +2513,7 @@ export default function FRPTatView({ ui, darkMode }) {
             setMonth(e.target.value);
             setCurrentPage(1);
           }}
-          style={selectStyle}
+          style={{ ...selectStyle, flex: isMobile ? "1 1 140px" : undefined }}
         >
           {MONTH_OPTIONS.map((m) => (
             <option key={m.value} value={m.value}>
@@ -2375,11 +2521,26 @@ export default function FRPTatView({ ui, darkMode }) {
             </option>
           ))}
         </select>
-        {(selectedYears.length > 0 || month !== "All") && (
+        <EntryTypeFilter
+          options={entryOptions}
+          selected={entryTypes}
+          onChange={(v) => {
+            setEntryTypes(v);
+            setCurrentPage(1);
+          }}
+          ui={ui}
+          style={{ flex: isMobile ? "1 1 140px" : undefined }}
+          buttonStyle={{ ...selectStyle, width: "100%" }}
+        />
+        {(selectedYears.join() !== DEFAULT_YEARS.join() ||
+          month !== "All" ||
+          entryTypes.join() !== DEFAULT_ENTRY_TYPES.join()) && (
           <button
             onClick={() => {
-              clearYears();
+              setSelectedYears(DEFAULT_YEARS);
               setMonth("All");
+              setEntryTypes(DEFAULT_ENTRY_TYPES);
+              setCurrentPage(1);
             }}
             style={{
               ...selectStyle,
@@ -2390,15 +2551,15 @@ export default function FRPTatView({ ui, darkMode }) {
             Reset
           </button>
         )}
-
-        {/* ✅ DAGDAG — Date mode toggle */}
+        {/* Date mode toggle */}
         <div
           data-tour="ft-basis"
           style={{
             display: "flex",
             gap: 4,
             alignItems: "center",
-            marginLeft: 4,
+            marginLeft: isMobile ? 0 : 4,
+            width: isMobile ? "100%" : undefined,
           }}
         >
           <span
@@ -2418,10 +2579,13 @@ export default function FRPTatView({ ui, darkMode }) {
               key={key}
               onClick={() => {
                 setDateMode(key);
-                setSelectedYears([]);
+                setSelectedYears(DEFAULT_YEARS);
                 setCurrentPage(1);
               }}
-              style={yearBtn(dateMode === key)}
+              style={{
+                ...yearBtn(dateMode === key),
+                flex: isMobile ? 1 : undefined,
+              }}
             >
               {label}
             </button>
@@ -2530,6 +2694,9 @@ export default function FRPTatView({ ui, darkMode }) {
                 sub={`${aggregatedRows.length} month${aggregatedRows.length !== 1 ? "s" : ""}`}
                 breakdown={countBreakdown}
                 tooltipMode="count"
+                onClick={
+                  totalApps ? () => openRecords("All applications") : undefined
+                }
               />
             </FadeIn>
             <FadeIn visible={revealed(2)}>
@@ -2554,6 +2721,14 @@ export default function FRPTatView({ ui, darkMode }) {
                 }
                 breakdown={avgBreakdown}
                 tooltipMode="avg"
+                onClick={
+                  avgAll != null
+                    ? () =>
+                        openRecords("Applications in average TAT", {
+                          sort: "tat_desc",
+                        })
+                    : undefined
+                }
                 target={activeTimeline}
               />
             </FadeIn>
@@ -2566,6 +2741,14 @@ export default function FRPTatView({ ui, darkMode }) {
                   minAll != null && minAll !== Infinity ? `${minAll} days` : "—"
                 }
                 sub={bestMonth}
+                onClick={
+                  Number.isFinite(minAll)
+                    ? () =>
+                        openRecords(`Best TAT (${minAll} days)`, {
+                          tatDays: minAll,
+                        })
+                    : undefined
+                }
               />
             </FadeIn>
             <FadeIn visible={revealed(4)}>
@@ -2579,6 +2762,14 @@ export default function FRPTatView({ ui, darkMode }) {
                     : "—"
                 }
                 sub={worstMonth}
+                onClick={
+                  Number.isFinite(maxAll)
+                    ? () =>
+                        openRecords(`Longest TAT (${maxAll} days)`, {
+                          tatDays: maxAll,
+                        })
+                    : undefined
+                }
                 subColor="#b91c1c"
               />
             </FadeIn>
@@ -2600,6 +2791,14 @@ export default function FRPTatView({ ui, darkMode }) {
                 }
                 breakdown={passBreakdown}
                 tooltipMode="pass"
+                onClick={
+                  onTargetRows.length
+                    ? () =>
+                        openRecords("Applications in on-target months", {
+                          rows: onTargetRows,
+                        })
+                    : undefined
+                }
               />
             </FadeIn>
             <FadeIn visible={revealed(6)}>
@@ -2609,6 +2808,14 @@ export default function FRPTatView({ ui, darkMode }) {
                 darkMode={darkMode}
                 value={exceededCount}
                 sub={`of ${aggregatedRows.length} months`}
+                onClick={
+                  exceededRows.length
+                    ? () =>
+                        openRecords("Applications in exceeded months", {
+                          rows: exceededRows,
+                        })
+                    : undefined
+                }
                 subColor={exceededCount > 0 ? "#b91c1c" : "#15803d"}
               />
             </FadeIn>
@@ -2655,19 +2862,60 @@ export default function FRPTatView({ ui, darkMode }) {
               <span style={{ fontSize: "0.8rem", color: ui.textPrimary }}>
                 Avg TAT:{" "}
                 <strong>
-                  {(+currentMonthRow.avg_tat_days).toFixed(1)} days
+                  <ClickValue
+                    onClick={() =>
+                      openRecords(currentMonthRow.month, {
+                        rows: [currentMonthRow],
+                        sort: "tat_desc",
+                      })
+                    }
+                  >
+                    {(+currentMonthRow.avg_tat_days).toFixed(1)} days
+                  </ClickValue>
                 </strong>
               </span>
               <span style={{ fontSize: "0.8rem", color: ui.textSub }}>
-                Min: <strong>{currentMonthRow.min_tat_days} days</strong>
+                Min:{" "}
+                <strong>
+                  <ClickValue
+                    onClick={() =>
+                      openRecords(`${currentMonthRow.month} · Min TAT`, {
+                        rows: [currentMonthRow],
+                        tatDays: currentMonthRow.min_tat_days,
+                      })
+                    }
+                  >
+                    {currentMonthRow.min_tat_days} days
+                  </ClickValue>
+                </strong>
               </span>
               <span style={{ fontSize: "0.8rem", color: ui.textSub }}>
-                Max: <strong>{currentMonthRow.max_tat_days} days</strong>
+                Max:{" "}
+                <strong>
+                  <ClickValue
+                    onClick={() =>
+                      openRecords(`${currentMonthRow.month} · Max TAT`, {
+                        rows: [currentMonthRow],
+                        tatDays: currentMonthRow.max_tat_days,
+                      })
+                    }
+                  >
+                    {currentMonthRow.max_tat_days} days
+                  </ClickValue>
+                </strong>
               </span>
               <span style={{ fontSize: "0.8rem", color: ui.textSub }}>
                 Applications:{" "}
                 <strong>
-                  {currentMonthRow.total_applications.toLocaleString()}
+                  <ClickValue
+                    onClick={() =>
+                      openRecords(currentMonthRow.month, {
+                        rows: [currentMonthRow],
+                      })
+                    }
+                  >
+                    {currentMonthRow.total_applications.toLocaleString()}
+                  </ClickValue>
                 </strong>
               </span>
               {/* Doc type pills for current month */}
@@ -2694,7 +2942,17 @@ export default function FRPTatView({ ui, darkMode }) {
                         color: DOC_TEXT[t] ?? DOC_TEXT.Other,
                       }}
                     >
-                      {t}: {total}
+                      {t}:{" "}
+                      <ClickValue
+                        onClick={() =>
+                          openRecords(`${currentMonthRow.month} · ${t}`, {
+                            rows: [currentMonthRow],
+                            docType: t,
+                          })
+                        }
+                      >
+                        {total}
+                      </ClickValue>
                     </span>
                   );
                 })}
@@ -2856,7 +3114,7 @@ export default function FRPTatView({ ui, darkMode }) {
                           textTransform: "uppercase",
                           letterSpacing: "0.06em",
                           color: ui.textMuted,
-                          padding: isMobile ? "8px 10px" : "9px 14px",
+                          padding: isMobile ? "8px 6px" : "9px 14px",
                           textAlign: h === "Month" ? "left" : "center",
                           borderBottom: `1px solid ${ui.cardBorder}`,
                           whiteSpace: "nowrap",
@@ -2917,54 +3175,52 @@ export default function FRPTatView({ ui, darkMode }) {
                         >
                           {row.month}
                         </td>
-                        {!isMobile &&
-                          (() => {
-                            const rowCountBreakdown = {};
-                            docTypes.forEach((t) => {
-                              const cnt = rawRows
-                                .filter(
-                                  (d) =>
-                                    d.month === row.month &&
-                                    normalizeDocType(d.type_of_doc_released) ===
-                                      t,
-                                )
-                                .reduce(
-                                  (s, d) => s + (d.total_applications ?? 0),
-                                  0,
-                                );
-                              if (cnt > 0)
-                                rowCountBreakdown[t] = { count: cnt };
-                            });
-                            return (
-                              <td
-                                style={{
-                                  padding: "10px 14px",
-                                  fontSize: "0.8rem",
-                                  color: ui.textSub,
-                                  textAlign: "center",
-                                  position: "relative",
-                                }}
+                        {(() => {
+                          const rowCountBreakdown = {};
+                          docTypes.forEach((t) => {
+                            const cnt = rawRows
+                              .filter(
+                                (d) =>
+                                  d.month === row.month &&
+                                  normalizeDocType(d.type_of_doc_released) ===
+                                    t,
+                              )
+                              .reduce(
+                                (s, d) => s + (d.total_applications ?? 0),
+                                0,
+                              );
+                            if (cnt > 0) rowCountBreakdown[t] = { count: cnt };
+                          });
+                          return (
+                            <td
+                              style={{
+                                padding: isMobile ? "8px 6px" : "10px 14px",
+                                fontSize: "0.8rem",
+                                color: ui.textSub,
+                                textAlign: "center",
+                                position: "relative",
+                              }}
+                            >
+                              <TableCellTooltip
+                                breakdown={rowCountBreakdown}
+                                mode="count"
+                                ui={ui}
+                                darkMode={darkMode}
                               >
-                                <TableCellTooltip
-                                  breakdown={rowCountBreakdown}
-                                  mode="count"
-                                  ui={ui}
-                                  darkMode={darkMode}
+                                <ClickValue
+                                  title=""
+                                  onClick={() =>
+                                    openRecords(row.month, { rows: [row] })
+                                  }
                                 >
-                                  <span
-                                    style={{
-                                      cursor: "help",
-                                      borderBottom: `1px dashed ${ui.cardBorder}`,
-                                    }}
-                                  >
-                                    {(
-                                      row.total_applications ?? 0
-                                    ).toLocaleString()}
-                                  </span>
-                                </TableCellTooltip>
-                              </td>
-                            );
-                          })()}
+                                  {(
+                                    row.total_applications ?? 0
+                                  ).toLocaleString()}
+                                </ClickValue>
+                              </TableCellTooltip>
+                            </td>
+                          );
+                        })()}
                         <td
                           style={{
                             padding: isMobile ? "8px 10px" : "10px 14px",
@@ -3012,14 +3268,17 @@ export default function FRPTatView({ ui, darkMode }) {
                                     ui={ui}
                                     darkMode={darkMode}
                                   >
-                                    <span
-                                      style={{
-                                        cursor: "help",
-                                        borderBottom: `1px dashed ${ui.cardBorder}`,
-                                      }}
+                                    <ClickValue
+                                      title=""
+                                      onClick={() =>
+                                        openRecords(row.month, {
+                                          rows: [row],
+                                          sort: "tat_desc",
+                                        })
+                                      }
                                     >
                                       {`${(+row.avg_tat_days).toFixed(1)}d`}
-                                    </span>
+                                    </ClickValue>
                                   </TableCellTooltip>
                                 );
                               })()
@@ -3035,9 +3294,20 @@ export default function FRPTatView({ ui, darkMode }) {
                                 textAlign: "center",
                               }}
                             >
-                              {row.min_tat_days != null
-                                ? `${row.min_tat_days}d`
-                                : "—"}
+                              {row.min_tat_days != null ? (
+                                <ClickValue
+                                  onClick={() =>
+                                    openRecords(`${row.month} · Min TAT`, {
+                                      rows: [row],
+                                      tatDays: row.min_tat_days,
+                                    })
+                                  }
+                                >
+                                  {`${row.min_tat_days}d`}
+                                </ClickValue>
+                              ) : (
+                                "—"
+                              )}
                             </td>
                             <td
                               style={{
@@ -3047,9 +3317,20 @@ export default function FRPTatView({ ui, darkMode }) {
                                 textAlign: "center",
                               }}
                             >
-                              {row.max_tat_days != null
-                                ? `${row.max_tat_days}d`
-                                : "—"}
+                              {row.max_tat_days != null ? (
+                                <ClickValue
+                                  onClick={() =>
+                                    openRecords(`${row.month} · Max TAT`, {
+                                      rows: [row],
+                                      tatDays: row.max_tat_days,
+                                    })
+                                  }
+                                >
+                                  {`${row.max_tat_days}d`}
+                                </ClickValue>
+                              ) : (
+                                "—"
+                              )}
                             </td>
                           </>
                         )}
@@ -3229,6 +3510,17 @@ export default function FRPTatView({ ui, darkMode }) {
             )}
           </div>
         </FadeIn>
+      )}
+
+      {modal && (
+        <FRPTatRecordsModal
+          title={modal.title}
+          params={modal.params}
+          target={activeTimeline}
+          ui={ui}
+          darkMode={darkMode}
+          onClose={() => setModal(null)}
+        />
       )}
     </div>
   );

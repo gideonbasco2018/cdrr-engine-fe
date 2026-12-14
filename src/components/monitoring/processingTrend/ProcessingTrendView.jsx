@@ -4,7 +4,7 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { Chart, registerables } from "chart.js";
 import * as XLSX from "xlsx";
-
+import ComparisonReportModal from "./ComparisonReportModal";
 import {
   getProcessingTrend,
   getProcessingBreakdown,
@@ -477,6 +477,8 @@ export default function ProcessingTrendView({ ui, darkMode }) {
 
   // ── Active tab ────────────────────────────────────────────────────────────
   const [activeTab, setActiveTab] = useState("trend");
+
+  const [showCompare, setShowCompare] = useState(false);
 
   // ── Weekly / Summary state ────────────────────────────────────────────────
   const [weeklyData, setWeeklyData] = useState(null);
@@ -1228,6 +1230,18 @@ export default function ProcessingTrendView({ ui, darkMode }) {
     dateMode === "day"
   );
 
+  // Active categorical filters as text (used by the comparison report)
+  const activeFilterText = [
+    selectedDocTypes.length && `Doc: ${selectedDocTypes.join(", ")}`,
+    selectedProcessingTypes.length &&
+      `Processing: ${selectedProcessingTypes.join(", ")}`,
+    selectedEntryTypes.length && `Entry: ${selectedEntryTypes.join(", ")}`,
+    selectedAppStatuses.length && `Status: ${selectedAppStatuses.join(", ")}`,
+    selectedAppTypes.length && `App Type: ${selectedAppTypes.join(", ")}`,
+    classification && `Class: ${classification}`,
+  ]
+    .filter(Boolean)
+    .join("  |  ");
   // ── Render ────────────────────────────────────────────────────────────────
   return (
     <div style={{ fontFamily: font, padding: 0 }}>
@@ -1284,6 +1298,13 @@ export default function ProcessingTrendView({ ui, darkMode }) {
             style={{ ...tabBase, background: "#ef4444", color: "#fff" }}
           >
             ⬇ PDF
+          </button>
+          <button
+            onClick={() => setShowCompare(true)}
+            title="Compare two years month by month (with preview)"
+            style={{ ...tabBase, background: "#8b5cf6", color: "#fff" }}
+          >
+            ⚖ Compare Years
           </button>
           <span
             style={{
@@ -2991,6 +3012,19 @@ export default function ProcessingTrendView({ ui, darkMode }) {
             </div>
           </div>
         </div>
+      )}
+
+      {showCompare && (
+        <ComparisonReportModal
+          ui={ui}
+          darkMode={darkMode}
+          sharedParams={sharedParams}
+          filterText={activeFilterText}
+          yearOptions={YEAR_OPTIONS.filter((o) => o.value).map((o) =>
+            Number(o.value),
+          )}
+          onClose={() => setShowCompare(false)}
+        />
       )}
     </div>
   );
