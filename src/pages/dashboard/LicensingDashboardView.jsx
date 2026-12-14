@@ -267,9 +267,12 @@ export default function LicensingDashboardView({ darkMode, ui, isMobile }) {
   }, []);
 
   // processingType === null -> Total row (all types)
-  const handleProcessingTypeClick = useCallback((processingType, metricKey) => {
-    setPtypeModal({ processingType, metricKey });
-  }, []);
+  const handleProcessingTypeClick = useCallback(
+    (processingType, metricKey, entryType) => {
+      setPtypeModal({ processingType, metricKey, entryType });
+    },
+    [],
+  );
 
   const handleDetailRowClick = useCallback(async (row) => {
     if (!row?.dtn) return;
@@ -402,11 +405,13 @@ export default function LicensingDashboardView({ darkMode, ui, isMobile }) {
         <ProcessingTypeDetailModal
           processingType={ptypeModal.processingType}
           initialMetric={ptypeModal.metricKey}
+          initialEntryTypes={ptypeModal.entryType ? [ptypeModal.entryType] : []}
           initialBreakdown={breakdown}
           initialYear={selYear}
           initialMonth={selMonth}
           onClose={() => setPtypeModal(null)}
           onRowClick={handleDetailRowClick}
+          onViewLogs={(row) => setLogsModal({ dtn: row.dtn })}
           ui={ui}
           darkMode={darkMode}
         />

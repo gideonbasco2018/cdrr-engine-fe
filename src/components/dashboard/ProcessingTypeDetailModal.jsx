@@ -2,11 +2,14 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import { Card } from "./CardPrimitives";
 import AreaChart from "./AreaChart";
 import DataTable from "./DataTable";
+import { EntryTypeSelect } from "./MetricDetailModal";
+import DoctrackModal from "../reports/actions/DoctrackModal.jsx";
 import { FB, AVAILABLE_YEARS, MONTHS_BY_YEAR, ALL_MONTHS } from "./constants";
 import { buildChartParams, mapPoint, statusBadge, fmtDateTime } from "./utils";
 import {
   getDashboardProcessingTypeChart,
   getDashboardDetail,
+  getDashboardEntryTypes,
 } from "../../api/dashboard";
 
 const LIST_PAGE_SIZE = 10;
@@ -14,15 +17,27 @@ const BLUE = "#1877F2";
 const GREEN = "#36a420";
 const pad = (n) => String(n).padStart(2, "0");
 
+// Used only until the list from the database is loaded (or if loading fails)
+const FALLBACK_ENTRY_TYPES = [
+  "APPEAL",
+  "CANCELLATION OF CPR",
+  "CORRECTION",
+  "ORIGINAL",
+  "RECONSTRUCTION",
+  "VALIDITY EXTENSION",
+];
+
 // processingType === null means all processing types (Total row).
 export default function ProcessingTypeDetailModal({
   processingType,
   initialMetric = "received",
+  initialEntryTypes = [],
   initialBreakdown = "month",
   initialYear,
   initialMonth,
   onClose,
   onRowClick,
+  onViewLogs,
   ui,
   darkMode = false,
 }) {
@@ -32,6 +47,9 @@ export default function ProcessingTypeDetailModal({
   const [selMonth, setSelMonth] = useState(initialMonth);
   const [metric, setMetric] = useState(initialMetric);
   const [period, setPeriod] = useState(null); // row label, or null for the whole range
+  const [entryTypes, setEntryTypes] = useState(initialEntryTypes);
+  const [entryTypeOptions, setEntryTypeOptions] =
+    useState(FALLBACK_ENTRY_TYPES);
 
   // ── Chart state ───────────────────────────────────────────────────────────
   const [chartData, setChartData] = useState([]);
@@ -54,14 +72,53 @@ export default function ProcessingTypeDetailModal({
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
 
+  // ── Row actions ───────────────────────────────────────────────────────────
+  const [menu, setMenu] = useState(null); // { row, top, left } | null
+  const [doctrackDtn, setDoctrackDtn] = useState(null);
+  const doctrackRecord = useMemo(
+    () => (doctrackDtn ? { dtn: doctrackDtn } : null),
+    [doctrackDtn],
+  );
+
   const title = processingType || "All Processing Types";
   const accent = metric === "completed" ? GREEN : BLUE;
 
-  // Reset the period filter and page whenever the chart range changes.
+  // Load the entry type options from the database.
+  useEffect(() => {
+    let cancelled = false;
+    getDashboardEntryTypes()
+      .then((res) => {
+        if (!cancelled && res?.entry_types?.length) {
+          setEntryTypeOptions(res.entry_types);
+        }
+      })
+      .catch(() => {
+        // keep the fallback list
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Close the row menu on any outside click or scroll.
+  useEffect(() => {
+    if (!menu) return;
+    const close = () => setMenu(null);
+    document.addEventListener("click", close);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("click", close);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [menu]);
+
+  // Reset the period filter and page whenever the range or entry types change.
   useEffect(() => {
     setPeriod(null);
     setPage(1);
-  }, [breakdown, selYear, selMonth]);
+  }, [breakdown, selYear, selMonth, entryTypes]);
 
   // ── Chart fetch ───────────────────────────────────────────────────────────
   const fetchChart = useCallback(async () => {
@@ -70,6 +127,7 @@ export default function ProcessingTypeDetailModal({
     try {
       const params = { ...buildChartParams(breakdown, selYear, selMonth) };
       if (processingType) params.processing_type = processingType;
+      if (entryTypes.length) params.entry_types = entryTypes;
       const res = await getDashboardProcessingTypeChart(params);
       setChartData(res.data.map(mapPoint));
       setChartTotals({
@@ -90,7 +148,7 @@ export default function ProcessingTypeDetailModal({
     } finally {
       setChartLoading(false);
     }
-  }, [breakdown, selYear, selMonth, processingType]);
+  }, [breakdown, selYear, selMonth, processingType, entryTypes]);
 
   useEffect(() => {
     fetchChart();
@@ -139,6 +197,7 @@ export default function ProcessingTypeDetailModal({
         page_size: LIST_PAGE_SIZE,
         ...periodParams,
         ...(processingType ? { processing_type: processingType } : {}),
+        ...(entryTypes.length ? { entry_types: entryTypes } : {}),
       });
       setRows(res.data);
       setTotal(res.total);
@@ -151,7 +210,7 @@ export default function ProcessingTypeDetailModal({
     } finally {
       setListLoading(false);
     }
-  }, [metric, page, periodParams, processingType]);
+  }, [metric, page, periodParams, processingType, entryTypes]);
 
   useEffect(() => {
     fetchList();
@@ -182,6 +241,18 @@ export default function ProcessingTypeDetailModal({
     outline: "none",
     cursor: "pointer",
     colorScheme: darkMode ? "dark" : "light",
+  };
+
+  const entryInputStyle = {
+    padding: "5px 10px",
+    borderRadius: 7,
+    border: `1px solid ${ui.cardBorder}`,
+    background: ui.inputBg,
+    color: ui.textPrimary,
+    fontSize: "0.76rem",
+    fontFamily: "inherit",
+    outline: "none",
+    cursor: "pointer",
   };
 
   const thStyle = {
@@ -233,7 +304,7 @@ export default function ProcessingTypeDetailModal({
           borderRadius: 14,
           width: "100%",
           maxWidth: 1400,
-          maxHeight: "92vh",
+          height: "92vh",
           display: "flex",
           flexDirection: "column",
           overflow: "hidden",
@@ -269,7 +340,36 @@ export default function ProcessingTypeDetailModal({
             </p>
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              flexWrap: "wrap",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <span
+                style={{
+                  fontSize: "0.7rem",
+                  fontWeight: 700,
+                  color: ui.textMuted,
+                  textTransform: "uppercase",
+                  letterSpacing: "0.05em",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                🏷️ Entry Type
+              </span>
+              <EntryTypeSelect
+                value={entryTypes}
+                onChange={setEntryTypes}
+                options={entryTypeOptions}
+                ui={ui}
+                inputStyle={entryInputStyle}
+              />
+            </div>
+
             <div
               style={{
                 display: "flex",
@@ -358,15 +458,18 @@ export default function ProcessingTypeDetailModal({
           </div>
         </div>
 
-        {/* Body */}
+        {/* Body. A grid (not flex) so the cards keep their natural height
+            and the body scrolls instead of squeezing them. */}
         <div
           style={{
             overflowY: "auto",
             flex: 1,
             minHeight: 0,
             padding: 16,
-            display: "flex",
-            flexDirection: "column",
+            display: "grid",
+            gridTemplateColumns: "minmax(0, 1fr)",
+            gridAutoRows: "max-content",
+            alignContent: "start",
             gap: 16,
           }}
         >
@@ -448,7 +551,14 @@ export default function ProcessingTypeDetailModal({
                   marginBottom: 12,
                 }}
               >
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 10,
+                    flexWrap: "wrap",
+                  }}
+                >
                   <h4
                     style={{
                       margin: 0,
@@ -488,6 +598,36 @@ export default function ProcessingTypeDetailModal({
                           background: "none",
                           border: "none",
                           color: accent,
+                          cursor: "pointer",
+                          padding: 0,
+                          fontSize: "0.7rem",
+                        }}
+                      >
+                        ✕
+                      </button>
+                    </span>
+                  )}
+                  {entryTypes.length > 0 && (
+                    <span
+                      style={{
+                        fontSize: "0.71rem",
+                        fontWeight: 600,
+                        color: "#0ea5e9",
+                        padding: "3px 10px",
+                        borderRadius: 99,
+                        background: "#0ea5e915",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 6,
+                      }}
+                    >
+                      🏷️ {entryTypes.join(", ")}
+                      <button
+                        onClick={() => setEntryTypes([])}
+                        style={{
+                          background: "none",
+                          border: "none",
+                          color: "#0ea5e9",
                           cursor: "pointer",
                           padding: 0,
                           fontSize: "0.7rem",
@@ -586,12 +726,21 @@ export default function ProcessingTypeDetailModal({
                           "DTN",
                           "Company",
                           "Brand Name",
+                          "Entry Type",
                           "Step",
                           "Status",
                           "Start Date",
                           "Accomplished",
+                          "Action",
                         ].map((h) => (
-                          <th key={h} style={thStyle}>
+                          <th
+                            key={h}
+                            style={{
+                              ...thStyle,
+                              textAlign: h === "Action" ? "center" : "left",
+                              width: h === "Action" ? 60 : "auto",
+                            }}
+                          >
                             {h}
                           </th>
                         ))}
@@ -614,14 +763,33 @@ export default function ProcessingTypeDetailModal({
                               (e.currentTarget.style.background = "transparent")
                             }
                           >
-                            <td
-                              style={{
-                                ...tdStyle,
-                                color: accent,
-                                fontWeight: 700,
-                              }}
-                            >
-                              {row.dtn || "—"}
+                            <td style={{ ...tdStyle, overflow: "visible" }}>
+                              {row.dtn ? (
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation(); // do not trigger the row click
+                                    setDoctrackDtn(row.dtn);
+                                  }}
+                                  title="Open Doctrack"
+                                  style={{
+                                    background: "none",
+                                    border: "none",
+                                    padding: 0,
+                                    fontFamily: "inherit",
+                                    fontWeight: 700,
+                                    color: accent,
+                                    fontSize: "0.82rem",
+                                    cursor: "pointer",
+                                    textDecoration: "underline",
+                                    textUnderlineOffset: 3,
+                                    textDecorationColor: `${accent}66`,
+                                  }}
+                                >
+                                  {row.dtn}
+                                </button>
+                              ) : (
+                                <span style={{ color: accent }}>—</span>
+                              )}
                             </td>
                             <td style={tdStyle} title={row.lto_company || ""}>
                               {row.lto_company || "—"}
@@ -632,6 +800,7 @@ export default function ProcessingTypeDetailModal({
                             >
                               {row.brand_name || "—"}
                             </td>
+                            <td style={tdStyle}>{row.entry_type || "—"}</td>
                             <td style={tdStyle}>{row.app_step || "—"}</td>
                             <td style={tdStyle}>
                               <span
@@ -658,6 +827,43 @@ export default function ProcessingTypeDetailModal({
                               }}
                             >
                               {row.end_date ? fmtDateTime(row.end_date) : "—"}
+                            </td>
+                            <td
+                              style={{ ...tdStyle, textAlign: "center" }}
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  const r =
+                                    e.currentTarget.getBoundingClientRect();
+                                  setMenu((prev) =>
+                                    prev?.row.log_id === row.log_id
+                                      ? null
+                                      : {
+                                          row,
+                                          top: r.bottom + 4,
+                                          left: Math.max(8, r.right - 150),
+                                        },
+                                  );
+                                }}
+                                style={{
+                                  background: "none",
+                                  border: `1px solid ${ui.cardBorder}`,
+                                  borderRadius: 6,
+                                  width: 28,
+                                  height: 28,
+                                  cursor: "pointer",
+                                  color: ui.textMuted,
+                                  fontSize: "1rem",
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                  fontFamily: "inherit",
+                                }}
+                              >
+                                ⋯
+                              </button>
                             </td>
                           </tr>
                         );
@@ -735,6 +941,64 @@ export default function ProcessingTypeDetailModal({
           </Card>
         </div>
       </div>
+
+      {/* Row action menu (fixed so the table's scroll area cannot clip it) */}
+      {menu && (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          style={{
+            position: "fixed",
+            top: menu.top,
+            left: menu.left,
+            zIndex: 1200,
+            background: ui.cardBg,
+            border: `1px solid ${ui.cardBorder}`,
+            borderRadius: 8,
+            boxShadow: "0 4px 16px rgba(0,0,0,0.18)",
+            minWidth: 150,
+            overflow: "hidden",
+          }}
+        >
+          <button
+            onClick={() => {
+              const row = menu.row;
+              setMenu(null);
+              onViewLogs && onViewLogs(row);
+            }}
+            style={{
+              width: "100%",
+              padding: "9px 14px",
+              background: "none",
+              border: "none",
+              textAlign: "left",
+              cursor: "pointer",
+              fontSize: "0.82rem",
+              color: ui.textPrimary,
+              fontFamily: "inherit",
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+            }}
+            onMouseEnter={(e) =>
+              (e.currentTarget.style.background = ui.hoverBg)
+            }
+            onMouseLeave={(e) => (e.currentTarget.style.background = "none")}
+          >
+            📋 View Logs
+          </button>
+        </div>
+      )}
+
+      {doctrackDtn && (
+        // stopPropagation: the root div closes this modal on click
+        <div onClick={(e) => e.stopPropagation()}>
+          <DoctrackModal
+            record={doctrackRecord}
+            onClose={() => setDoctrackDtn(null)}
+            colors={ui}
+          />
+        </div>
+      )}
     </div>
   );
 }

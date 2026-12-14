@@ -40,7 +40,7 @@ const FALLBACK_ENTRY_TYPES = [
 ];
 
 // Multi-select dropdown with checkboxes
-function EntryTypeSelect({ value, onChange, options, ui, inputStyle }) {
+export function EntryTypeSelect({ value, onChange, options, ui, inputStyle }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState({ top: 0, left: 0, maxHeight: 320 });
   const ref = useRef(null);
