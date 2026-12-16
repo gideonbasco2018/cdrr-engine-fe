@@ -9,17 +9,11 @@
 // (get_member_in_progress_counts_map, get_lrd_accomplishment_report,
 // classify_accomplishment_type).
 
+import { q, waitFor, HELP_STEP } from "../shared";
+
 const S_UNITS = "Units";
 const S_UNIT = "Inside a unit";
 const S_MEMBER = "One member";
-
-const q = (key) => document.querySelector(`[data-tour="${key}"]`);
-const waitFor = (key, ms = 3000) =>
-  new Promise((resolve) => {
-    const t0 = performance.now();
-    const tick = () => (q(key) || performance.now() - t0 > ms ? resolve() : setTimeout(tick, 100));
-    tick();
-  });
 
 // open the first unit (a unit card stays open when clicked again)
 const openFirstUnit = () => q("to-unit")?.click();
@@ -266,14 +260,5 @@ export const TEAM_OVERVIEW_TOUR_STEPS = [
     inside: { title: "LRD Accomplishment", steps: LRD_INSIDE },
   },
 
-  {
-    target: "tour-button",
-    section: "Help",
-    title: "Open this walkthrough again",
-    body: "Use this button any time you need a reminder.",
-    tips: [
-      "In the way? Drag it up to the top-right corner, or back down. It stays where you put it.",
-      "Don't need it? Rest the mouse on it for 1 second, then click the small × to hide it on this page until you log in again.",
-    ],
-  },
+  HELP_STEP,
 ];

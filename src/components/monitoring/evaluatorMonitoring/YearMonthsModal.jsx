@@ -105,6 +105,7 @@ export default function YearMonthsModal({
         }}
       >
         <div
+          data-tour={periods ? "ym-header" : undefined} // page tour
           style={{
             display: "flex",
             alignItems: "flex-start",
@@ -170,7 +171,7 @@ export default function YearMonthsModal({
           </button>
         </div>
 
-        <div style={{ flex: 1, minHeight: 0, overflow: "auto" }}>
+        <div data-tour={periods && visible.length > 0 ? "ym-table" : undefined} style={{ flex: 1, minHeight: 0, overflow: "auto" }}>
           {error && (
             <div role="alert" style={{ padding: "1rem 1.35rem", fontSize: "0.76rem" }}>
               {error}

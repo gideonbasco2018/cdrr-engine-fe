@@ -4,6 +4,7 @@
 //
 // Use it on a page:
 //   <TourButton steps={MY_STEPS} name="gmpQueue" label="FGMP Queue" darkMode={darkMode} />
+// Optional: pick = something to choose first (see PageTour.jsx).
 // `steps` = the page's steps (see PageTour.jsx for the step format; mark the
 // page's parts with data-tour="..."). No steps = no button. `name` keeps the
 // page's own record in this browser (visits, walkthrough used). The
@@ -165,8 +166,7 @@ function readSpot() {
   }
 }
 
-export function TourButton({ steps, name, label, darkMode }) {
-  const tab = name; // the page (or Monitoring tab) this button belongs to
+export function TourButton({ steps, name, label, darkMode, pick }) {
   const [open, setOpen] = useState(false);
   const [spot, setSpot] = useState(readSpot); // "bottom" | "top"
   const [dragPos, setDragPos] = useState(null); // { right, bottom } while dragging
@@ -186,7 +186,7 @@ export function TourButton({ steps, name, label, darkMode }) {
   const rec = useRef(null); // this tab's record, for the reminders
   // the pages / tabs hidden until the next login; this one is hidden if listed
   const [hiddenList, setHiddenList] = useState(readHiddenList);
-  const hidden = hiddenList.includes(tab);
+  const hidden = hiddenList.includes(name);
   const [showX, setShowX] = useState(false); // the × is out
   const xTimer = useRef(null); // the 1-second rest
   const xLeave = useRef(null); // the short wait after leaving the button / ×
@@ -210,7 +210,7 @@ export function TourButton({ steps, name, label, darkMode }) {
     clearTimeout(xLeave.current);
     setShowX(false);
     // read again first: another page may have been hidden since this one loaded
-    const next = [...new Set([...readHiddenList(), tab])];
+    const next = [...new Set([...readHiddenList(), name])];
     setHiddenList(next);
     try {
       localStorage.setItem(HIDE_KEY, JSON.stringify(next));
@@ -223,7 +223,7 @@ export function TourButton({ steps, name, label, darkMode }) {
     clearTimeout(xTimer.current);
     clearTimeout(xLeave.current);
     setShowX(false);
-  }, [tab]);
+  }, [name]);
   useEffect(
     () => () => {
       clearTimeout(xTimer.current);
@@ -254,14 +254,14 @@ export function TourButton({ steps, name, label, darkMode }) {
     clearTimeout(waitTimer.current);
     setPopped(false);
     if (!steps) return undefined;
-    const old = readRec(tab) || { visits: 0, day: null, used: false };
+    const old = readRec(name) || { visits: 0, day: null, used: false };
     // the same visit counted again within a moment (React runs this twice
     // while developing) is not a new visit
     const again = old.at && Date.now() - old.at < 1500;
     const next = again
       ? old
       : { ...old, visits: (old.visits || 0) + 1, day: today(), at: Date.now(), prevDay: old.day };
-    if (!again) writeRec(tab, next);
+    if (!again) writeRec(name, next);
     rec.current = next;
     setUsed(!!next.used);
     const firstToday = next.prevDay !== next.day;
@@ -270,7 +270,7 @@ export function TourButton({ steps, name, label, darkMode }) {
       if (next.visits <= NEW_VISITS || firstToday) pop();
     }, 600);
     return () => clearTimeout(id);
-  }, [tab, steps, pop]);
+  }, [name, steps, pop]);
 
   // the 2 and 5 minute reminders, counting only time the page is in front
   useEffect(() => {
@@ -283,7 +283,7 @@ export function TourButton({ steps, name, label, darkMode }) {
       if (r && !r.used && r.visits <= NEW_VISITS && REMIND_AT.includes(seconds)) pop();
     }, 1000);
     return () => clearInterval(id);
-  }, [tab, steps, pop]);
+  }, [name, steps, pop]);
 
   // every 3 minutes on the tab (only time the page is in front): the plain ?
   // shines once. Skipped when the label is out, or the tour / a popup is open.
@@ -305,7 +305,7 @@ export function TourButton({ steps, name, label, darkMode }) {
       clearTimeout(off);
       setBlink(false);
     };
-  }, [tab, steps]);
+  }, [name, steps]);
 
   // back to this browser tab (or the window) after a while away: pop
   useEffect(() => {
@@ -320,7 +320,7 @@ export function TourButton({ steps, name, label, darkMode }) {
     };
     document.addEventListener("visibilitychange", onVis);
     return () => document.removeEventListener("visibilitychange", onVis);
-  }, [tab, steps, pop]);
+  }, [name, steps, pop]);
 
   useEffect(
     () => () => {
@@ -396,10 +396,10 @@ export function TourButton({ steps, name, label, darkMode }) {
     setOpen(true);
     setUsed(true); // from now on: shine only
     // used: no more 2/5-minute reminders on this tab (visit pops stay)
-    const r = readRec(tab) || rec.current || { visits: 1, day: today() };
+    const r = readRec(name) || rec.current || { visits: 1, day: today() };
     if (!r.used) {
       const next = { ...r, used: true };
-      writeRec(tab, next);
+      writeRec(name, next);
       rec.current = next;
     }
   };
@@ -459,10 +459,11 @@ export function TourButton({ steps, name, label, darkMode }) {
         </button>
       )}
       <PageTour
-        key={tab} // a fresh tour for each tab
+        key={name} // a fresh tour for each tab
         steps={steps}
         open={open}
         onClose={() => setOpen(false)}
+        pick={pick}
         darkMode={darkMode}
       />
     </>

@@ -7,6 +7,8 @@
 // The numbers come from the eServices database; when it cannot be reached
 // the page shows an error and the number steps are left out.
 
+import { HELP_STEP } from "../shared";
+
 const S_PICK = "Choose what to see";
 const S_NUM = "The numbers";
 const S_LIST = "The applications";
@@ -133,14 +135,5 @@ export const CLIDP_ESERVICES_TOUR_STEPS = [
     body: "The same breakdown as bars. Point at a bar for its number.",
   },
 
-  {
-    target: "tour-button",
-    section: "Help",
-    title: "Open this walkthrough again",
-    body: "Use this button any time you need a reminder.",
-    tips: [
-      "In the way? Drag it up to the top-right corner, or back down. It stays where you put it.",
-      "Don't need it? Rest the mouse on it for 1 second, then click the small × to hide it on this page until you log in again.",
-    ],
-  },
+  HELP_STEP,
 ];

@@ -221,6 +221,7 @@ export default function FRPTatRecordsModal({
         }}
       >
         <div
+          data-tour="fr-header"
           style={{
             padding: "12px 16px",
             display: "flex",
@@ -254,6 +255,7 @@ export default function FRPTatRecordsModal({
           </div>
           <button
             type="button"
+            data-tour="fr-close"
             onClick={onClose}
             aria-label="Close"
             style={{ ...control, cursor: "pointer" }}
@@ -263,6 +265,7 @@ export default function FRPTatRecordsModal({
         </div>
 
         <div
+          data-tour="fr-tools"
           style={{
             padding: "10px 16px",
             display: "flex",
@@ -290,7 +293,7 @@ export default function FRPTatRecordsModal({
           </select>
         </div>
 
-        <div style={{ overflow: "auto", flex: 1 }}>
+        <div data-tour="fr-table" style={{ overflow: "auto", flex: 1 }}>
           {isMobile ? (
             cardList
           ) : (
@@ -366,6 +369,7 @@ export default function FRPTatRecordsModal({
         </div>
 
         <div
+          data-tour="fr-pages"
           style={{
             padding: "10px 16px",
             display: "flex",

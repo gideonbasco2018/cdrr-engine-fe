@@ -169,6 +169,13 @@ export async function updateGMPLog(logId, data) {
   return res.data;
 }
 
+// Edit one step's remark (pencil on the Application Info Remarks card).
+// Unlike updateGMPLog, the server leaves a Field Audit Log row (old -> new).
+export async function editGMPLogRemark(logId, text) {
+  const res = await API.patch(`/gmp/logs/${logId}/remarks`, { application_remarks: text });
+  return res.data;
+}
+
 // ── Get all logs for a record (for Step 3 view) ───────────────────────────────
 export async function getGMPRecordLogs(recordId) {
   const res = await API.get(`/gmp/${recordId}/logs`, { params: { page_size: 200 } });
@@ -243,6 +250,12 @@ export async function claimGMPLog(logId) {
 
 export async function markTaskReceived(logId) {
   const res = await API.patch(`/gmp/logs/${logId}/receive`);
+  return res.data;
+}
+
+// Saved only when the logged-in user is the task's assignee.
+export async function markTaskOpened(logId) {
+  const res = await API.patch(`/gmp/logs/${logId}/read`);
   return res.data;
 }
 

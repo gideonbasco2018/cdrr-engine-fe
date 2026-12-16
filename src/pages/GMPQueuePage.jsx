@@ -31,7 +31,7 @@ import {
 import { FONT, GMP_STEPS } from "../components/gmp/shared/constants";
 import { getCurrentUser } from "../api/auth";
 import { TourButton } from "../components/tour/TourButton";
-import { GMP_QUEUE_TOUR_STEPS } from "../components/tour/steps/gmpQueue";
+import { GMP_QUEUE_TOUR_STEPS } from "../components/tour/steps/gmp/gmpQueue";
 
 const ACCENT = "#6366f1";
 
@@ -1831,6 +1831,7 @@ export default function GMPQueuePage({ darkMode = false }) {
           record={infoRecord}
           onClose={() => setInfoRecord(null)}
           onUpdated={fetchRecords}
+          currentUserId={currentUser?.id ?? null}
           colors={colors} darkMode={darkMode}
         />
       )}

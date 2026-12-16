@@ -31,6 +31,7 @@ export default function RecentApplicationsCard({
   return (
     <Card
       ui={ui}
+      data-tour="db-recent"
       style={{ display: "flex", flexDirection: "column", height: "100%" }}
     >
       <div style={{ borderBottom: `1px solid ${ui.divider}` }}>

@@ -9,6 +9,8 @@
 // get_processing_trend, get_summary, _closed_without_release_date,
 // _open_with_release_date).
 
+import { helpStep } from "../shared";
+
 const S_TOP = "Top of the page";
 const S_FILT = "Filters (all tabs)";
 const S_TREND = "Trend tab";
@@ -50,6 +52,49 @@ const LIST_INSIDE = [
   },
 ];
 
+// ── "Show me inside": Compare Years (ComparisonReportModal.jsx, pc-* tags) ──
+const S_CMP = "Compare Years";
+const COMPARE_INSIDE = [
+  {
+    target: "pc-years",
+    section: S_CMP,
+    action: "pick",
+    title: "Compare … With …",
+    body: "Pick the two years to compare. The page's filters still apply.",
+  },
+  {
+    target: "pc-same",
+    section: S_CMP,
+    action: "click",
+    title: "Same months only",
+    body:
+      "Only compare the months both years already have data for, so a year " +
+      "still in progress is not set against a full year.",
+  },
+  {
+    target: "pc-preview",
+    section: S_CMP,
+    title: "Preview",
+    body:
+      "The report as it will print: received and released for both years, " +
+      "month by month, with the difference.",
+  },
+  {
+    target: "pc-download",
+    section: S_CMP,
+    action: "click",
+    title: "Download PDF",
+    body: "Saves the report. It is off when both years are the same.",
+  },
+  {
+    target: "pc-close",
+    section: S_CMP,
+    action: "click",
+    title: "Close",
+    body: "Closes the window. Esc does the same.",
+  },
+];
+
 export const PROCESSING_TREND_TOUR_STEPS = [
   {
     target: null,
@@ -68,6 +113,14 @@ export const PROCESSING_TREND_TOUR_STEPS = [
     body:
       "Three views of the same filters. Trend = over time; Breakdown = split " +
       "by one field; Summary = tables of what is pending and where.",
+  },
+  {
+    target: "pt-compare",
+    section: S_TOP,
+    action: "click",
+    title: "Compare Years",
+    body: "Puts two years side by side, month by month, and makes a PDF of it you can preview first.",
+    inside: { title: "Compare Years", steps: COMPARE_INSIDE, label: "Show me inside" },
   },
   {
     target: "pt-excel",
@@ -197,14 +250,5 @@ export const PROCESSING_TREND_TOUR_STEPS = [
     body: "The same per step as a table, with each step's share.",
   },
 
-  {
-    target: "tour-button",
-    section: "Help",
-    title: "Open this walkthrough again",
-    body: "Use this button any time you need a reminder. Open it on another tab to see that tab's parts.",
-    tips: [
-      "In the way? Drag it up to the top-right corner, or back down. It stays where you put it.",
-      "Don't need it? Rest the mouse on it for 1 second, then click the small × to hide it on this page until you log in again.",
-    ],
-  },
+  helpStep("Use this button any time you need a reminder. Open it on another tab to see that tab's parts."),
 ];

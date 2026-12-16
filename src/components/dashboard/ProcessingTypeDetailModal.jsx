@@ -313,6 +313,7 @@ export default function ProcessingTypeDetailModal({
       >
         {/* Header */}
         <div
+          data-tour="dp-header"
           style={{
             padding: "16px 20px",
             borderBottom: `1px solid ${ui.divider}`,
@@ -441,6 +442,7 @@ export default function ProcessingTypeDetailModal({
             )}
 
             <button
+              data-tour="dp-close"
               onClick={onClose}
               style={{
                 background: ui.inputBg,
@@ -494,6 +496,7 @@ export default function ProcessingTypeDetailModal({
 
           {/* Chart + period table */}
           <div
+            data-tour="dp-chart"
             style={{
               display: "grid",
               gridTemplateColumns: "minmax(0, 3fr) minmax(0, 2fr)",
@@ -539,7 +542,7 @@ export default function ProcessingTypeDetailModal({
           </div>
 
           {/* Applications list */}
-          <Card ui={ui}>
+          <Card ui={ui} data-tour="dp-apps">
             <div style={{ padding: "14px 16px" }}>
               <div
                 style={{
@@ -875,6 +878,7 @@ export default function ProcessingTypeDetailModal({
 
               {/* Pagination */}
               <div
+                data-tour="dp-pages"
                 style={{
                   display: "flex",
                   alignItems: "center",

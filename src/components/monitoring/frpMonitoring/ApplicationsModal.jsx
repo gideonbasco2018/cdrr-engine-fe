@@ -332,7 +332,9 @@ function PeriodTab({ period, periodType, applied, search, cardBg, border, subBg,
 // ═══════════════════════════════════════════════════════════════════════════════
 // MAIN MODAL
 // ═══════════════════════════════════════════════════════════════════════════════
-export default function ApplicationsModal({ open, onClose, initialFilter = "all", initialPeriod = null, ui, darkMode }) {
+export default function ApplicationsModal({ open, onClose, initialFilter = "all", initialPeriod = null, initialAdvanced = null, ui, darkMode }) {
+  // Page From–To picker can pre-fill some advanced filters (e.g. date received)
+  const startAdvanced = initialAdvanced ? { ...DEFAULT_ADVANCED, ...initialAdvanced } : DEFAULT_ADVANCED;
   const [filterType, setFilterType]         = useState(initialFilter);
   const [search, setSearch]                 = useState("");
   const [searchInput, setSearchInput]       = useState("");
@@ -343,8 +345,8 @@ export default function ApplicationsModal({ open, onClose, initialFilter = "all"
   const [showFilterMenu, setShowFilterMenu] = useState(false);
   const [showAdvanced, setShowAdvanced]     = useState(false);
   const [filterOptions, setFilterOptions]   = useState({});
-  const [draft, setDraft]                   = useState(DEFAULT_ADVANCED);
-  const [applied, setApplied]               = useState(DEFAULT_ADVANCED);
+  const [draft, setDraft]                   = useState(startAdvanced);
+  const [applied, setApplied]               = useState(startAdvanced);
   const [period, setPeriod]                 = useState(initialPeriod);
 
   const PAGE_SIZE    = 100;
@@ -364,10 +366,11 @@ export default function ApplicationsModal({ open, onClose, initialFilter = "all"
       setPeriod(initialPeriod);
       setSearch(""); setSearchInput("");
       setPage(1);
-      setDraft(DEFAULT_ADVANCED); setApplied(DEFAULT_ADVANCED);
+      setDraft(startAdvanced); setApplied(startAdvanced);
       setShowAdvanced(false);
     }
-  }, [open, initialFilter, initialPeriod]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialFilter, initialPeriod, initialAdvanced]);
 
   // Fetch for normal (non-period) view
   const fetchData = useCallback(() => {

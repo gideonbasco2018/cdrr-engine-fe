@@ -95,7 +95,7 @@ function BreakdownCard({ totals, ui }) {
   const rate = received > 0 ? ((completed / received) * 100).toFixed(1) : "0.0";
 
   return (
-    <Card ui={ui}>
+    <Card ui={ui} data-tour="db-breakdown">
       <div style={{ padding: "14px 16px" }}>
         <h3
           style={{
@@ -322,6 +322,7 @@ export default function InsightsSection({
   chartSubtitle,
   chartLoading,
   onTableCellClick,
+  completedNote,
   sideCard,
 }) {
   const selectStyle = {
@@ -353,6 +354,7 @@ export default function InsightsSection({
         }}
       >
         <div
+          data-tour="db-kpis"
           style={{
             display: isMobile ? "grid" : "flex",
             gridTemplateColumns: isMobile ? "repeat(2, 1fr)" : undefined,
@@ -377,7 +379,7 @@ export default function InsightsSection({
           ))}
         </div>
 
-        <Card ui={ui}>
+        <Card ui={ui} data-tour="db-chart">
           <div style={{ padding: "14px 16px 0" }}>
             <div
               style={{
@@ -415,6 +417,7 @@ export default function InsightsSection({
                 </p>
               </div>
               <div
+                data-tour="db-period"
                 style={{
                   display: "flex",
                   alignItems: "center",
@@ -530,7 +533,7 @@ export default function InsightsSection({
           alignItems: "stretch",
         }}
       >
-        <Card ui={ui}>
+        <Card ui={ui} data-tour="db-table">
           <DataTable
             chartData={chartData}
             chartTotals={chartTotals}
@@ -538,6 +541,7 @@ export default function InsightsSection({
             chartSubtitle={chartSubtitle}
             chartLoading={chartLoading}
             onTableCellClick={onTableCellClick}
+            completedNote={completedNote}
             ui={ui}
           />
         </Card>

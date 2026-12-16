@@ -8,10 +8,10 @@
 // Rules checked against app/crud/target_assignment.py (_released_rows,
 // get_released_by_week, _completed_query, _allowed_steps, _week_start).
 
+import { q, HELP_STEP } from "../shared";
+
 const S_FILT = "Choose what to see";
 const S_RES = "The results";
-
-const q = (key) => document.querySelector(`[data-tour="${key}"]`);
 
 // press Search only if nothing has been loaded yet
 const showResults = () => {
@@ -216,14 +216,5 @@ export const RELEASED_PER_WEEK_TOUR_STEPS = [
     body: "Downloads what is shown as an Excel file.",
   },
 
-  {
-    target: "tour-button",
-    section: "Help",
-    title: "Open this walkthrough again",
-    body: "Use this button any time you need a reminder.",
-    tips: [
-      "In the way? Drag it up to the top-right corner, or back down. It stays where you put it.",
-      "Don't need it? Rest the mouse on it for 1 second, then click the small × to hide it on this page until you log in again.",
-    ],
-  },
+  HELP_STEP,
 ];

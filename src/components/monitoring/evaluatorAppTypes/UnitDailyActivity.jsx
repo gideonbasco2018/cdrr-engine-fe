@@ -225,6 +225,7 @@ function TrendChart({ buckets, ui, darkMode }) {
   if (n === 0 || buckets.every((b) => !b.received && !b.completed)) {
     return (
       <div
+        data-tour="wl-chart"
         style={{
           textAlign: "center",
           color: ui.textMuted,
@@ -248,7 +249,7 @@ function TrendChart({ buckets, ui, darkMode }) {
   const hb = hover !== null ? buckets[hover] : null;
 
   return (
-    <div>
+    <div data-tour="wl-chart">
       <div
         style={{
           minHeight: 22,
@@ -1010,9 +1011,7 @@ export default function UnitDailyActivity({
                 <b style={{ color: C_DONE }}>■</b> Done
               </span>
             </div>
-            <div data-tour="wl-chart">
-              <TrendChart buckets={scopeBuckets} ui={ui} darkMode={darkMode} />
-            </div>
+            <TrendChart buckets={scopeBuckets} ui={ui} darkMode={darkMode} />
           </div>
 
           {/* Members / units summary */}

@@ -5,6 +5,8 @@
 // The walkthrough only points at "View As"; it never presses it (that would
 // open the confirm window to view the system as another user).
 
+import { HELP_STEP } from "../shared";
+
 const S_TOP = "The users";
 const S_CARD = "One user";
 
@@ -75,14 +77,5 @@ export const USERS_TOUR_STEPS = [
       "While you view as someone, their card says VIEWING and the button becomes ✕ Stop. Press it to go back to your own view.",
     ],
   },
-  {
-    target: "tour-button",
-    section: "Help",
-    title: "Open this walkthrough again",
-    body: "Use this button any time you need a reminder.",
-    tips: [
-      "In the way? Drag it up to the top-right corner, or back down. It stays where you put it.",
-      "Don't need it? Rest the mouse on it for 1 second, then click the small × to hide it on this page until you log in again.",
-    ],
-  },
+  HELP_STEP,
 ];

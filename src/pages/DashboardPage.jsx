@@ -13,6 +13,11 @@ import {
   stopImpersonation,
 } from "../api/auth";
 import { FB } from "../components/dashboard/constants";
+import { TourButton } from "../components/tour/TourButton";
+import {
+  DASHBOARD_MAIN_TOUR_STEPS,
+  DASHBOARD_GMP_TOUR_STEPS,
+} from "../components/tour/steps/pages/dashboard";
 // import TawkChat from "../components/TawkChat";
 import LicensingDashboardView from "./dashboard/LicensingDashboardView";
 import GMPDashboardView from "./dashboard/GMPDashboardView";
@@ -384,6 +389,7 @@ function DashboardSubSidebar({
   if (!open) {
     return (
       <div
+        data-tour="db-switch"
         style={{
           width: 34,
           minWidth: 34,
@@ -424,6 +430,7 @@ function DashboardSubSidebar({
   // ── Expanded panel ──
   return (
     <div
+      data-tour="db-switch"
       style={{
         width: 190,
         minWidth: 190,
@@ -606,7 +613,7 @@ export default function DashboardPage({ darkMode: darkModeProp }) {
         }}
       >
         {impersonationActive && (
-          <div style={{ padding: "10px 15px 0" }}>
+          <div data-tour="db-impersonation" style={{ padding: "10px 15px 0" }}>
             <ImpersonationBar ui={ui} onStop={handleStopImpersonation} />
           </div>
         )}
@@ -658,6 +665,7 @@ export default function DashboardPage({ darkMode: darkModeProp }) {
           >
             {isMobile && (
               <div
+                data-tour="db-switch"
                 style={{
                   display: "flex",
                   gap: 6,
@@ -708,6 +716,13 @@ export default function DashboardPage({ darkMode: darkModeProp }) {
           </div>
         </div>
       </div>
+
+      <TourButton
+        steps={activeDashboard === "main" ? DASHBOARD_MAIN_TOUR_STEPS : DASHBOARD_GMP_TOUR_STEPS}
+        name={activeDashboard === "main" ? "dashboardMain" : "dashboardGmp"}
+        label={activeDashboard === "main" ? "Main Dashboard" : "FGMP Dashboard"}
+        darkMode={darkMode}
+      />
     </>
   );
 }

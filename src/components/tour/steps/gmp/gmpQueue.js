@@ -1,4 +1,4 @@
-// src/components/tour/steps/gmpQueue.js
+// src/components/tour/steps/gmp/gmpQueue.js
 // "How this page works" for the FGMP Queue page (pages/GMPQueuePage.jsx).
 // Targets are data-tour="gq-..." marks in GMPQueuePage.jsx and
 // components/gmp/queue/QueueFilters.jsx, QueueTable.jsx.
@@ -8,7 +8,8 @@
 // Near Deadline / Beyond: _gmp_timeline_level) and the page's
 // ALLOWED_UPDATE_INFO_GROUPS.
 
-import { DOCUMENTS_INSIDE, APP_LOG_INSIDE, CHANGE_LOG_INSIDE, DOCTRACK_INSIDE, waitTag } from "./gmpShared";
+import { DOCUMENTS_INSIDE, APP_LOG_INSIDE, CHANGE_LOG_INSIDE, DOCTRACK_INSIDE } from "./gmpShared";
+import { waitTag, HELP_STEP } from "../shared";
 
 const S_TOP = "Top of the page";
 const S_FIND = "Finding applications";
@@ -729,14 +730,5 @@ export const GMP_QUEUE_TOUR_STEPS = [
     body: "Choose how many rows to show per page, and move between pages.",
   },
 
-  {
-    target: "tour-button",
-    section: "Help",
-    title: "Open this walkthrough again",
-    body: "Use this button any time you need a reminder.",
-    tips: [
-      "In the way? Drag it up to the top-right corner, or back down. It stays where you put it.",
-      "Don't need it? Rest the mouse on it for 1 second, then click the small × to hide it on this page until you log in again.",
-    ],
-  },
+  HELP_STEP,
 ];

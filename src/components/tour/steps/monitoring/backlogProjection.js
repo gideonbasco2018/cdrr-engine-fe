@@ -8,6 +8,8 @@
 // (get_backlog_projection_basis, get_hiring_impact_series) and
 // backlogProjection/projectionModel.jsx (project, staffNeeded).
 
+import { HELP_STEP } from "../shared";
+
 const S_SET = "Your numbers";
 const S_RES = "The projection";
 
@@ -172,14 +174,5 @@ export const BACKLOG_PROJECTION_TOUR_STEPS = [
       "within that many months, using your start month, training and output %.",
   },
 
-  {
-    target: "tour-button",
-    section: "Help",
-    title: "Open this walkthrough again",
-    body: "Use this button any time you need a reminder.",
-    tips: [
-      "In the way? Drag it up to the top-right corner, or back down. It stays where you put it.",
-      "Don't need it? Rest the mouse on it for 1 second, then click the small × to hide it on this page until you log in again.",
-    ],
-  },
+  HELP_STEP,
 ];

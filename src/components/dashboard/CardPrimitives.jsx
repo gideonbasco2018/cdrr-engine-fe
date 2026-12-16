@@ -1,9 +1,10 @@
 import { FB } from "./constants";
 
 // ─── Card ─────────────────────────────────────────────────────────────────────
-export function Card({ children, style = {}, ui }) {
+export function Card({ children, style = {}, ui, ...rest }) {
   return (
     <div
+      {...rest}
       style={{
         background:   ui.cardBg,
         border:       `1px solid ${ui.cardBorder}`,

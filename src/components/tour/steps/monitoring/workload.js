@@ -5,6 +5,8 @@
 // "wr-..." in its WorkloadRecordsModal.jsx (walked with "Show me inside").
 // Rules checked against app/crud/monitoring.py (get_evaluator_daily_activity).
 
+import { HELP_STEP } from "../shared";
+
 const S_SET = "Choose what to see";
 const S_SUM = "The numbers";
 const S_TABLES = "The tables";
@@ -199,14 +201,5 @@ export const WORKLOAD_TOUR_STEPS = [
       "the Total row at the bottom. Click a number to see its applications.",
   },
 
-  {
-    target: "tour-button",
-    section: "Help",
-    title: "Open this walkthrough again",
-    body: "Use this button any time you need a reminder.",
-    tips: [
-      "In the way? Drag it up to the top-right corner, or back down. It stays where you put it.",
-      "Don't need it? Rest the mouse on it for 1 second, then click the small × to hide it on this page until you log in again.",
-    ],
-  },
+  HELP_STEP,
 ];

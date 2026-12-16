@@ -5,6 +5,8 @@
 // in its ApplicationsModal.jsx (the list behind a number).
 // Wording follows the page's own labels and subtitles.
 
+import { HELP_STEP } from "../shared";
+
 const S_TOP = "At a glance";
 const S_MORE = "Breakdowns";
 
@@ -65,6 +67,19 @@ export const FRP_MONITORING_TOUR_STEPS = [
     body: "Loads every section again with the latest numbers.",
   },
   {
+    target: "fm-period",
+    section: S_TOP,
+    action: "pick",
+    title: "From – To",
+    body:
+      "Pick a received range: a From year (and month) and a To year (and " +
+      "month). Leave a month blank for the whole year. ✕ clears it.",
+    tips: [
+      "The four numbers, the donuts, the countries and the categories follow it; with one year picked, the trend chart shows that year.",
+      "Pending Compliance and Overdue always show right now, so they are not filtered.",
+    ],
+  },
+  {
     target: "fm-kpis",
     section: S_TOP,
     action: "click",
@@ -73,6 +88,9 @@ export const FRP_MONITORING_TOUR_STEPS = [
       "Total applications, released this month, pending compliance (waiting " +
       "for the client) and overdue (past the processing timeline). Click one " +
       "to see its applications; point at the total to see it split by status.",
+    tips: [
+      "With a From – To range picked, the first two become received and released in that range, and the list you open starts with the same dates.",
+    ],
     inside: { title: "The applications", steps: LIST_INSIDE, open: openTotal, label: "Open a list" },
   },
   {
@@ -131,14 +149,5 @@ export const FRP_MONITORING_TOUR_STEPS = [
     body: "The latest events on FRP and CRP applications.",
   },
 
-  {
-    target: "tour-button",
-    section: "Help",
-    title: "Open this walkthrough again",
-    body: "Use this button any time you need a reminder.",
-    tips: [
-      "In the way? Drag it up to the top-right corner, or back down. It stays where you put it.",
-      "Don't need it? Rest the mouse on it for 1 second, then click the small × to hide it on this page until you log in again.",
-    ],
-  },
+  HELP_STEP,
 ];

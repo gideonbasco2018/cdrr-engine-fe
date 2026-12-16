@@ -3683,6 +3683,17 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
       .map(([step, count]) => ({ step, count }))
       .sort((a, b) => b.count - a.count || a.step.localeCompare(b.step));
   })();
+  // A step picked in By Step: the user list shows only the people holding
+  // apps at that step, each counted at that step. No step: everyone, as is.
+  const panelUsers = stepOnly
+    ? userStats
+        .map((u) => ({
+          ...u,
+          count: u.steps.find((s) => s.step === stepOnly)?.count ?? 0,
+        }))
+        .filter((u) => u.count > 0)
+        .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+    : userStats;
   const stepOnlyList = stepOnly
     ? Object.values(userRows)
         .flat()
@@ -4835,7 +4846,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                   >
                     {usersLoading
                       ? "Counting…"
-                      : `${userStats.length} user(s) · click a name to filter the table`}
+                      : `${panelUsers.length} user(s)${stepOnly ? ` at ${stepOnly}` : ""} · click a name to filter the table`}
                   </div>
                   {stepStats.length > 0 && (
                     <div
@@ -4863,7 +4874,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                         📋 By Step · click to filter
                       </div>
                       {stepStats.map((s) => {
-                        const active = stepOnly === s.step && !userFilter;
+                        const active = stepOnly === s.step;
                         const maxS = stepStats[0]?.count || 1;
                         return (
                           <div
@@ -5006,7 +5017,7 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                     opacity: usersLoading ? 0.5 : 1,
                   }}
                 >
-                  {userStats
+                  {panelUsers
                     .filter((u) =>
                       u.name
                         .toLowerCase()
@@ -5014,14 +5025,14 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                     )
                     .map((u) => {
                       const active = userFilter === u.name;
-                      const maxC = userStats[0]?.count || 1;
+                      const maxC = panelUsers[0]?.count || 1;
                       return (
                         <div
                           key={u.name}
                           onClick={() => {
                             setUserFilter(active ? null : u.name);
-                            setStepFilter(null);
-                            setStepOnly(null);
+                            // a step picked in By Step stays: their apps at that step
+                            setStepFilter(stepOnly && !active ? stepOnly : null);
                             setPage(1);
                           }}
                           title="Click to filter the table"

@@ -148,6 +148,7 @@ export default function ComparisonReportModal({
       >
         {/* Header + controls */}
         <div
+          data-tour="pc-header"
           style={{
             display: "flex",
             alignItems: "flex-end",
@@ -173,7 +174,7 @@ export default function ComparisonReportModal({
             </div>
           </div>
 
-          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <div data-tour="pc-years" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             <span style={lbl}>Compare</span>
             <select
               value={yearA}
@@ -204,6 +205,7 @@ export default function ComparisonReportModal({
           </div>
 
           <label
+            data-tour="pc-same"
             title="Only compare the months that both years already have data for"
             style={{
               display: "flex",
@@ -224,6 +226,7 @@ export default function ComparisonReportModal({
           </label>
 
           <button
+            data-tour="pc-download"
             onClick={download}
             disabled={busy || !pdfUrl || sameYear}
             style={{
@@ -240,6 +243,7 @@ export default function ComparisonReportModal({
             ⬇ Download PDF
           </button>
           <button
+            data-tour="pc-close"
             onClick={onClose}
             style={{
               background: "none",
@@ -257,6 +261,7 @@ export default function ComparisonReportModal({
 
         {/* Preview */}
         <div
+          data-tour="pc-preview"
           style={{
             flex: 1,
             minHeight: 0,
