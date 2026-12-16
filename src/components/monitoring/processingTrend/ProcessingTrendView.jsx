@@ -1300,6 +1300,7 @@ export default function ProcessingTrendView({ ui, darkMode }) {
             ⬇ PDF
           </button>
           <button
+            data-tour="pt-compare"
             onClick={() => setShowCompare(true)}
             title="Compare two years month by month (with preview)"
             style={{ ...tabBase, background: "#8b5cf6", color: "#fff" }}

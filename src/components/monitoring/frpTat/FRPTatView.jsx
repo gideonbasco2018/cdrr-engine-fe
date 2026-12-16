@@ -152,7 +152,7 @@ function EntryTypeFilter({
   };
 
   return (
-    <div ref={boxRef} style={{ position: "relative", zIndex: 200, ...style }}>
+    <div ref={boxRef} data-tour="ft-entry" style={{ position: "relative", zIndex: 200, ...style }}>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}

@@ -324,6 +324,7 @@ function EvaluatorRecordsModal({
       >
         {/* header */}
         <div
+          data-tour={data ? "er-header" : undefined} // page tour
           style={{
             display: "flex",
             alignItems: "flex-start",
@@ -395,6 +396,7 @@ function EvaluatorRecordsModal({
           <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
             <button
               type="button"
+              data-tour={data ? "er-export" : undefined}
               disabled={!data || rows.length === 0}
               onClick={() =>
                 exportRecordsXlsx({ data, rows, evaluator, context })
@@ -436,6 +438,7 @@ function EvaluatorRecordsModal({
         {/* spellings */}
         {data && data.spellings.length > 1 && (
           <div
+            data-tour="er-spellings"
             style={{
               padding: "0.75rem 1.35rem",
               borderBottom: `1px solid ${t.line}`,
@@ -476,6 +479,7 @@ function EvaluatorRecordsModal({
         {/* search */}
         {data && (
           <div
+            data-tour="er-search"
             style={{
               display: "flex",
               alignItems: "center",
@@ -526,7 +530,7 @@ function EvaluatorRecordsModal({
         )}
 
         {/* body */}
-        <div style={{ flex: 1, minHeight: 0, overflow: "auto" }}>
+        <div data-tour={data && !loading ? "er-table" : undefined} style={{ flex: 1, minHeight: 0, overflow: "auto" }}>
           {error && (
             <div
               role="alert"
@@ -725,6 +729,7 @@ function EvaluatorRecordsModal({
                     >
                       <button
                         type="button"
+                        data-tour={i === 0 ? "er-actions" : undefined}
                         onClick={(e) => {
                           e.stopPropagation();
                           const rect = e.currentTarget.getBoundingClientRect();
@@ -759,6 +764,7 @@ function EvaluatorRecordsModal({
         {/* footer: the pager */}
         {data && (
           <div
+            data-tour="er-pager"
             style={{
               display: "flex",
               alignItems: "center",

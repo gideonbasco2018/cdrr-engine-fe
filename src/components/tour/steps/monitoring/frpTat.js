@@ -5,8 +5,54 @@
 // Rules checked against app/crud/analytics.py (get_analytics_frp_tat_trend)
 // and the page's passCount / exceededCount code.
 
+import { HELP_STEP } from "../shared";
+
 const S_FILT = "Choose what to see";
 const S_NUM = "The numbers";
+
+// ── "Open a list": the applications behind a number (FRPTatRecordsModal.jsx,
+// fr-* tags) ──
+const S_LIST = "The applications";
+const firstNumber = () =>
+  document.querySelector('[data-tour="ft-cards"] button[title="View applications"]');
+const openFirstNumber = () => firstNumber()?.click();
+const noNumber = () =>
+  firstNumber() ? null : "No applications for these filters, so there is no list to open.";
+const LIST_INSIDE = [
+  {
+    target: "fr-header",
+    section: S_LIST,
+    title: "What this list is",
+    body: "Which number you opened (for example all applications, or the best TAT) and how many applications.",
+  },
+  {
+    target: "fr-tools",
+    section: S_LIST,
+    action: "type",
+    title: "Search and sort",
+    body: "Search a DTN, and sort by date received (oldest first) or by TAT (longest or shortest first).",
+  },
+  {
+    target: "fr-table",
+    section: S_LIST,
+    title: "The applications",
+    body: "One row per application with its DTN, dates and TAT.",
+  },
+  {
+    target: "fr-pages",
+    section: S_LIST,
+    action: "click",
+    title: "Pages",
+    body: "Prev / Next and the page you are on.",
+  },
+  {
+    target: "fr-close",
+    section: S_LIST,
+    action: "click",
+    title: "Close",
+    body: "Closes the list. Esc does the same.",
+  },
+];
 
 export const FRP_TAT_TOUR_STEPS = [
   {
@@ -33,6 +79,15 @@ export const FRP_TAT_TOUR_STEPS = [
     body: "All months, or one month of the year.",
   },
   {
+    target: "ft-entry",
+    section: S_FILT,
+    action: "pick",
+    title: "Entry type",
+    body:
+      "All entry types, or tick one or more. It starts at ORIGINAL; (Blank) " +
+      "means applications with no entry type.",
+  },
+  {
     target: "ft-basis",
     section: S_FILT,
     action: "click",
@@ -55,24 +110,31 @@ export const FRP_TAT_TOUR_STEPS = [
   {
     target: "ft-cards",
     section: S_NUM,
-    action: "hover",
+    action: "click",
     title: "The cards",
     body:
       "Total applications, the overall average TAT, the best and the longest, " +
       "the pass rate and the months exceeded. Point at a card to see it split " +
-      "by LOD, eNOD and CPR.",
+      "by LOD, eNOD and CPR; click its number to see the applications behind it.",
     counted:
       "Only FRP and CRP applications that are COMPLETED with a valid Date " +
       "Received (Central) and Date Released. TAT = working days between the " +
       "two. Pass rate = months whose average TAT is within the track's days, " +
       "out of all months (green 80% or more, amber 50% or more, red less). " +
       "Months exceeded = months whose average is over the track's days.",
+    inside: {
+      title: "The applications",
+      steps: LIST_INSIDE,
+      open: openFirstNumber,
+      label: "Open a list",
+      unavailable: noNumber,
+    },
   },
   {
     target: "ft-current",
     section: S_NUM,
     title: "Current month",
-    body: "This month's numbers so far, with the document types released.",
+    body: "This month's numbers so far, with the document types released. Click a number to see those applications.",
   },
   {
     target: "ft-charts",
@@ -98,7 +160,7 @@ export const FRP_TAT_TOUR_STEPS = [
     title: "Month by month",
     body:
       "Each month's applications, average, shortest and longest TAT, how far " +
-      "it is from the target, and whether it passed. Point at a cell for its split by document type.",
+      "it is from the target, and whether it passed. Point at a cell for its split by document type; click a number to see those applications.",
   },
   {
     target: "ft-pages",
@@ -108,14 +170,5 @@ export const FRP_TAT_TOUR_STEPS = [
     body: "Move between pages of months.",
   },
 
-  {
-    target: "tour-button",
-    section: "Help",
-    title: "Open this walkthrough again",
-    body: "Use this button any time you need a reminder.",
-    tips: [
-      "In the way? Drag it up to the top-right corner, or back down. It stays where you put it.",
-      "Don't need it? Rest the mouse on it for 1 second, then click the small × to hide it on this page until you log in again.",
-    ],
-  },
+  HELP_STEP,
 ];

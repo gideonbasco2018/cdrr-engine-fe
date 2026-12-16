@@ -8,11 +8,12 @@
 // are left out and the empty box is shown instead.
 // Rules checked against app/crud/company_monitoring.py.
 
+import { qs as q, sleep, waitSel, HELP_STEP } from "../shared";
+
 const S_PICK = "Pick companies";
 const S_NUM = "The numbers";
 const S_MORE = "Evaluators and applications";
 
-const q = (sel) => document.querySelector(sel);
 // the first tile that opens a list (Received first)
 const firstTile = () =>
   ["received", "processed", "open", "within", "beyond", "tat"]
@@ -30,16 +31,6 @@ const exportOff = () =>
 // presses "Show 1 selected". Leaving the walk presses Clear again, but only
 // if the walkthrough picked it. Nothing is saved (the page keeps no picks).
 let pickedSample = false;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const waitSel = async (sel, ms) => {
-  const t0 = performance.now();
-  while (performance.now() - t0 < ms) {
-    const el = q(sel);
-    if (el) return el;
-    await sleep(120);
-  }
-  return null;
-};
 const pickSample = async () => {
   pickedSample = false;
   if (q('[data-tour="cm-picked"]')) return; // companies already picked: use them
@@ -354,14 +345,5 @@ export const COMPANY_MONITORING_TOUR_STEPS = [
   // the body: shown straight away when a company is already picked
   ...BODY_STEPS,
 
-  {
-    target: "tour-button",
-    section: "Help",
-    title: "Open this walkthrough again",
-    body: "Use this button any time you need a reminder.",
-    tips: [
-      "In the way? Drag it up to the top-right corner, or back down. It stays where you put it.",
-      "Don't need it? Rest the mouse on it for 1 second, then click the small × to hide it on this page until you log in again.",
-    ],
-  },
+  HELP_STEP,
 ];

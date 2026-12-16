@@ -5,7 +5,8 @@
 // numbers open the same records list as Analytics (YearRecordsModal), so
 // that walk is reused from ./analytics (RECORDS_INSIDE).
 // Rules checked against the page's two "How it is counted" notes.
-import { RECORDS_INSIDE } from "./analytics";
+
+import { RECORDS_INSIDE, HELP_STEP } from "../shared";
 
 const S_FILT = "Choose what to see";
 const S_APPS = "Fastest applications";
@@ -155,14 +156,5 @@ export const FASTEST_PROCESSING_TOUR_STEPS = [
       "companies with at least the chosen number of applications are ranked.",
   },
 
-  {
-    target: "tour-button",
-    section: "Help",
-    title: "Open this walkthrough again",
-    body: "Use this button any time you need a reminder.",
-    tips: [
-      "In the way? Drag it up to the top-right corner, or back down. It stays where you put it.",
-      "Don't need it? Rest the mouse on it for 1 second, then click the small × to hide it on this page until you log in again.",
-    ],
-  },
+  HELP_STEP,
 ];

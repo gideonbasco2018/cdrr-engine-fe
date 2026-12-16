@@ -46,7 +46,7 @@ export default function InProgressCard({ ui, onYearClick }) {
   let offset = 0;
 
   return (
-    <Card ui={ui}>
+    <Card ui={ui} data-tour="db-inprogress">
       <div style={{ padding: "14px 16px" }}>
         <h3
           style={{

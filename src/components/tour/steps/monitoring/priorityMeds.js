@@ -7,6 +7,8 @@
 // Rules checked against app/crud/priority_meds.py (_base_conditions,
 // _entry_type_conditions).
 
+import { HELP_STEP } from "../shared";
+
 const S_PICK = "Choose what to see";
 const S_NUM = "The numbers";
 const S_LIST = "The applications";
@@ -136,14 +138,5 @@ export const PRIORITY_MEDS_TOUR_STEPS = [
   // ── The list under the chart ──
   ...listSteps("pr", false),
 
-  {
-    target: "tour-button",
-    section: "Help",
-    title: "Open this walkthrough again",
-    body: "Use this button any time you need a reminder.",
-    tips: [
-      "In the way? Drag it up to the top-right corner, or back down. It stays where you put it.",
-      "Don't need it? Rest the mouse on it for 1 second, then click the small × to hide it on this page until you log in again.",
-    ],
-  },
+  HELP_STEP,
 ];

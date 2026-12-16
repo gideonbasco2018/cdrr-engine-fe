@@ -6,7 +6,8 @@
 // walk is reused from ./analytics (RECORDS_INSIDE).
 // Rules checked against the page's own "How it is counted" note and
 // app/crud/analytics.py (get_top_companies).
-import { RECORDS_INSIDE } from "./analytics";
+
+import { RECORDS_INSIDE, HELP_STEP } from "../shared";
 
 const S_FILT = "Choose what to see";
 const S_LIST = "The companies";
@@ -113,14 +114,5 @@ export const TOP_APPLICANTS_TOUR_STEPS = [
       "there are several, the latest. No such evaluator = Unassigned.",
   },
 
-  {
-    target: "tour-button",
-    section: "Help",
-    title: "Open this walkthrough again",
-    body: "Use this button any time you need a reminder.",
-    tips: [
-      "In the way? Drag it up to the top-right corner, or back down. It stays where you put it.",
-      "Don't need it? Rest the mouse on it for 1 second, then click the small × to hide it on this page until you log in again.",
-    ],
-  },
+  HELP_STEP,
 ];

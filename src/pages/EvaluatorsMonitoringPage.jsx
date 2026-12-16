@@ -12,6 +12,11 @@ import {
   getEvaluatorPeriodRecords,
 } from "../api/evaluatorMonitoring";
 import { getColorScheme } from "../components/reports/utils.js";
+import { TourButton } from "../components/tour/TourButton";
+import {
+  USER_INSIGHTS_TOUR_STEPS,
+  USER_INSIGHTS_PICK,
+} from "../components/tour/steps/pages/userInsights";
 import EvaluatorRecordsModal from "../components/monitoring/evaluatorMonitoring/EvaluatorRecordsModal";
 import SortLabel from "../components/monitoring/evaluatorMonitoring/SortLabel";
 import ExportPdfModal from "../components/monitoring/evaluatorMonitoring/ExportPdfModal";
@@ -525,7 +530,7 @@ function EvaluatorsMonitoringPage({ darkMode }) {
       </th>
     );
     return (
-      <div style={ui.card}>
+      <div style={ui.card} data-tour={kind === "company" ? "ui-companies" : "ui-drugs"}>
         <div style={ui.cardHead}>
           <h3 style={ui.cardTitle}>
             <IconChip name={icon} t={t} />
@@ -759,6 +764,7 @@ function EvaluatorsMonitoringPage({ darkMode }) {
 
       {/* search + filters */}
       <div
+        data-tour="ui-filters"
         style={{
           ...ui.card,
           padding: "0.85rem",
@@ -772,6 +778,7 @@ function EvaluatorsMonitoringPage({ darkMode }) {
       >
         <div
           ref={searchRef}
+          data-tour="ui-search"
           style={{ position: "relative", flex: "1 1 280px", minWidth: 220 }}
         >
           <Icon
@@ -1089,6 +1096,7 @@ function EvaluatorsMonitoringPage({ darkMode }) {
         >
           {/* who + export */}
           <div
+            data-tour="ui-who"
             style={{
               display: "flex",
               alignItems: "center",
@@ -1142,7 +1150,7 @@ function EvaluatorsMonitoringPage({ darkMode }) {
           </div>
 
           {/* received / released */}
-          <div style={ui.card}>
+          <div style={ui.card} data-tour="ui-periods">
             <div style={ui.cardHead}>
               <h3 style={ui.cardTitle}>
                 <IconChip name="calendar" t={t} tone="green" />
@@ -1194,7 +1202,7 @@ function EvaluatorsMonitoringPage({ darkMode }) {
               .filter((x) => isFallback(x.start, x.end))
               .reduce((n, x) => n + x.count, 0);
             return (
-              <div style={ui.card}>
+              <div style={ui.card} data-tour="ui-sources">
                 <div style={ui.cardHead}>
                   <h3 style={ui.cardTitle}>
                     <IconChip name="info" t={t} />
@@ -1370,7 +1378,7 @@ function EvaluatorsMonitoringPage({ darkMode }) {
           )}
 
           {/* skipped */}
-          <div style={ui.card}>
+          <div style={ui.card} data-tour="ui-skipped">
             <div style={ui.cardHead}>
               <h3 style={ui.cardTitle}>
                 <span
@@ -1569,6 +1577,7 @@ function EvaluatorsMonitoringPage({ darkMode }) {
 
           {/* how it is computed */}
           <div
+            data-tour="ui-formula"
             style={{
               paddingTop: "1rem",
               borderTop: `1px solid ${t.line}`,
@@ -1693,6 +1702,14 @@ function EvaluatorsMonitoringPage({ darkMode }) {
             />
           );
         })()}
+
+      <TourButton
+        steps={USER_INSIGHTS_TOUR_STEPS}
+        name="userInsights"
+        label="User Insights"
+        darkMode={darkMode}
+        pick={USER_INSIGHTS_PICK}
+      />
     </div>
   );
 }

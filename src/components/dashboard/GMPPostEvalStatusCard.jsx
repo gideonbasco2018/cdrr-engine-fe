@@ -75,7 +75,7 @@ function ChipGroup({ ui, label, items, delay = 0 }) {
 // once). A button: it opens the See-all popup on that list.
 function ReleasedGroup({ ui, count, onOpen, delay = 0 }) {
   return (
-    <div className="pe-row" style={{ animationDelay: `${delay}ms` }}>
+    <div data-tour="db-released" className="pe-row" style={{ animationDelay: `${delay}ms` }}>
       <p
         style={{
           margin: "0 0 4px",
@@ -137,7 +137,7 @@ export default function GMPPostEvalStatusCard({
   const forwardChips = breakdown.filter((b) => b.group !== POST_EVAL_GROUP_RETURNED);
 
   return (
-    <Card ui={ui}>
+    <Card ui={ui} data-tour="db-posteval">
       <style>{POST_EVAL_ANIM_CSS}</style>
       <div style={{ borderBottom: `1px solid ${ui.divider}` }}>
         <div

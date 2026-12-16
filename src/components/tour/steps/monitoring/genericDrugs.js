@@ -7,6 +7,8 @@
 // that their steps are left out and the empty box is shown instead.
 // Rules checked against app/crud/generic_monitoring.py.
 
+import { HELP_STEP } from "../shared";
+
 const S_PICK = "Pick generic names";
 const S_COUNT = "The counts";
 const S_APPS = "The applications";
@@ -197,14 +199,5 @@ export const GENERIC_DRUGS_TOUR_STEPS = [
     body: "25 applications per page. Use Prev and Next to move between pages.",
   },
 
-  {
-    target: "tour-button",
-    section: "Help",
-    title: "Open this walkthrough again",
-    body: "Use this button any time you need a reminder.",
-    tips: [
-      "In the way? Drag it up to the top-right corner, or back down. It stays where you put it.",
-      "Don't need it? Rest the mouse on it for 1 second, then click the small × to hide it on this page until you log in again.",
-    ],
-  },
+  HELP_STEP,
 ];
