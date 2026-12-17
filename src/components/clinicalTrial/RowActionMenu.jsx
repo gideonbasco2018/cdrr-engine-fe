@@ -48,6 +48,8 @@ function RowActionMenu({
 
   useEffect(() => {
     const handleClickOutside = (e) => {
+      // clicks on the Guided Walkthrough card must not close the menu
+      if (e.target?.closest?.("[data-pt-ui]")) return;
       if (
         menuRef.current &&
         !menuRef.current.contains(e.target) &&
@@ -96,6 +98,7 @@ function RowActionMenu({
       }}
     >
       <button
+        data-tour="ct-act-view"
         onClick={onViewDetails}
         style={itemStyle}
         onMouseEnter={hoverIn}
@@ -104,6 +107,7 @@ function RowActionMenu({
         👁 View Details
       </button>
       <button
+        data-tour="ct-act-update"
         onClick={onUpdate}
         style={{ ...itemStyle, borderTop: `1px solid ${colors.cardBorder}` }}
         onMouseEnter={hoverIn}
@@ -112,6 +116,7 @@ function RowActionMenu({
         ✏️ Update
       </button>
       <button
+        data-tour="ct-act-log"
         onClick={onViewAuditLog}
         style={{ ...itemStyle, borderTop: `1px solid ${colors.cardBorder}` }}
         onMouseEnter={hoverIn}

@@ -62,6 +62,7 @@ export default function StickyColumnsMenu({ columns, stickyKeys, onToggle, onCle
     <>
       <button
         ref={btnRef}
+        data-tour="dn-pin"
         onClick={() => setOpen((v) => !v)}
         title="Choose columns to pin"
         style={{
