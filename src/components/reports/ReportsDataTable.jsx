@@ -660,6 +660,7 @@ function ReportsDataTable({
       >
         {/* Header */}
         <div
+          data-tour="rp-head"
           style={{
             padding: "0.45rem 0.85rem",
             borderBottom: `1px solid ${colors.tableBorder}`,
@@ -733,6 +734,7 @@ function ReportsDataTable({
             }}
           >
             <thead
+              data-tour="rp-columns"
               style={{
                 position: "sticky",
                 top: 0,
@@ -807,7 +809,7 @@ function ReportsDataTable({
               </tr>
             </thead>
 
-            <tbody>
+            <tbody data-tour="rp-rows">
               {data.map((row, index) => {
                 const rowBg =
                   index % 2 === 0 ? colors.tableRowEven : colors.tableRowOdd;
@@ -878,6 +880,7 @@ function ReportsDataTable({
                         }}
                       >
                         <button
+                          data-tour="rp-row-actions"
                           onClick={(e) => handleMenuToggle(e, row.id)}
                           style={{
                             padding: "0.4rem",
@@ -946,6 +949,7 @@ function ReportsDataTable({
                               ].map((item, i) => (
                                 <button
                                   key={item.label}
+                                  data-tour={`rp-act-${i}`}
                                   onClick={item.handler}
                                   style={{
                                     width: "100%",
@@ -992,6 +996,7 @@ function ReportsDataTable({
 
         {/* Pagination */}
         <div
+          data-tour="rp-pages"
           style={{
             flexShrink: 0,
             borderTop: `1px solid ${colors.tableBorder}`,

@@ -109,6 +109,7 @@ export default function AdvancedFilterModal({ open, draft, onChange, onApply, on
             Filter by Column
           </div>
           <div
+            data-tour="df-fields"
             style={{
               display: "grid",
               gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))",
@@ -164,6 +165,7 @@ export default function AdvancedFilterModal({ open, draft, onChange, onApply, on
           }}
         >
           <button
+            data-tour="df-reset"
             onClick={onReset}
             style={{
               padding: "8px 14px",
@@ -195,6 +197,7 @@ export default function AdvancedFilterModal({ open, draft, onChange, onApply, on
               Cancel
             </button>
             <button
+              data-tour="df-apply"
               onClick={onApply}
               style={{
                 padding: "9px 20px",

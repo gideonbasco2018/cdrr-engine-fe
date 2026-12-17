@@ -51,6 +51,8 @@ export default function ActionMenu({ record, onAction, colors, darkMode }) {
   useEffect(() => {
     if (!open) return;
     const handler = (e) => {
+      // clicks on the Guided Walkthrough card must not close the menu
+      if (e.target?.closest?.("[data-pt-ui]")) return;
       if (
         menuRef.current &&
         !menuRef.current.contains(e.target) &&
@@ -68,6 +70,7 @@ export default function ActionMenu({ record, onAction, colors, darkMode }) {
     <>
       <button
         ref={btnRef}
+        data-tour="dn-row-actions"
         onClick={() => setOpen((v) => !v)}
         title="Actions"
         style={{
@@ -125,6 +128,7 @@ export default function ActionMenu({ record, onAction, colors, darkMode }) {
               return (
                 <button
                   key={item.id}
+                  data-tour={`dn-act-${item.id}`}
                   onClick={() => {
                     setOpen(false);
                     onAction(item.id, record);

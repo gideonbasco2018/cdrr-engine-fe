@@ -64,7 +64,7 @@ function spotFor(rect) {
 const DOCK_MIN = 180;
 function dockWidth(el, fit) {
   if (!fit || !el) return 0;
-  const room = el.getBoundingClientRect().left - PAD - 16;
+  const room = boxOf(el).left - PAD - 16;
   return room >= DOCK_MIN ? Math.min(CARD_W, room) : 0;
 }
 // With no such strip (side menu folded, a phone, a popup near the edge), the
@@ -190,6 +190,19 @@ export function TourStyles() {
 
 const findTarget = (key) =>
   key ? document.querySelector(`[data-tour="${key}"]`) : null;
+
+// The box of a lit part. A table row's own box is always as wide as the
+// whole table (also under cells from the row above), so for a row it runs
+// from its first cell to its last one instead.
+function boxOf(el) {
+  const r = el.getBoundingClientRect();
+  if (el.tagName !== "TR" || !el.cells.length) return r;
+  const a = el.cells[0].getBoundingClientRect();
+  const b = el.cells[el.cells.length - 1].getBoundingClientRect();
+  const left = Math.min(a.left, b.left);
+  const right = Math.max(a.right, b.right);
+  return { top: r.top, bottom: r.bottom, height: r.height, left, right, width: right - left };
+}
 
 // The part of the screen where `el` can actually be seen: the screen, cut
 // down by every box around it that hides what scrolls out of it (the page's
@@ -397,7 +410,7 @@ export default function PageTour({ steps: allSteps, open, onClose, darkMode, sta
       setRect(null);
       return;
     }
-    const r = el.getBoundingClientRect();
+    const r = boxOf(el);
     setRect({ top: r.top, left: r.left, width: r.width, height: r.height, area: visibleArea(el), of: step?.target });
   }, [step]);
 
@@ -440,7 +453,7 @@ export default function PageTour({ steps: allSteps, open, onClose, darkMode, sta
       raf0 = requestAnimationFrame(tick);
       return () => cancelAnimationFrame(raf0);
     }
-    const r0 = el.getBoundingClientRect();
+    const r0 = boxOf(el);
     const a0 = visibleArea(el); // the edges that count (not just the screen's)
     const vh = a0.bottom - a0.top;
     const cardNow = cardRef.current?.offsetHeight || cardH;
@@ -476,7 +489,7 @@ export default function PageTour({ steps: allSteps, open, onClose, darkMode, sta
     // a sticky row, the new card's height); if the side must change, the
     // card slides over to it instead of jumping
     const recheckSide = () => {
-      const r = el.getBoundingClientRect();
+      const r = boxOf(el);
       const a = visibleArea(el);
       const hh = cardRef.current?.offsetHeight || cardH;
       const s = fitSpot(spotFor({ top: r.top, left: r.left, width: r.width, height: r.height, area: a }), step.fitCard, hh, dockWidth(el, step.fitCard));
@@ -510,7 +523,7 @@ export default function PageTour({ steps: allSteps, open, onClose, darkMode, sta
         following = true;
         return;
       }
-      const r = el.getBoundingClientRect();
+      const r = boxOf(el);
       const same = last && Math.abs(r.top - last.top) < 0.5 && Math.abs(r.left - last.left) < 0.5;
       still = same ? still + 1 : 0;
       last = r;

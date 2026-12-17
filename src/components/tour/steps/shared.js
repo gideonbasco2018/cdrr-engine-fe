@@ -107,7 +107,7 @@ export const RECORDS_INSIDE = [
     section: S_RM,
     action: "click",
     title: "By Step",
-    body: "How many are at each step. Click a step to show only those in the list.",
+    body: "How many are at each step. Click a step to show only those in the list, and only the people who have them.",
     before: waitTag("rm-steps"),
   },
   {

@@ -34,6 +34,8 @@ import {
   DeletedDonationsModal,
   DonationDeleteConfirmModal,
 } from "../components/donation";
+import { TourButton } from "../components/tour/TourButton";
+import { DONATION_TOUR_STEPS } from "../components/tour/steps/pages/donation";
 
 function DonationPage({ darkMode }) {
   const colors = getColorScheme(darkMode);
@@ -507,7 +509,7 @@ function DonationPage({ darkMode }) {
               borderBottom: `1px solid ${colors.cardBorder}`,
             }}
           >
-            <div style={{ display: "flex", flex: 1 }}>
+            <div data-tour="dn-tabs" style={{ display: "flex", flex: 1 }}>
               {TABS.map((tab) => {
                 const count =
                   tab.id === "all"
@@ -577,6 +579,7 @@ function DonationPage({ darkMode }) {
               }}
             >
               <button
+                data-tour="dn-export"
                 onClick={handleExport}
                 style={{
                   padding: "5px 14px",
@@ -597,6 +600,7 @@ function DonationPage({ darkMode }) {
                 <span>Export ({totalRecords})</span>
               </button>
               <button
+                data-tour="dn-template"
                 onClick={downloadDonationTemplate}
                 style={{
                   padding: "5px 14px",
@@ -617,6 +621,7 @@ function DonationPage({ darkMode }) {
                 <span>Download Template</span>
               </button>
               <button
+                data-tour="dn-import"
                 onClick={() => setShowImportModal(true)}
                 style={{
                   padding: "5px 14px",
@@ -638,6 +643,7 @@ function DonationPage({ darkMode }) {
                 <span>Import</span>
               </button>
               <button
+                data-tour="dn-new"
                 onClick={() => setShowCreate(true)}
                 style={{
                   padding: "5px 14px",
@@ -697,6 +703,7 @@ function DonationPage({ darkMode }) {
               }}
             >
               <div
+                data-tour="dn-head"
                 style={{
                   display: "flex",
                   alignItems: "center",
@@ -726,7 +733,7 @@ function DonationPage({ darkMode }) {
                 </span>
               </div>
 
-              <div style={{ position: "relative", flex: "1 1 260px", minWidth: 200 }}>
+              <div data-tour="dn-search" style={{ position: "relative", flex: "1 1 260px", minWidth: 200 }}>
                 <SearchIcon
                   size={13}
                   style={{
@@ -760,6 +767,7 @@ function DonationPage({ darkMode }) {
               </div>
 
               <button
+                data-tour="dn-filters"
                 onClick={openAdvanced}
                 style={{
                   padding: "0.35rem 0.7rem",
@@ -807,6 +815,7 @@ function DonationPage({ darkMode }) {
 
               {activeAdvCount > 0 && (
                 <button
+                  data-tour="dn-clear"
                   onClick={clearAllFilters}
                   title="Clear all filters"
                   style={{
@@ -831,6 +840,7 @@ function DonationPage({ darkMode }) {
 
               {activeAdvEntries.length > 0 && (
                 <div
+                  data-tour="dn-chips"
                   style={{
                     display: "flex",
                     alignItems: "center",
@@ -927,7 +937,7 @@ function DonationPage({ darkMode }) {
                   minWidth: "2900px",
                 }}
               >
-                <thead>
+                <thead data-tour="dn-columns">
                   <tr>
                     <th
                       style={{
@@ -1061,7 +1071,7 @@ function DonationPage({ darkMode }) {
                     </th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody data-tour="dn-rows">
                   {loading ? (
                     [...Array(8)].map((_, i) => (
                       <tr key={i}>
@@ -1251,6 +1261,7 @@ function DonationPage({ darkMode }) {
                 (first/prev/next/last 28x28 square nav buttons, grouped
                 "Page X of Y" + nav + summary on the right). */}
             <div
+              data-tour="dn-pages"
               style={{
                 flexShrink: 0,
                 borderTop: `1px solid ${colors.cardBorder}`,
@@ -1425,6 +1436,7 @@ function DonationPage({ darkMode }) {
         darkMode={darkMode}
       />
     )}
+    <TourButton steps={DONATION_TOUR_STEPS} name="donation" label="Donation" darkMode={darkMode} />
     </>
   );
 }
