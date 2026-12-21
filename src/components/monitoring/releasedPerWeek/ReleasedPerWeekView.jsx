@@ -23,6 +23,7 @@ import DoctrackModal from "../../reports/actions/DoctrackModal.jsx";
 import ViewDetailsModal from "../../reports/actions/ViewDetailsModal.jsx";
 import ApplicationLogsModal from "../../tasks/ApplicationLogsModal.jsx";
 import { MultiSelect } from "../teamOverview/InProgressByYearView.jsx";
+import { exportReleasedPdf } from "./releasedPdf.js";
 
 function usePalette(darkMode) {
   return darkMode
@@ -678,6 +679,154 @@ function UserSummary({
   );
 }
 
+const receivedYearOf = (t) =>
+  String(t.date_received_center || "").slice(0, 4) || "No date";
+
+// Released applications grouped by the year they were received by center.
+// Clicking a year filters the main table; clicking again clears it.
+function ReceivedYearSummary({ rows, loading, colors, selected, onSelect }) {
+  const items = useMemo(() => {
+    const map = new Map();
+    for (const t of rows) {
+      const year =
+        String(t.date_received_center || "").slice(0, 4) || "No date";
+      map.set(year, (map.get(year) || 0) + 1);
+    }
+    return [...map]
+      .map(([year, count]) => ({ year, count }))
+      .sort((a, b) => a.year.localeCompare(b.year));
+  }, [rows]);
+
+  const total = rows.length;
+  const max = Math.max(1, ...items.map((x) => x.count));
+  const cell = {
+    padding: "5px 6px",
+    borderBottom: `1px solid ${colors.cardBorder}`,
+    textAlign: "left",
+  };
+  const num = { ...cell, textAlign: "right", whiteSpace: "nowrap" };
+  const totalCell = {
+    fontWeight: 800,
+    color: colors.headText,
+    background: colors.headBg,
+  };
+
+  return (
+    <div>
+      <div
+        style={{
+          fontSize: "0.68rem",
+          fontWeight: 700,
+          textTransform: "uppercase",
+          letterSpacing: "0.03em",
+          color: colors.textTertiary,
+          marginBottom: 8,
+        }}
+      >
+        Released by year received
+      </div>
+
+      {selected && (
+        <button
+          type="button"
+          onClick={() => onSelect(null)}
+          style={{
+            marginBottom: 8,
+            padding: "3px 10px",
+            borderRadius: 6,
+            border: `1px solid ${colors.cardBorder}`,
+            background: "transparent",
+            color: colors.accent,
+            fontSize: "0.68rem",
+            fontWeight: 700,
+            cursor: "pointer",
+          }}
+        >
+          ✕ Clear year ({selected})
+        </button>
+      )}
+
+      {loading || items.length === 0 ? (
+        <div style={{ fontSize: "0.74rem", color: colors.textTertiary }}>
+          {loading ? "Loading…" : "No data."}
+        </div>
+      ) : (
+        <table
+          style={{
+            width: "100%",
+            borderCollapse: "collapse",
+            fontSize: "0.72rem",
+            color: colors.textSecondary,
+          }}
+        >
+          <thead>
+            <tr style={{ color: colors.textPrimary }}>
+              <th style={cell}>Year</th>
+              <th style={{ ...cell, width: "55%" }}>Graph</th>
+              <th style={num}>Released</th>
+              <th style={num}>%</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((x) => (
+              <tr
+                key={x.year}
+                onClick={() => onSelect(x.year)}
+                title={`Show only received in ${x.year}`}
+                style={{
+                  cursor: "pointer",
+                  background:
+                    selected === x.year
+                      ? "rgba(59,130,246,0.18)"
+                      : "transparent",
+                }}
+              >
+                <td style={{ ...cell, whiteSpace: "nowrap" }}>{x.year}</td>
+                <td style={cell}>
+                  <div
+                    style={{
+                      width: `${(x.count / max) * 100}%`,
+                      minWidth: 3,
+                      height: 10,
+                      borderRadius: 4,
+                      background: colors.accent,
+                      transition: "width 0.5s ease",
+                    }}
+                  />
+                </td>
+                <td
+                  style={{
+                    ...num,
+                    fontWeight: 800,
+                    color: colors.accent,
+                    textDecoration: "underline",
+                  }}
+                >
+                  {x.count}
+                </td>
+                <td style={num}>{Math.round((x.count / total) * 100)}%</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr
+              onClick={() => onSelect(null)}
+              title="Show all years"
+              style={{ cursor: "pointer" }}
+            >
+              <td colSpan={2} style={{ ...cell, ...totalCell }}>
+                Total
+              </td>
+              <td style={{ ...num, ...totalCell }}>{total}</td>
+              <td style={{ ...num, ...totalCell }}>100%</td>
+            </tr>
+          </tfoot>
+        </table>
+      )}
+    </div>
+  );
+}
+
 // Unique applications still in progress, grouped by their current step
 function InProgressStepSummary({ rows, loading, colors, onSelect }) {
   const { steps, inProgress, completed, cancelled } = useMemo(() => {
@@ -1105,6 +1254,7 @@ function ReleasedModal({
   suspendKeys,
 }) {
   const [search, setSearch] = useState("");
+  const [showDownload, setShowDownload] = useState(false);
   const debouncedSearch = useDebouncedValue(search, 350);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
@@ -1169,14 +1319,28 @@ function ReleasedModal({
     setPage(1);
   };
 
+  // year received picked in the sidebar (released mode), or null
+  const [yearSel, setYearSel] = useState(null);
+  const yearRows = useMemo(
+    () =>
+      yearSel
+        ? personRows.filter((t) => receivedYearOf(t) === yearSel)
+        : personRows,
+    [personRows, yearSel],
+  );
+  const toggleYear = (year) => {
+    setYearSel((prev) => (prev === year ? null : year));
+    setPage(1);
+  };
+
   // filters the server can't apply here are paginated locally
-  const useLocalPage = !!personSel || (!isCompleted && !!daySel);
+  const useLocalPage = !!personSel || !!yearSel || (!isCompleted && !!daySel);
   const rows = useLocalPage
-    ? personRows.slice((page - 1) * pageSize, page * pageSize)
+    ? yearRows.slice((page - 1) * pageSize, page * pageSize)
     : serverRows;
-  const total = useLocalPage ? personRows.length : serverTotal;
+  const total = useLocalPage ? yearRows.length : serverTotal;
   const totalPages = useLocalPage
-    ? Math.ceil(personRows.length / pageSize)
+    ? Math.ceil(yearRows.length / pageSize)
     : serverPages;
   // Duplicate-DTN highlight (completed mode)
   const [highlightDup, setHighlightDup] = useState(false);
@@ -1328,24 +1492,50 @@ function ReleasedModal({
     return () => clearTimeout(id);
   }, [summary]);
 
-  const exportExcel = async () => {
+  const download = async (format) => {
+    setShowDownload(false);
     setExporting(true);
     setError(null);
     try {
-      const XLSX = await import("xlsx");
       const all = useLocalPage
-        ? personRows
+        ? yearRows
         : await fetchAllPages(fetchPage, {
             ...baseParams,
             dtn: debouncedSearch,
           });
       if (all.length === 0) {
-        setError("Nothing to export.");
+        setError("Nothing to download.");
         return;
       }
       const sheetRows = isCompleted
         ? completedRowsForSheet(all)
         : releasedRowsForSheet(all);
+      const who = personSel?.name || drill.evaluatorName;
+      const slug = (s) => String(s).replace(/[^\w]+/g, "_");
+      const fileBase = `${isCompleted ? "completed" : "released"}_${slug(who || "all")}_${slug(drill.label)}_${new Date()
+        .toISOString()
+        .slice(0, 10)}`;
+
+      if (format === "pdf") {
+        await exportReleasedPdf({
+          rows: sheetRows,
+          isCompleted,
+          title: `${who || "All evaluators"} - ${isCompleted ? "Completed Tasks" : "Released Applications"}`,
+          subtitle: [
+            subtitle,
+            yearSel ? `Year received: ${yearSel}` : null,
+            daySel ? `Day: ${daySel}` : null,
+            debouncedSearch ? `Search: ${debouncedSearch}` : null,
+            includeRerouted ? "Re-routed included" : null,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+          filename: `${fileBase}.pdf`,
+        });
+        return;
+      }
+
+      const XLSX = await import("xlsx");
       const ws = XLSX.utils.json_to_sheet(sheetRows);
       ws["!cols"] = Object.keys(sheetRows[0]).map(() => ({ wch: 20 }));
       const wb = XLSX.utils.book_new();
@@ -1354,16 +1544,10 @@ function ReleasedModal({
         ws,
         isCompleted ? "Completed" : "Released",
       );
-      const slug = (s) => String(s).replace(/[^\w]+/g, "_");
-      XLSX.writeFile(
-        wb,
-        `${isCompleted ? "completed" : "released"}_${slug(personSel?.name || drill.evaluatorName || "all")}_${slug(drill.label)}_${new Date()
-          .toISOString()
-          .slice(0, 10)}.xlsx`,
-      );
+      XLSX.writeFile(wb, `${fileBase}.xlsx`);
     } catch (err) {
-      console.error("Excel export failed:", err);
-      setError("Failed to export Excel.");
+      console.error("Download failed:", err);
+      setError("Failed to download the file.");
     } finally {
       setExporting(false);
     }
@@ -1460,7 +1644,7 @@ function ReleasedModal({
           borderRadius: 12,
           width: 1600,
           maxWidth: "96vw",
-          maxHeight: "85vh",
+          maxHeight: "96vh",
           display: "flex",
           flexDirection: "column",
           overflow: "hidden",
@@ -1586,25 +1770,67 @@ function ReleasedModal({
                 }}
               />
             )}
-            <button
-              type="button"
-              onClick={exportExcel}
-              disabled={exporting || total === 0}
-              style={{
-                padding: "5px 12px",
-                borderRadius: 6,
-                border: `1px solid ${colors.accent}`,
-                background: colors.accent,
-                color: "#fff",
-                fontSize: "0.74rem",
-                fontWeight: 700,
-                cursor: exporting || total === 0 ? "default" : "pointer",
-                opacity: exporting || total === 0 ? 0.6 : 1,
-                whiteSpace: "nowrap",
-              }}
+            <div
+              style={{ position: "relative" }}
+              onMouseLeave={() => setShowDownload(false)}
             >
-              {exporting ? "Exporting…" : `⬇ Export Excel (${total})`}
-            </button>
+              <button
+                type="button"
+                onClick={() => setShowDownload((v) => !v)}
+                disabled={exporting || total === 0}
+                style={{
+                  ...actionBtn,
+                  padding: "5px 12px",
+                  fontSize: "0.74rem",
+                  border: `1px solid ${colors.accent}`,
+                  background: colors.accent,
+                  color: "#fff",
+                  opacity: exporting || total === 0 ? 0.6 : 1,
+                }}
+              >
+                {exporting ? "Preparing…" : `⬇ Download (${total}) ▾`}
+              </button>
+              {showDownload && (
+                <div
+                  style={{
+                    position: "absolute",
+                    top: "100%",
+                    right: 0,
+                    zIndex: 10,
+                    minWidth: 160,
+                    padding: 4,
+                    borderRadius: 8,
+                    border: `1px solid ${colors.cardBorder}`,
+                    background: colors.cardBg,
+                    boxShadow: "0 10px 30px rgba(0,0,0,0.35)",
+                  }}
+                >
+                  {[
+                    ["pdf", "📄 PDF report"],
+                    ["excel", "📊 Excel file"],
+                  ].map(([format, label]) => (
+                    <button
+                      key={format}
+                      type="button"
+                      onClick={() => download(format)}
+                      style={{
+                        display: "block",
+                        width: "100%",
+                        padding: "7px 10px",
+                        border: "none",
+                        background: "transparent",
+                        color: colors.textPrimary,
+                        fontSize: "0.76rem",
+                        textAlign: "left",
+                        cursor: "pointer",
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
             <button
               data-tour="rq-close"
               onClick={onClose}
@@ -1821,7 +2047,10 @@ function ReleasedModal({
                         <td
                           style={{ padding: "8px 12px", whiteSpace: "nowrap" }}
                         >
-                          <div data-tour={i === 0 ? "rq-actions" : undefined} style={{ display: "flex", gap: 6 }}>
+                          <div
+                            data-tour={i === 0 ? "rq-actions" : undefined}
+                            style={{ display: "flex", gap: 6 }}
+                          >
                             <button
                               type="button"
                               onClick={() => onDetails(t)}
@@ -2079,6 +2308,15 @@ function ReleasedModal({
                 }}
                 colors={colors}
               />
+              <div style={{ marginTop: "1.3rem" }}>
+                <ReceivedYearSummary
+                  rows={personRows}
+                  loading={allLoading}
+                  colors={colors}
+                  selected={yearSel}
+                  onSelect={toggleYear}
+                />
+              </div>
               <div style={{ marginTop: "1.3rem" }}>
                 <UserSummary
                   rows={dayRows}
@@ -2776,7 +3014,12 @@ export default function ReleasedPerWeekView({ darkMode }) {
           >
             🔍 Search
           </button>
-          <button data-tour="rw-refresh" onClick={load} disabled={loading || !hasSearched} style={btn}>
+          <button
+            data-tour="rw-refresh"
+            onClick={load}
+            disabled={loading || !hasSearched}
+            style={btn}
+          >
             {loading ? "Refreshing…" : "↻ Refresh"}
           </button>
           <button
@@ -2819,7 +3062,10 @@ export default function ReleasedPerWeekView({ darkMode }) {
         data && (
           <>
             {/* KPI tiles */}
-            <div data-tour="rw-tiles" style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <div
+              data-tour="rw-tiles"
+              style={{ display: "flex", gap: 10, flexWrap: "wrap" }}
+            >
               {tile(
                 "This week (so far)",
                 thisWeek,
@@ -2846,7 +3092,10 @@ export default function ReleasedPerWeekView({ darkMode }) {
             </div>
 
             {/* Week cards */}
-            <div data-tour="rw-cards" style={{ ...card, padding: "0.8rem 1rem" }}>
+            <div
+              data-tour="rw-cards"
+              style={{ ...card, padding: "0.8rem 1rem" }}
+            >
               <div
                 style={{
                   fontSize: "0.74rem",
