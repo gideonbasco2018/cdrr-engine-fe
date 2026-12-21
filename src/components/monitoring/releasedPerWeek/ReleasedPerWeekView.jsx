@@ -1122,6 +1122,8 @@ function ReleasedModal({
   const [actionSel, setActionSel] = useState([]);
   const [stepSel, setStepSel] = useState([]);
   const [daySel, setDaySel] = useState(null); // "YYYY-MM-DD" or null
+  // released mode only: also credit re-routed Quality Evaluation logs
+  const [includeRerouted, setIncludeRerouted] = useState(false);
   const actionParam = actionSel.join("|");
   const stepParam = stepSel.join("|");
   const [summary, setSummary] = useState(null);
@@ -1235,6 +1237,7 @@ function ReleasedModal({
         entryType: drill.entryType || undefined,
         sortBy: "released_at",
         sortDir: "desc",
+        includeRerouted,
       };
 
   useEffect(() => {
@@ -1263,7 +1266,16 @@ function ReleasedModal({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [drill, page, pageSize, debouncedSearch, actionParam, stepParam, daySel]);
+  }, [
+    drill,
+    page,
+    pageSize,
+    debouncedSearch,
+    actionParam,
+    stepParam,
+    daySel,
+    includeRerouted,
+  ]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1286,7 +1298,7 @@ function ReleasedModal({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [drill, debouncedSearch, actionParam, stepParam]);
+  }, [drill, debouncedSearch, actionParam, stepParam, includeRerouted]);
 
   // Graph data (completed mode)
   useEffect(() => {
@@ -1506,6 +1518,28 @@ function ReleasedModal({
             </button>
           )}
           <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+            {!isCompleted && (
+              <button
+                type="button"
+                role="switch"
+                aria-checked={includeRerouted}
+                onClick={() => {
+                  setIncludeRerouted((v) => !v);
+                  setPage(1);
+                }}
+                title="Show and count the evaluator of re-routed applications"
+                style={{
+                  ...actionBtn,
+                  padding: "5px 12px",
+                  fontSize: "0.74rem",
+                  border: `1px solid ${includeRerouted ? colors.accent : colors.cardBorder}`,
+                  background: includeRerouted ? colors.accent : "transparent",
+                  color: includeRerouted ? "#fff" : colors.textSecondary,
+                }}
+              >
+                Include re-routed: {includeRerouted ? "ON" : "OFF"}
+              </button>
+            )}
             <input
               type="text"
               value={search}

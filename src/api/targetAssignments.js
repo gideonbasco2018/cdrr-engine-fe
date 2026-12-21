@@ -627,6 +627,7 @@ export const getReleasedTasks = async ({
   credit,
   sortBy,
   sortDir,
+  includeRerouted,
 } = {}) => {
   try {
     const response = await API.get(
@@ -644,6 +645,7 @@ export const getReleasedTasks = async ({
           credit: credit || undefined,
           sort_by: sortBy || undefined,
           sort_dir: sortDir || undefined,
+          include_rerouted: includeRerouted || undefined,
         },
       }
     );
