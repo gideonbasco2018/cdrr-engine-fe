@@ -152,6 +152,7 @@ const releasedRowsForSheet = (all) =>
     DTN: String(t.dtn ?? ""),
     "Brand Name": t.brand_name || "",
     Evaluator: t.evaluator_name || "",
+    "S&E": t.se_name || "",
     Checker: t.checker_name || "",
     Supervisor: t.supervisor_name || "",
     "App Type": t.app_type || "",
@@ -527,13 +528,28 @@ function DayCalendar({
 const rowDay = (t, isCompleted) =>
   String((isCompleted ? t.completed_at : t.released_at) || "").slice(0, 10);
 
-// Sidebar table: count per user, highest first, with the overall total
-function UserSummary({ rows, isCompleted, loading, day, colors }) {
+// Owner of a row: the log user (completed) or the evaluator (released)
+const personIdOf = (t, isCompleted) =>
+  (isCompleted ? t.user_id : t.evaluator_id) ?? "none";
+const personNameOf = (t, isCompleted) =>
+  (isCompleted ? t.user_name : t.evaluator_name) || "Unknown";
+
+// Sidebar table: count per user, highest first, with the overall total.
+// Clicking a user filters the main table; clicking again clears it.
+function UserSummary({
+  rows,
+  isCompleted,
+  loading,
+  day,
+  colors,
+  selected,
+  onSelect,
+}) {
   const people = useMemo(() => {
     const map = new Map();
     for (const t of rows) {
-      const id = (isCompleted ? t.user_id : t.evaluator_id) ?? "none";
-      const name = (isCompleted ? t.user_name : t.evaluator_name) || "Unknown";
+      const id = personIdOf(t, isCompleted);
+      const name = personNameOf(t, isCompleted);
       if (!map.has(id)) map.set(id, { id, name, count: 0, dtns: new Set() });
       const p = map.get(id);
       p.count += 1;
@@ -551,6 +567,7 @@ function UserSummary({ rows, isCompleted, loading, day, colors }) {
     textAlign: "left",
   };
   const num = { ...cell, textAlign: "right", whiteSpace: "nowrap" };
+  const link = { color: colors.accent, textDecoration: "underline" };
   const totalCell = {
     fontWeight: 800,
     color: colors.headText,
@@ -571,6 +588,26 @@ function UserSummary({ rows, isCompleted, loading, day, colors }) {
       >
         Summary per user{day ? ` · ${day}` : ""}
       </div>
+
+      {selected && (
+        <button
+          type="button"
+          onClick={() => onSelect(null)}
+          style={{
+            marginBottom: 8,
+            padding: "3px 10px",
+            borderRadius: 6,
+            border: `1px solid ${colors.cardBorder}`,
+            background: "transparent",
+            color: colors.accent,
+            fontSize: "0.68rem",
+            fontWeight: 700,
+            cursor: "pointer",
+          }}
+        >
+          ✕ Clear user ({selected.name})
+        </button>
+      )}
 
       {loading ? (
         <div style={{ fontSize: "0.74rem", color: colors.textTertiary }}>
@@ -599,24 +636,33 @@ function UserSummary({ rows, isCompleted, loading, day, colors }) {
           </thead>
           <tbody>
             {people.map((p, i) => (
-              <tr key={p.id}>
+              <tr
+                key={p.id}
+                onClick={() => onSelect(p)}
+                title={`Show only ${p.name}`}
+                style={{
+                  cursor: "pointer",
+                  background:
+                    selected?.id === p.id
+                      ? "rgba(59,130,246,0.18)"
+                      : "transparent",
+                }}
+              >
                 <td style={cell}>{i + 1}</td>
                 <td style={cell}>{p.name}</td>
-                <td
-                  style={{
-                    ...num,
-                    fontWeight: 800,
-                    color: colors.textPrimary,
-                  }}
-                >
-                  {p.count}
-                </td>
-                {isCompleted && <td style={num}>{p.dtns.size}</td>}
+                <td style={{ ...num, ...link, fontWeight: 800 }}>{p.count}</td>
+                {isCompleted && (
+                  <td style={{ ...num, ...link }}>{p.dtns.size}</td>
+                )}
               </tr>
             ))}
           </tbody>
           <tfoot>
-            <tr>
+            <tr
+              onClick={() => onSelect(null)}
+              title="Show all users"
+              style={{ cursor: "pointer" }}
+            >
               <td colSpan={2} style={{ ...cell, ...totalCell }}>
                 Total
               </td>
@@ -1105,14 +1151,30 @@ function ReleasedModal({
   // current step opened in the nested popup
   const [stepModal, setStepModal] = useState(null);
 
-  // the released endpoint has no day filter, so paginate that case here
-  const useLocalPage = !isCompleted && !!daySel;
+  // user picked in the summary table: { id, name } or null
+  const [personSel, setPersonSel] = useState(null);
+  const personRows = useMemo(
+    () =>
+      personSel
+        ? dayRows.filter((t) => personIdOf(t, isCompleted) === personSel.id)
+        : dayRows,
+    [dayRows, personSel, isCompleted],
+  );
+  const togglePerson = (p) => {
+    setPersonSel((prev) =>
+      p && prev?.id !== p.id ? { id: p.id, name: p.name } : null,
+    );
+    setPage(1);
+  };
+
+  // filters the server can't apply here are paginated locally
+  const useLocalPage = !!personSel || (!isCompleted && !!daySel);
   const rows = useLocalPage
-    ? dayRows.slice((page - 1) * pageSize, page * pageSize)
+    ? personRows.slice((page - 1) * pageSize, page * pageSize)
     : serverRows;
-  const total = useLocalPage ? dayRows.length : serverTotal;
+  const total = useLocalPage ? personRows.length : serverTotal;
   const totalPages = useLocalPage
-    ? Math.ceil(dayRows.length / pageSize)
+    ? Math.ceil(personRows.length / pageSize)
     : serverPages;
   // Duplicate-DTN highlight (completed mode)
   const [highlightDup, setHighlightDup] = useState(false);
@@ -1260,7 +1322,7 @@ function ReleasedModal({
     try {
       const XLSX = await import("xlsx");
       const all = useLocalPage
-        ? dayRows
+        ? personRows
         : await fetchAllPages(fetchPage, {
             ...baseParams,
             dtn: debouncedSearch,
@@ -1283,7 +1345,7 @@ function ReleasedModal({
       const slug = (s) => String(s).replace(/[^\w]+/g, "_");
       XLSX.writeFile(
         wb,
-        `${isCompleted ? "completed" : "released"}_${slug(drill.evaluatorName || "all")}_${slug(drill.label)}_${new Date()
+        `${isCompleted ? "completed" : "released"}_${slug(personSel?.name || drill.evaluatorName || "all")}_${slug(drill.label)}_${new Date()
           .toISOString()
           .slice(0, 10)}.xlsx`,
       );
@@ -1330,6 +1392,7 @@ function ReleasedModal({
         "Released",
         "DTN",
         "Evaluator",
+        "S&E",
         "Checker",
         "Supervisor",
         "App Type",
@@ -1413,7 +1476,7 @@ function ReleasedModal({
                 color: colors.textPrimary,
               }}
             >
-              {drill.evaluatorName || "All evaluators"} —{" "}
+              {personSel?.name || drill.evaluatorName || "All evaluators"} —{" "}
               {isCompleted ? "completed (current task)" : "released"} ({total})
             </div>
             <div style={{ fontSize: "0.72rem", color: colors.textTertiary }}>
@@ -1710,6 +1773,7 @@ function ReleasedModal({
                             >
                               {t.evaluator_name}
                             </td>
+                            <td style={cell}>{t.se_name || "—"}</td>
                             <td style={cell}>{t.checker_name || "—"}</td>
                             <td style={cell}>{t.supervisor_name || "—"}</td>
                             <td style={cell}>{t.app_type || "—"}</td>
@@ -1939,9 +2003,11 @@ function ReleasedModal({
                 loading={allLoading}
                 day={daySel}
                 colors={colors}
+                selected={personSel}
+                onSelect={togglePerson}
               />
               <InProgressStepSummary
-                rows={dayRows}
+                rows={personRows}
                 loading={allLoading}
                 colors={colors}
                 onSelect={setStepModal}
@@ -1986,6 +2052,8 @@ function ReleasedModal({
                   loading={allLoading}
                   day={daySel}
                   colors={colors}
+                  selected={personSel}
+                  onSelect={togglePerson}
                 />
               </div>
             </aside>
@@ -2071,7 +2139,7 @@ function ReleasedModal({
       {stepModal && (
         <CurrentStepModal
           stepLabel={stepModal}
-          rows={dayRows}
+          rows={personRows}
           colors={colors}
           onClose={() => setStepModal(null)}
           onDoctrack={onDoctrack}
@@ -2858,7 +2926,7 @@ export default function ReleasedPerWeekView({ darkMode }) {
 
             {credit === "all" && (
               <div style={{ fontSize: "0.7rem", color: colors.textTertiary }}>
-                Ang Total application.
+                Counting total applications.
               </div>
             )}
 
