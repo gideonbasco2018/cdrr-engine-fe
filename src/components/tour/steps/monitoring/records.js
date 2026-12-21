@@ -4,6 +4,8 @@
 // records/AllRecords.jsx. Rules checked against app/crud/monitoring.py
 // (get_users_task_summary, _build_all_records_query, _timeline).
 
+import { HELP_STEP } from "../shared";
+
 const S_USERS = "Tasks per User";
 const S_ALL = "All Records";
 
@@ -149,13 +151,5 @@ export const RECORDS_TOUR_STEPS = [
       "Application Logs (every step it went through) or Doctrack Details.",
   },
 
-  {
-    target: "tour-button",
-    section: "Help",
-    title: "Open this walkthrough again",
-    body: "Use this button any time you need a reminder.",
-    tips: [
-      "In the way? Drag it up to the top-right corner, or back down. It stays where you put it.",
-    ],
-  },
+  HELP_STEP,
 ];

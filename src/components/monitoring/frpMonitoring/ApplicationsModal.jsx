@@ -332,7 +332,9 @@ function PeriodTab({ period, periodType, applied, search, cardBg, border, subBg,
 // ═══════════════════════════════════════════════════════════════════════════════
 // MAIN MODAL
 // ═══════════════════════════════════════════════════════════════════════════════
-export default function ApplicationsModal({ open, onClose, initialFilter = "all", initialPeriod = null, ui, darkMode }) {
+export default function ApplicationsModal({ open, onClose, initialFilter = "all", initialPeriod = null, initialAdvanced = null, ui, darkMode }) {
+  // Page From–To picker can pre-fill some advanced filters (e.g. date received)
+  const startAdvanced = initialAdvanced ? { ...DEFAULT_ADVANCED, ...initialAdvanced } : DEFAULT_ADVANCED;
   const [filterType, setFilterType]         = useState(initialFilter);
   const [search, setSearch]                 = useState("");
   const [searchInput, setSearchInput]       = useState("");
@@ -343,8 +345,8 @@ export default function ApplicationsModal({ open, onClose, initialFilter = "all"
   const [showFilterMenu, setShowFilterMenu] = useState(false);
   const [showAdvanced, setShowAdvanced]     = useState(false);
   const [filterOptions, setFilterOptions]   = useState({});
-  const [draft, setDraft]                   = useState(DEFAULT_ADVANCED);
-  const [applied, setApplied]               = useState(DEFAULT_ADVANCED);
+  const [draft, setDraft]                   = useState(startAdvanced);
+  const [applied, setApplied]               = useState(startAdvanced);
   const [period, setPeriod]                 = useState(initialPeriod);
 
   const PAGE_SIZE    = 100;
@@ -364,10 +366,11 @@ export default function ApplicationsModal({ open, onClose, initialFilter = "all"
       setPeriod(initialPeriod);
       setSearch(""); setSearchInput("");
       setPage(1);
-      setDraft(DEFAULT_ADVANCED); setApplied(DEFAULT_ADVANCED);
+      setDraft(startAdvanced); setApplied(startAdvanced);
       setShowAdvanced(false);
     }
-  }, [open, initialFilter, initialPeriod]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialFilter, initialPeriod, initialAdvanced]);
 
   // Fetch for normal (non-period) view
   const fetchData = useCallback(() => {
@@ -414,7 +417,7 @@ export default function ApplicationsModal({ open, onClose, initialFilter = "all"
       <div onClick={e => e.stopPropagation()} style={{ background: cardBg, borderRadius: 16, width: "100%", maxWidth: isPeriodView ? 1300 : 1100, height: "92vh", maxHeight: "92vh", minHeight: "92vh", display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "0 20px 60px rgba(0,0,0,0.3)", position: "relative", animation: "frpModalIn 0.28s cubic-bezier(0.34,1.56,0.64,1) forwards" }}>
 
         {/* ── Header ── */}
-        <div style={{ padding: "18px 22px", borderBottom: `1px solid ${border}`, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexShrink: 0 }}>
+        <div data-tour="fa-header" style={{ padding: "18px 22px", borderBottom: `1px solid ${border}`, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexShrink: 0 }}>
           <div>
             <h2 style={{ margin: "0 0 2px", fontSize: "1.05rem", fontWeight: 700, color: ui.textPrimary, display: "flex", alignItems: "center", gap: 8 }}>
               {isPeriodView ? (
@@ -436,11 +439,11 @@ export default function ApplicationsModal({ open, onClose, initialFilter = "all"
               )}
             </p>
           </div>
-          <button onClick={onClose} style={{ width: 34, height: 34, borderRadius: 10, border: `1px solid ${border}`, background: "transparent", color: ui.textMuted, cursor: "pointer", fontSize: "1.1rem", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>✕</button>
+          <button data-tour="fa-close" onClick={onClose} style={{ width: 34, height: 34, borderRadius: 10, border: `1px solid ${border}`, background: "transparent", color: ui.textMuted, cursor: "pointer", fontSize: "1.1rem", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>✕</button>
         </div>
 
         {/* ── Toolbar ── */}
-        <div style={{ padding: "12px 22px", borderBottom: `1px solid ${border}`, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", flexShrink: 0 }}>
+        <div data-tour="fa-tools" style={{ padding: "12px 22px", borderBottom: `1px solid ${border}`, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", flexShrink: 0 }}>
           <div style={{ flex: 1, minWidth: 220, position: "relative" }}>
             <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", fontSize: "0.85rem", color: ui.textMuted }}>🔍</span>
             <input value={searchInput} onChange={e => setSearchInput(e.target.value)}
@@ -491,13 +494,13 @@ export default function ApplicationsModal({ open, onClose, initialFilter = "all"
 
         {/* ── Content: split view OR normal table ── */}
         {isPeriodView ? (
-          <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
+          <div data-tour="fa-content" style={{ flex: 1, display: "flex", overflow: "hidden" }}>
             <PeriodTab period={period} periodType="received" applied={applied} search={search} cardBg={cardBg} border={border} subBg={subBg} divider={divider} ui={ui} darkMode={darkMode} />
             <PeriodTab period={period} periodType="released" applied={applied} search={search} cardBg={cardBg} border={border} subBg={subBg} divider={divider} ui={ui} darkMode={darkMode} />
           </div>
         ) : (
           <>
-            <div style={{ flex: 1, overflow: "auto", padding: "0 0 0 22px" }}>
+            <div data-tour="fa-content" style={{ flex: 1, overflow: "auto", padding: "0 0 0 22px" }}>
               {loading ? (
                 <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "16px 22px 16px 0" }}>
                   {[1,2,3,4,5,6,7,8].map(i => <div key={i} style={{ height: 48, borderRadius: 10, background: subBg, opacity: 0.6 }} />)}

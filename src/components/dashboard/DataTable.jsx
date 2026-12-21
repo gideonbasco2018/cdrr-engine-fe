@@ -36,6 +36,8 @@ export default function DataTable({
   chartSubtitle,
   chartLoading,
   onTableCellClick, // (metricKey, label | null) => void
+  // What "Completed" means here; the FGMP dashboard counts it differently.
+  completedNote = "tasks you finished on that date, even if they were received earlier.",
   ui,
 }) {
   const TABLE_PAGE_SIZE = 13;
@@ -294,8 +296,7 @@ export default function DataTable({
             assigned to you on that date.
           </span>
           <span>
-            <strong style={{ color: "#36a420" }}>Completed</strong>: tasks you
-            finished on that date, even if they were received earlier.
+            <strong style={{ color: "#36a420" }}>Completed</strong>: {completedNote}
           </span>
         </div>
       )}

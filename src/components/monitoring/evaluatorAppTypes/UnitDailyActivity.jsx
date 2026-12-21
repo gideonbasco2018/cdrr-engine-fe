@@ -225,6 +225,7 @@ function TrendChart({ buckets, ui, darkMode }) {
   if (n === 0 || buckets.every((b) => !b.received && !b.completed)) {
     return (
       <div
+        data-tour="wl-chart"
         style={{
           textAlign: "center",
           color: ui.textMuted,
@@ -248,7 +249,7 @@ function TrendChart({ buckets, ui, darkMode }) {
   const hb = hover !== null ? buckets[hover] : null;
 
   return (
-    <div>
+    <div data-tour="wl-chart">
       <div
         style={{
           minHeight: 22,
@@ -671,10 +672,11 @@ export default function UnitDailyActivity({
     textAlign: "left",
   };
 
-  const Num = ({ n, color, bold, onClick }) => {
+  const Num = ({ n, color, bold, onClick, tour }) => {
     const st = { color, fontWeight: bold ? 800 : 600 };
     return n > 0 && onClick ? (
       <span
+        data-tour={tour}
         onClick={(e) => {
           e.stopPropagation();
           onClick();
@@ -725,6 +727,7 @@ export default function UnitDailyActivity({
 
       {/* Filters */}
       <div
+        data-tour="wl-filters"
         style={{
           display: "flex",
           gap: 10,
@@ -733,7 +736,7 @@ export default function UnitDailyActivity({
           marginBottom: 14,
         }}
       >
-        <label style={{ fontSize: "0.74rem", color: ui.textMuted }}>
+        <label data-tour="wl-step" style={{ fontSize: "0.74rem", color: ui.textMuted }}>
           Step{" "}
           <select
             value={step}
@@ -804,7 +807,7 @@ export default function UnitDailyActivity({
         }}
       >
         {/* Left: units */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <div data-tour="wl-units" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {[
             {
               name: "All",
@@ -933,7 +936,7 @@ export default function UnitDailyActivity({
                   )}
                 </p>
               </div>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <div data-tour="wl-kpis" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 {[
                   { l: "Decked", v: fmt(scopeTotals.received), c: C_IN },
                   { l: "Done", v: fmt(scopeTotals.completed), c: C_DONE },
@@ -1012,7 +1015,7 @@ export default function UnitDailyActivity({
           </div>
 
           {/* Members / units summary */}
-          <div style={{ ...panel, padding: "12px 14px" }}>
+          <div data-tour="wl-members" style={{ ...panel, padding: "12px 14px" }}>
             <p
               style={{
                 margin: "0 0 8px",
@@ -1048,7 +1051,7 @@ export default function UnitDailyActivity({
                   </tr>
                 </thead>
                 <tbody>
-                  {memberRows.map((u) => {
+                  {memberRows.map((u, mi) => {
                     const act = u.buckets.filter(
                       (b) => b.received || b.completed,
                     ).length;
@@ -1090,6 +1093,7 @@ export default function UnitDailyActivity({
                             color={C_IN}
                             bold
                             onClick={go("received", u)}
+                            tour={mi === 0 ? "wl-num" : undefined}
                           />
                         </td>
                         <td style={td}>
@@ -1138,7 +1142,7 @@ export default function UnitDailyActivity({
           </div>
 
           {/* Per day / month / year grid */}
-          <div style={{ ...panel, padding: "12px 14px" }}>
+          <div data-tour="wl-grid" style={{ ...panel, padding: "12px 14px" }}>
             <p
               style={{
                 margin: "0 0 2px",

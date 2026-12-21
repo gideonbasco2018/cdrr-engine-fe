@@ -9,9 +9,13 @@
 // RemarksSection) — collapsed as a single-line ellipsis bar, expandable into
 // a stacked list of "text" — step, date (username)" lines; kept as its own
 // card (not a generic accordion section) since it has its own, different
-// expand/collapse model.
-import { useState, useEffect, createContext, useContext } from "react";
-import { getGMPSiblings, reopenGMPRecord, getGMPLogs } from "../../../api/gmp";
+// expand/collapse model. A step remark gets a pencil (when the viewer may edit
+// remark's author — the user who held that step) that rewrites that one step
+// log's application_remarks (the server leaves a Field Audit Log row and
+// refuses anyone else) and an "edited by <user> <date>" note shows after an
+// edit (read from those audit rows); the General Remarks line is the record field and is edited in Update App Info.
+import { useState, useEffect, useRef, createContext, useContext } from "react";
+import { getGMPSiblings, reopenGMPRecord, getGMPLogs, getGMPAuditLogs, editGMPLogRemark } from "../../../api/gmp";
 import { FONT, GMP_STATUS_COLORS } from "../shared/constants";
 import StatusTimelineBadge from "../shared/StatusTimelineBadge";
 
@@ -142,8 +146,36 @@ function LVGrid({ children }) {
 // Collapsed, it behaves like a single-line ellipsis bar. Expanded (only
 // offered once there's more than one entry to show), it stacks every remark
 // as its own line: "text" — step, date (username).
-function RemarksSection({ recordRemark, stepRemarks, colors, darkMode }) {
+function RemarksSection({ recordRemark, stepRemarks, colors, darkMode, currentUserId, onSaveRemark }) {
   const [expanded, setExpanded] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [draft, setDraft] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const editBoxRef = useRef(null);
+
+  // The remarks card sits at the bottom of the window, so when the edit box
+  // opens its Save / Cancel buttons can be below the fold — bring it into view.
+  useEffect(() => {
+    if (editingId != null) editBoxRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [editingId]);
+
+  const startEdit = (entry) => { setEditingId(entry.logId); setDraft(entry.text); setError(""); };
+  const cancelEdit = () => { setEditingId(null); setError(""); };
+  const saveEdit = async (entry) => {
+    const text = draft.trim();
+    if (!text) { setError("Remark can't be empty."); return; }
+    if (text === entry.text) { cancelEdit(); return; }
+    setSaving(true); setError("");
+    try {
+      await onSaveRemark(entry.logId, text);
+      setEditingId(null);
+    } catch (e) {
+      setError(e?.response?.data?.detail ?? e?.message ?? "Failed to save.");
+    } finally {
+      setSaving(false);
+    }
+  };
   const cleanRecordRemark = recordRemark && recordRemark !== "N/A" ? String(recordRemark) : null;
   const entries = [
     ...(cleanRecordRemark ? [{ text: cleanRecordRemark, username: null, isRecordLevel: true }] : []),
@@ -207,15 +239,71 @@ function RemarksSection({ recordRemark, stepRemarks, colors, darkMode }) {
             const metaText = e.isRecordLevel
               ? "General Remarks"
               : [e.step, dateStr, e.username ? `(${e.username})` : null].filter(Boolean).join(" ");
+            const rowStyle = {
+              margin: 0, fontSize: "0.72rem", lineHeight: 1.6, wordBreak: "break-word",
+              paddingBottom: 9,
+              borderBottom: i < entries.length - 1 ? `1px dashed ${colors.cardBorder}` : "none",
+            };
+            const editable = !e.isRecordLevel && e.logId != null && currentUserId != null && e.userId === currentUserId;
+            if (editable && editingId === e.logId) {
+              return (
+                <div key={i} ref={editBoxRef} style={rowStyle}>
+                  <textarea
+                    autoFocus value={draft} disabled={saving}
+                    onChange={(ev) => setDraft(ev.target.value)}
+                    rows={3}
+                    style={{
+                      width: "100%", boxSizing: "border-box", padding: "6px 8px",
+                      fontFamily: FONT, fontSize: "0.72rem", lineHeight: 1.5, resize: "vertical",
+                      border: `1px solid ${ACCENT}`, borderRadius: 6, outline: "none",
+                      background: darkMode ? "rgba(255,255,255,0.06)" : "#fff",
+                      color: colors.textPrimary,
+                    }}
+                  />
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 5 }}>
+                    <button onClick={() => saveEdit(e)} disabled={saving} style={{
+                      padding: "3px 10px", borderRadius: 5, border: "none", cursor: saving ? "default" : "pointer",
+                      background: ACCENT, color: "#fff", fontFamily: FONT, fontSize: "0.66rem", fontWeight: 700,
+                      opacity: saving ? 0.6 : 1,
+                    }}>{saving ? "Saving…" : "Save"}</button>
+                    <button onClick={cancelEdit} disabled={saving} style={{
+                      padding: "3px 10px", borderRadius: 5, cursor: "pointer",
+                      border: `1px solid ${colors.cardBorder}`, background: "transparent",
+                      color: colors.textTertiary, fontFamily: FONT, fontSize: "0.66rem", fontWeight: 600,
+                    }}>Cancel</button>
+                    {metaText && (
+                      <span style={{ color: colors.textTertiary, fontWeight: 600, fontSize: "0.66rem" }}>{metaText}</span>
+                    )}
+                  </div>
+                  {error && (
+                    <div style={{ color: "#d32f2f", fontSize: "0.66rem", marginTop: 4 }}>{error}</div>
+                  )}
+                </div>
+              );
+            }
             return (
-              <p key={i} style={{
-                margin: 0, fontSize: "0.72rem", lineHeight: 1.6, wordBreak: "break-word",
-                paddingBottom: 9,
-                borderBottom: i < entries.length - 1 ? `1px dashed ${colors.cardBorder}` : "none",
-              }}>
+              <p key={i} style={rowStyle}>
                 <span style={{ fontStyle: "italic", color: colors.textPrimary }}>"{e.text}"</span>
                 {metaText && (
                   <span style={{ color: colors.textTertiary, fontWeight: 600 }}> — {metaText}</span>
+                )}
+                {e.edited && (
+                  <span
+                    title="Last edit — see the Change Log for the old text"
+                    style={{ color: colors.textTertiary, fontStyle: "italic", fontWeight: 500 }}
+                  >
+                    {" "}· edited by {e.edited.user || "unknown"}{fmtDT(e.edited.date) ? ` ${fmtDT(e.edited.date)}` : ""}
+                  </span>
+                )}
+                {editable && (
+                  <button
+                    onClick={() => startEdit(e)} title="Edit this remark" aria-label="Edit this remark"
+                    style={{
+                      marginLeft: 6, padding: "0 4px", border: "none", background: "transparent",
+                      cursor: "pointer", fontSize: "0.7rem", lineHeight: 1, verticalAlign: "baseline",
+                      opacity: 0.7,
+                    }}
+                  >✏️</button>
                 )}
               </p>
             );
@@ -401,7 +489,7 @@ function StatBar({ record, colors, darkMode }) {
   );
 }
 
-export default function GMPApplicationInfoModal({ record, onClose, onUpdated, colors, darkMode }) {
+export default function GMPApplicationInfoModal({ record, onClose, onUpdated, colors, darkMode, currentUserId = null }) {
   // Siblings = other Type of Issuance records added under the same DTN via
   // "Add Issuance" (WorkflowModal.jsx) — this modal only ever receives the
   // primary record as `record`, so those never showed up here before.
@@ -435,6 +523,8 @@ export default function GMPApplicationInfoModal({ record, onClose, onUpdated, co
           logs
             .filter((l) => l.application_remarks && l.application_remarks !== "N/A")
             .map((l) => ({
+              logId: l.id,
+              userId: l.user_id ?? null,
               text: l.application_remarks,
               username: l.assignee_username || l.user_name || null,
               step: l.application_step || null,
@@ -447,6 +537,38 @@ export default function GMPApplicationInfoModal({ record, onClose, onUpdated, co
       .catch(() => { if (!cancelled) setStepRemarks([]); });
     return () => { cancelled = true; };
   }, [record?.id]);
+
+  // Who last edited each step remark: the newest "application_remarks" audit
+  // row per step log (the server writes one every time the pencil is used).
+  const [edits, setEdits] = useState({});
+  const loadEdits = (isCancelled = () => false) =>
+    getGMPAuditLogs(record.id, { page: 1, page_size: 500 })
+      .then((rows) => {
+        if (isCancelled()) return;
+        const byLog = {};
+        for (const r of Array.isArray(rows) ? rows : []) {   // newest first
+          if (r.field_name === "application_remarks" && r.gmp_log_id != null && !byLog[r.gmp_log_id]) {
+            byLog[r.gmp_log_id] = { user: r.user_name, date: r.created_at };
+          }
+        }
+        setEdits(byLog);
+      })
+      .catch(() => { if (!isCancelled()) setEdits({}); });
+
+  useEffect(() => {
+    if (!record?.id) { setEdits({}); return; }
+    let cancelled = false;
+    loadEdits(() => cancelled);
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [record?.id]);
+
+  // Saves one step log's remark, then updates the list on screen.
+  const saveStepRemark = async (logId, text) => {
+    await editGMPLogRemark(logId, text);
+    setStepRemarks((prev) => prev.map((r) => (r.logId === logId ? { ...r, text } : r)));
+    loadEdits();
+  };
 
   if (!record) return null;
 
@@ -553,9 +675,11 @@ export default function GMPApplicationInfoModal({ record, onClose, onUpdated, co
                   per-step application_remarks entry. */}
               <RemarksSection
                 recordRemark={record.remarks}
-                stepRemarks={stepRemarks}
+                stepRemarks={stepRemarks.map((r) => ({ ...r, edited: edits[r.logId] || null }))}
                 colors={colors}
                 darkMode={darkMode}
+                currentUserId={currentUserId}
+                onSaveRemark={saveStepRemark}
               />
             </div>
 

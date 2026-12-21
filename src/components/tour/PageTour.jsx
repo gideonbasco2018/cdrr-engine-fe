@@ -56,6 +56,25 @@ function spotFor(rect) {
   return { top, left, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
 }
 
+// A step with fitCard is a big part of the page that can leave no room for the
+// card. dockWidth: if the strip left of it (over the side menu) is wide enough,
+// the card goes there, this wide, and the whole part stays lit (0 = no). Only
+// the strip's width decides, never the part's height or where it sits, so all
+// such steps behave the same, short list or long.
+const DOCK_MIN = 180;
+function dockWidth(el, fit) {
+  if (!fit || !el) return 0;
+  const room = boxOf(el).left - PAD - 16;
+  return room >= DOCK_MIN ? Math.min(CARD_W, room) : 0;
+}
+// With no such strip (side menu folded, a phone, a popup near the edge), the
+// part is lit only as far as leaves room for the card under it.
+function fitSpot(spot, fit, cardH, docked) {
+  if (!fit || docked) return spot;
+  const room = window.innerHeight - spot.top - GAP - cardH - 14;
+  return spot.height > room && room >= 120 ? { ...spot, height: room } : spot;
+}
+
 // Which side of the part the card goes: below, else above, else to the
 // right, else to the left (it may sit over the side menu), else
 // the bottom-right corner (a part too big to fit the card around it).
@@ -157,9 +176,11 @@ const TOUR_CSS = `
 .pt-pulse { animation: pt-ring 1.8s ease-out infinite; }
 /* a control to use: a ring keeps growing out of its outline */
 .pt-halo { animation: pt-halo 1.4s ease-out infinite; }
+/* progress line: a piece fills left to right (empties on Back) */
+.pt-seg-fill { height: 100%; transition: width .55s ease-out; }
 @media (prefers-reduced-motion: reduce) {
   .pt-card, .pt-shade, .pt-pulse, .pt-halo, .pt-breathe, .pt-ripple, .pt-reveal, .pt-sample-action, .pt-swap, .pt-spot { animation: none !important; }
-  .pt-spot, .pt-card { transition: none !important; }
+  .pt-spot, .pt-card, .pt-seg-fill { transition: none !important; }
 }
 `;
 
@@ -169,6 +190,19 @@ export function TourStyles() {
 
 const findTarget = (key) =>
   key ? document.querySelector(`[data-tour="${key}"]`) : null;
+
+// The box of a lit part. A table row's own box is always as wide as the
+// whole table (also under cells from the row above), so for a row it runs
+// from its first cell to its last one instead.
+function boxOf(el) {
+  const r = el.getBoundingClientRect();
+  if (el.tagName !== "TR" || !el.cells.length) return r;
+  const a = el.cells[0].getBoundingClientRect();
+  const b = el.cells[el.cells.length - 1].getBoundingClientRect();
+  const left = Math.min(a.left, b.left);
+  const right = Math.max(a.right, b.right);
+  return { top: r.top, bottom: r.bottom, height: r.height, left, right, width: right - left };
+}
 
 // The part of the screen where `el` can actually be seen: the screen, cut
 // down by every box around it that hides what scrolls out of it (the page's
@@ -306,7 +340,14 @@ const ACTIONS = {
   pick: { icon: "☑️", label: "Choose" },
 };
 
-export default function PageTour({ steps: allSteps, open, onClose, darkMode, startAt = 0 }) {
+// pick (optional) = a page that needs something chosen before there is
+// anything to walk: { needed(), done(), focus(), text, resumeAt }. When
+// needed(), "Begin Walkthrough" steps aside (a small pill says `text`) until
+// done(), then the walk goes on at the step whose target is `resumeAt`.
+export default function PageTour({ steps: allSteps, open, onClose, darkMode, startAt = 0, pick }) {
+  const [waiting, setWaiting] = useState(false); // stepped aside for `pick`
+  const pickRef = useRef(pick);
+  pickRef.current = pick;
   const [i, setI] = useState(startAt);
   const [steps, setSteps] = useState(allSteps);
   const [rect, setRect] = useState(null); // the lit section, in screen pixels
@@ -335,6 +376,18 @@ export default function PageTour({ steps: allSteps, open, onClose, darkMode, sta
   const step = list[i];
   // the first card, with nothing to light up, gets the short welcome layout
   const welcome = !inner && i === 0 && !step?.target;
+  // the welcome card is not counted: "1 of N" starts at the first real step,
+  // and the progress line has one piece per real step
+  const skip = !inner && !list[0]?.target ? 1 : 0;
+  const total = list.length - skip;
+  const pos = i - skip + 1; // 0 on the welcome card
+  // where the line was before this step, so the pieces in between fill (or
+  // empty) one after another; a new list (opening a popup walk) starts at 0
+  const segPrev = useRef({ list, pos: 0 });
+  const prevPos = segPrev.current.list === list ? segPrev.current.pos : 0;
+  useEffect(() => {
+    segPrev.current = { list, pos };
+  }, [list, pos]);
   // why this step's "Show me inside" can't be used right now (null = it can)
   const insideOff = (step?.target && step.inside?.unavailable?.()) || null;
 
@@ -344,6 +397,7 @@ export default function PageTour({ steps: allSteps, open, onClose, darkMode, sta
   useEffect(() => {
     if (!open) return;
     setSteps(allSteps.filter((s) => !s.target || findTarget(s.target)));
+    setWaiting(false);
     setI(startAt);
     setLevels([]);
     setOpening(false);
@@ -356,8 +410,8 @@ export default function PageTour({ steps: allSteps, open, onClose, darkMode, sta
       setRect(null);
       return;
     }
-    const r = el.getBoundingClientRect();
-    setRect({ top: r.top, left: r.left, width: r.width, height: r.height, area: visibleArea(el) });
+    const r = boxOf(el);
+    setRect({ top: r.top, left: r.left, width: r.width, height: r.height, area: visibleArea(el), of: step?.target });
   }, [step]);
 
   // Moving to another part:
@@ -399,12 +453,15 @@ export default function PageTour({ steps: allSteps, open, onClose, darkMode, sta
       raf0 = requestAnimationFrame(tick);
       return () => cancelAnimationFrame(raf0);
     }
-    const r0 = el.getBoundingClientRect();
+    const r0 = boxOf(el);
     const a0 = visibleArea(el); // the edges that count (not just the screen's)
     const vh = a0.bottom - a0.top;
-    const tall = r0.height > vh * 0.7;
+    const cardNow = cardRef.current?.offsetHeight || cardH;
+    // (a fitCard part also goes to the top when the card would not fit beside it)
+    const tall = r0.height > vh * 0.7 || (!!step.fitCard && r0.height > vh - cardNow - GAP - 50);
     const inView = tall
-      ? r0.top >= a0.top && r0.top < a0.top + vh * 0.4
+      // (a tall fitCard part always goes right to the top, to show all it can)
+      ? r0.top >= a0.top && r0.top < a0.top + (step.fitCard ? 40 : vh * 0.4)
       : r0.top >= a0.top + 40 && r0.bottom <= a0.bottom - 40;
     if (!inView) el.scrollIntoView({ behavior: "smooth", block: tall ? "start" : "center" });
 
@@ -425,17 +482,17 @@ export default function PageTour({ steps: allSteps, open, onClose, darkMode, sta
     // Pick the card's side from where the part WILL be once scrolled (not
     // from where it is mid-scroll), so the card heads straight there.
     const endTop = inView ? r0.top : tall ? a0.top : a0.top + (vh - r0.height) / 2;
-    const endSpot = spotFor({ top: endTop, left: r0.left, width: r0.width, height: r0.height, area: a0 });
-    const h = cardRef.current?.offsetHeight || cardH;
+    const h = cardNow;
+    const endSpot = fitSpot(spotFor({ top: endTop, left: r0.left, width: r0.width, height: r0.height, area: a0 }), step.fitCard, h, dockWidth(el, step.fitCard));
     side.current = pickSide(endSpot, h, a0);
     // once the scroll has stopped: the real end spot can differ (page ends,
     // a sticky row, the new card's height); if the side must change, the
     // card slides over to it instead of jumping
     const recheckSide = () => {
-      const r = el.getBoundingClientRect();
+      const r = boxOf(el);
       const a = visibleArea(el);
-      const s = spotFor({ top: r.top, left: r.left, width: r.width, height: r.height, area: a });
       const hh = cardRef.current?.offsetHeight || cardH;
+      const s = fitSpot(spotFor({ top: r.top, left: r.left, width: r.width, height: r.height, area: a }), step.fitCard, hh, dockWidth(el, step.fitCard));
       const fits = (sd) => sd === pickSide(s, hh, a) || cardFits(sd, s, hh, a);
       if (fits(side.current)) return;
       side.current = pickSide(s, hh, a);
@@ -466,7 +523,7 @@ export default function PageTour({ steps: allSteps, open, onClose, darkMode, sta
         following = true;
         return;
       }
-      const r = el.getBoundingClientRect();
+      const r = boxOf(el);
       const same = last && Math.abs(r.top - last.top) < 0.5 && Math.abs(r.left - last.left) < 0.5;
       still = same ? still + 1 : 0;
       last = r;
@@ -527,7 +584,7 @@ export default function PageTour({ steps: allSteps, open, onClose, darkMode, sta
     const ro = new ResizeObserver(() => setCardH(node.offsetHeight));
     ro.observe(node);
     return () => ro.disconnect();
-  }, [open, trying]);
+  }, [open, trying, waiting]);
 
   const last = i === list.length - 1;
 
@@ -567,7 +624,7 @@ export default function PageTour({ steps: allSteps, open, onClose, darkMode, sta
     const below = inner; // the level it opens from (none = the page)
     setOpening(true);
     reopen();
-    // wait (up to 2.5 s) for its parts to appear, then keep those there. A
+    // wait (up to 2.5 s, or spec.waitMs) for its parts to appear, then keep those there. A
     // step with `before` (it changes what the popup shows first, e.g. presses
     // its Next) is kept: its part appears only after `before` runs.
     const t0 = performance.now();
@@ -575,11 +632,12 @@ export default function PageTour({ steps: allSteps, open, onClose, darkMode, sta
       if (spec.steps.some((s) => s.target && findTarget(s.target))) {
         setOpening(false);
         const there = spec.steps.filter((s) => !s.target || s.before || findTarget(s.target));
-        setLevels((ls) => [...ls, { title: spec.title, steps: there, parent, close: spec.close || "popup", base, reopen }]);
+        // spec.onLeave: run when this walk is left (e.g. undo a sample it set up)
+        setLevels((ls) => [...ls, { title: spec.title, steps: there, parent, close: spec.close || "popup", base, reopen, onLeave: spec.onLeave }]);
         setI(0);
         return;
       }
-      if (performance.now() - t0 > 2500) {
+      if (performance.now() - t0 > (spec.waitMs || 2500)) {
         // nothing opened: stay on this step and say so. A menu closes when
         // one of its items is clicked, so open it again.
         setOpening(false);
@@ -631,9 +689,16 @@ export default function PageTour({ steps: allSteps, open, onClose, darkMode, sta
     if (!inner || busyRef.current) return;
     busyRef.current = true;
     try {
-      const { parent, close, base } = inner;
+      const { parent, close, base, onLeave } = inner;
       setOpening(true);
       await closeOpened(close, base);
+      if (onLeave) {
+        try {
+          await onLeave();
+        } catch {
+          /* leaving must never get stuck */
+        }
+      }
       if (outer?.close === "menu") {
         const back = outer.steps[parent]?.target;
         if (back && !findTarget(back)) {
@@ -653,16 +718,51 @@ export default function PageTour({ steps: allSteps, open, onClose, darkMode, sta
   const exitAll = useCallback(async () => {
     for (let k = levels.length - 1; k >= 0; k--) {
       await closeOpened(levels[k].close, levels[k].base);
+      if (levels[k].onLeave) {
+        try {
+          await levels[k].onLeave();
+        } catch {
+          /* closing must never get stuck */
+        }
+      }
     }
     setLevels([]);
     onClose();
   }, [levels, closeOpened, onClose]);
 
   const next = useCallback(async () => {
+    // "Begin Walkthrough", but nothing is chosen yet: let the user choose
+    if (welcome && pickRef.current?.needed()) {
+      setWaiting(true);
+      setTimeout(() => pickRef.current?.focus?.(), 80);
+      return;
+    }
     if (!last && (await goTo(i + 1, 1))) return;
     if (inner) leaveInside();
     else if (last) onClose();
-  }, [last, i, goTo, inner, leaveInside, onClose]);
+  }, [last, i, goTo, inner, leaveInside, onClose, welcome]);
+
+  // waiting for the choice: once it is on the page, look for the parts again
+  useEffect(() => {
+    if (!open || !waiting) return undefined;
+    let later;
+    const check = setInterval(() => {
+      if (!pickRef.current?.done()) return;
+      clearInterval(check);
+      // a moment for the new sections to finish sliding in
+      later = setTimeout(() => {
+        const there = allSteps.filter((s) => !s.target || findTarget(s.target));
+        const at = there.findIndex((s) => s.target === pickRef.current?.resumeAt);
+        setSteps(there);
+        setI(at > 0 ? at : Math.min(1, there.length - 1));
+        setWaiting(false);
+      }, 900);
+    }, 250);
+    return () => {
+      clearInterval(check);
+      clearTimeout(later);
+    };
+  }, [open, waiting, allSteps]);
   const back = useCallback(async () => {
     if (i > 0 && (await goTo(i - 1, -1))) return;
     if (inner) leaveInside();
@@ -739,7 +839,7 @@ export default function PageTour({ steps: allSteps, open, onClose, darkMode, sta
   }, [trying]);
 
   useEffect(() => {
-    if (!open || trying) return undefined; // the popup owns the keys meanwhile
+    if (!open || trying || waiting) return undefined; // the page owns the keys meanwhile
     const onKey = (e) => {
       // keys the walkthrough sends itself (Esc to close a popup) are not the user's
       if (!e.isTrusted || opening) return;
@@ -749,12 +849,12 @@ export default function PageTour({ steps: allSteps, open, onClose, darkMode, sta
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [open, next, back, onClose, trying, inner, leaveInside, opening]);
+  }, [open, next, back, onClose, trying, inner, leaveInside, opening, waiting]);
 
   if (!open || !step) return null;
 
   // stepped aside: only a small pill at the bottom, above any popup
-  if (trying) {
+  if (trying || waiting) {
     return createPortal(
       <div
         data-pt-ui
@@ -781,13 +881,15 @@ export default function PageTour({ steps: allSteps, open, onClose, darkMode, sta
         }}
       >
         <span>
-          {closeFailed
+          {waiting
+            ? pick?.text
+            : closeFailed
             ? "Close the popup with its × to return to the walkthrough."
             : tryOpened
               ? "This is what opens. Close it to go back."
               : "Try it out, then return to the walkthrough."}
         </span>
-        <button
+        {!waiting && <button
           type="button"
           onClick={backToTour}
           style={{
@@ -802,7 +904,7 @@ export default function PageTour({ steps: allSteps, open, onClose, darkMode, sta
           }}
         >
           Return to Walkthrough
-        </button>
+        </button>}
         <button
           type="button"
           onClick={onClose}
@@ -830,13 +932,17 @@ export default function PageTour({ steps: allSteps, open, onClose, darkMode, sta
   // in the middle of the screen, so the whole page is dimmed. Moving to or
   // from a part, it opens out of / closes into that point.
   const closed = !rect;
-  let spot = rect ? spotFor(rect) : { top: vh / 2, left: vw / 2, width: 0, height: 0 };
+  // from the part itself, so the card has the right width from the first frame
+  const dock = rect ? dockWidth(findTarget(step.target), step.fitCard) : 0;
+  let spot = rect ? fitSpot(spotFor(rect), step.fitCard, cardH, dock) : { top: vh / 2, left: vw / 2, width: 0, height: 0 };
 
   // the card: on the side picked for this step (see pickSide), placed next
   // to the part where it is now. The side is kept for the whole step, so the
   // card never flips around while the page scrolls.
   let card;
-  if (closed) {
+  if (dock) {
+    card = { top: Math.max(8, Math.min(spot.top, vh - cardH - 8)), left: 8 };
+  } else if (closed) {
     const w = Math.min(welcome ? WELCOME_W : CARD_W, vw - 32);
     card = { top: Math.max(16, (vh - cardH) / 2), left: (vw - w) / 2 };
   } else {
@@ -852,6 +958,11 @@ export default function PageTour({ steps: allSteps, open, onClose, darkMode, sta
     if (m.spotFrom) spot = lerpBox(m.spotFrom, spot, easeInOut(Math.min(1, (now - m.t0) / m.dur)));
     if (m.cardFrom) card = lerpBox(m.cardFrom, card, easeInOut(Math.min(1, (now - m.cardT0) / m.cardDur)));
   }
+  // Just moved to another step and its part is not measured yet: the numbers
+  // are still the last part's. Stay where we were (else the card jumps off to
+  // one side for a moment and the move starts from there).
+  const stale = !!rect && rect.of !== step.target && !!shown.current.card;
+  if (stale) ({ spot, card } = shown.current);
   shown.current = { spot, card };
 
   const c = darkMode
@@ -891,7 +1002,7 @@ export default function PageTour({ steps: allSteps, open, onClose, darkMode, sta
       data-pt-ui
       role="dialog"
       aria-modal="true"
-      aria-label={`Guided walkthrough, step ${i + 1} of ${list.length}: ${step.title}`}
+      aria-label={welcome ? `Guided walkthrough: ${step.title}` : `Guided walkthrough, step ${pos} of ${total}: ${step.title}`}
       style={{ position: "fixed", inset: 0, zIndex: 100000 }}
     >
       <TourStyles />
@@ -955,12 +1066,12 @@ export default function PageTour({ steps: allSteps, open, onClose, darkMode, sta
           position: "absolute",
           top: card.top,
           left: card.left,
-          width: welcome ? WELCOME_W : CARD_W,
+          width: dock || (welcome ? WELCOME_W : CARD_W), // new width at once: its height is measured next
           maxWidth: "calc(100vw - 32px)",
           maxHeight: "calc(100vh - 32px)",
           overflowY: "auto",
           boxSizing: "border-box",
-          padding: welcome ? "28px 28px 20px" : "16px 18px 14px",
+          padding: welcome ? "28px 28px 20px" : dock ? "14px 12px 12px" : "16px 18px 14px",
           background: c.bg,
           color: c.ink,
           border: `1px solid ${c.line}`,
@@ -971,7 +1082,11 @@ export default function PageTour({ steps: allSteps, open, onClose, darkMode, sta
           // moves together with the highlight, frame by frame; its text
           // cross-fades (below). Leaving the big welcome card, it shrinks
           // smoothly to the normal size.
-          transition: "width .45s cubic-bezier(.65,0,.35,1), padding .45s ease, border-radius .45s ease",
+          // only next to the welcome card: elsewhere a half-changed width would
+          // give the card the wrong height while its place is being picked
+          transition: !inner && i <= 1
+            ? "width .45s cubic-bezier(.65,0,.35,1), padding .45s ease, border-radius .45s ease"
+            : "none",
         }}
       >
         {/* close (top-right, out of the reading line) */}
@@ -1022,7 +1137,7 @@ export default function PageTour({ steps: allSteps, open, onClose, darkMode, sta
               >
                 Guided Walkthrough
                 <div style={{ fontSize: "0.74rem", fontWeight: 500, letterSpacing: 0, textTransform: "none", color: c.ink2, marginTop: 2 }}>
-                  {steps.length - 1} steps · walks you through this page
+                  {pick?.needed() ? "" : `${steps.length - 1} steps · `}walks you through this page
                 </div>
               </div>
             </div>
@@ -1207,7 +1322,7 @@ export default function PageTour({ steps: allSteps, open, onClose, darkMode, sta
           )}
           {openFailed && !insideOff && (
             <div role="status" style={{ fontSize: "0.74rem", color: darkMode ? "#fca5a5" : "#b91c1c" }}>
-              It didn't open. Close any open window and try again.
+              {step.inside?.failText || "It didn't open. Close any open window and try again."}
             </div>
           )}
           {step.tryIt && step.target && (
@@ -1235,37 +1350,56 @@ export default function PageTour({ steps: allSteps, open, onClose, darkMode, sta
           </div>
         )}
 
-        {/* footer: a thin progress line, the count, and the buttons */}
+        {/* footer: the progress line (one piece per step), the count, and the buttons */}
         <div
           role="progressbar"
-          aria-valuemin={1}
-          aria-valuemax={list.length}
-          aria-valuenow={i + 1}
+          aria-valuemin={0}
+          aria-valuemax={total}
+          aria-valuenow={pos}
           aria-label="Walkthrough progress"
-          title="Click to jump"
           onClick={(e) => {
+            // nothing chosen yet: a jump would skip past the choosing
+            if (welcome && pickRef.current?.needed()) return next();
             const r = e.currentTarget.getBoundingClientRect();
-            const n = Math.floor(((e.clientX - r.left) / r.width) * list.length);
-            const to = Math.min(list.length - 1, Math.max(0, n));
+            const n = Math.floor(((e.clientX - r.left) / r.width) * total);
+            const to = Math.min(total - 1, Math.max(0, n)) + skip;
             goTo(to, to >= i ? 1 : -1);
           }}
           style={{
+            display: "flex",
             height: 3,
-            borderRadius: 2,
-            background: c.dot,
             margin: "16px 0 10px",
-            cursor: "pointer",
+            borderRadius: 2,
             overflow: "hidden",
+            cursor: "pointer",
           }}
         >
-          <div
-            style={{
-              width: `${((i + 1) / list.length) * 100}%`,
-              height: "100%",
-              background: accent,
-              transition: "width .3s",
-            }}
-          />
+          {Array.from({ length: total }, (_, k) => {
+            // pieces between the old and new spot go one after another
+            const order = pos >= prevPos ? k - prevPos : prevPos - 1 - k;
+            return (
+              <div
+                key={k}
+                title={`${k + 1}. ${list[k + skip]?.title ?? ""}`}
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  height: "100%",
+                  background: c.dot,
+                  overflow: "hidden",
+                }}
+              >
+                <div
+                  className="pt-seg-fill"
+                  style={{
+                    width: k < pos ? "100%" : "0%",
+                    background: accent,
+                    transitionDelay: `${Math.min(Math.max(order, 0), 12) * 45}ms`,
+                  }}
+                />
+              </div>
+            );
+          })}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", fontSize: "0.7rem", color: c.ink2, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
@@ -1274,9 +1408,9 @@ export default function PageTour({ steps: allSteps, open, onClose, darkMode, sta
                 Use <Key c={c}>←</Key> <Key c={c}>→</Key> to move
               </>
             ) : inner ? (
-              `${inner.title} · ${i + 1} of ${list.length}`
+              `${inner.title} · ${pos} of ${total}`
             ) : (
-              `${i + 1} of ${list.length}`
+              `${pos} of ${total}`
             )}
           </span>
           {welcome ? (

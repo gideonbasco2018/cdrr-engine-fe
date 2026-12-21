@@ -1,4 +1,4 @@
-// src/components/tour/steps/gmpTasks.js
+// src/components/tour/steps/gmp/gmpTasks.js
 // "How this page works" for the FGMP Tasks page (pages/GMPTasksPage.jsx).
 // Targets are data-tour="gt-..." marks in GMPTasksPage.jsx,
 // components/gmp/tasks/TasksTable.jsx and GMPPostEvalStrip.jsx; "gq-quick"
@@ -13,13 +13,11 @@
 // the FGMP Queue (app/crud/gmp_record.py _gmp_timeline_level).
 
 import { DOCUMENTS_INSIDE, APP_LOG_INSIDE, CHANGE_LOG_INSIDE, DOCTRACK_INSIDE } from "./gmpShared";
+import { q, sleep, HELP_STEP } from "../shared";
 
 const S_TOP = "Top of the page";
 const S_FIND = "Finding tasks";
 const S_TABLE = "Your tasks";
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const q = (key) => document.querySelector(`[data-tour="${key}"]`);
 
 // ── The task window: open the first task, and move it to step n (1-4) ──
 // Opening = a double-click on the first row (the same as doing it by hand).
@@ -389,13 +387,5 @@ export const GMP_TASKS_TOUR_STEPS = [
     body: "Choose how many rows to show per page, and move between pages.",
   },
 
-  {
-    target: "tour-button",
-    section: "Help",
-    title: "Open this walkthrough again",
-    body: "Use this button any time you need a reminder.",
-    tips: [
-      "In the way? Drag it up to the top-right corner, or back down. It stays where you put it.",
-    ],
-  },
+  HELP_STEP,
 ];

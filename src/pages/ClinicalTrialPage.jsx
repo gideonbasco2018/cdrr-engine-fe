@@ -21,6 +21,8 @@ import {
   TABS,
 } from "../components/clinicalTrial";
 import { mapTrialFromApi } from "../components/clinicalTrial/clinicalTrialMappers";
+import { TourButton } from "../components/tour/TourButton";
+import { CLINICAL_TRIALS_TOUR_STEPS } from "../components/tour/steps/pages/clinicalTrials";
 
 function ClinicalTrialPage({ darkMode }) {
   const colors = getColorScheme(darkMode);
@@ -419,6 +421,7 @@ function ClinicalTrialPage({ darkMode }) {
       />
 
       <div
+        data-tour="ct-quick"
         style={{
           width: isSidebarOpen ? "190px" : "44px",
           minWidth: isSidebarOpen ? "190px" : "44px",
@@ -578,7 +581,7 @@ function ClinicalTrialPage({ darkMode }) {
               borderBottom: `2px solid ${colors.cardBorder}`,
             }}
           >
-            <div style={{ display: "flex", flex: 1, overflowX: "auto" }}>
+            <div data-tour="ct-tabs" style={{ display: "flex", flex: 1, overflowX: "auto" }}>
               {TABS.map((tab) => {
                 const isActive = activeTab === tab.id;
                 return (
@@ -642,6 +645,7 @@ function ClinicalTrialPage({ darkMode }) {
               }}
             >
               <button
+                data-tour="ct-export"
                 onClick={handleExport}
                 disabled={isExporting}
                 style={{
@@ -666,6 +670,7 @@ function ClinicalTrialPage({ darkMode }) {
                 </span>
               </button>
               <button
+                data-tour="ct-template"
                 onClick={handleDownloadTemplate}
                 disabled={isDownloadingTemplate}
                 style={{
@@ -690,6 +695,7 @@ function ClinicalTrialPage({ darkMode }) {
                 </span>
               </button>
               <button
+                data-tour="ct-upload"
                 onClick={handleUploadClick}
                 disabled={isUploading || isPreviewing}
                 style={{
@@ -800,6 +806,7 @@ function ClinicalTrialPage({ darkMode }) {
             }}
           >
             <input
+              data-tour="ct-search"
               value={searchTerm}
               onChange={(e) => {
                 setSearchTerm(e.target.value);
@@ -832,6 +839,7 @@ function ClinicalTrialPage({ darkMode }) {
             }}
           >
             <div
+              data-tour="ct-head"
               style={{
                 padding: "0.75rem 1.25rem",
                 borderBottom: `1px solid ${colors.tableBorder}`,
@@ -944,7 +952,7 @@ function ClinicalTrialPage({ darkMode }) {
                     <th style={stickyActionsThStyle}>Actions</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody data-tour="ct-rows">
                   {isLoading ? (
                     <tr>
                       <td
@@ -1031,6 +1039,7 @@ function ClinicalTrialPage({ darkMode }) {
                           ))}
                           <td style={stickyActionsTdStyle(rowBg)}>
                             <button
+                              data-tour="ct-row-actions"
                               onClick={(e) => handleToggleRowMenu(row, e)}
                               style={{
                                 padding: "0.4rem",
@@ -1060,6 +1069,7 @@ function ClinicalTrialPage({ darkMode }) {
             </div>
 
             <div
+              data-tour="ct-pages"
               style={{
                 flexShrink: 0,
                 borderTop: `1px solid ${colors.tableBorder}`,
@@ -1198,6 +1208,7 @@ function ClinicalTrialPage({ darkMode }) {
           darkMode={darkMode}
         />
       )}
+      <TourButton steps={CLINICAL_TRIALS_TOUR_STEPS} name="clinicalTrials" label="Clinical Trials" darkMode={darkMode} />
     </div>
   );
 }

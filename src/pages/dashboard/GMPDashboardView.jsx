@@ -275,6 +275,7 @@ export default function GMPDashboardView({ darkMode, ui, isMobile }) {
           donutTotals={donutTotals}
           chartSubtitle={chartSubtitle}
           chartLoading={chartLoading}
+          completedNote="of the tasks assigned to you on that date, those completed now, whenever you finished them."
         />
 
         {/* Recent Applications | Post-Evaluation Status — side by side */}

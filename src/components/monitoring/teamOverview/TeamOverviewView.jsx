@@ -265,11 +265,13 @@ function UnitNode({
   yearsLoading,
   onYearClick,
   activeYear,
+  tour,
 }) {
   const [showMembers, setShowMembers] = useState(false);
   const sev = getSeverityStyles(accent)[severity];
   return (
     <div
+      data-tour={tour}
       onClick={onClick}
       onMouseEnter={() => setShowMembers(true)}
       onMouseLeave={() => setShowMembers(false)}
@@ -345,7 +347,7 @@ function UnitNode({
 
       {/* Per-year in-progress summary — shown on the opened unit */}
       {isSelected && (yearRows.length > 0 || yearsLoading) && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+        <div data-tour="to-unit-years" style={{ display: "flex", flexDirection: "column", gap: 2 }}>
           {yearsLoading && yearRows.length === 0 && (
             <div style={{ fontSize: "0.62rem", color: colors.textTertiary }}>
               Loading years…
@@ -456,6 +458,7 @@ function MemberNode({
   yearsLoading,
   onYearClick,
   activeYear,
+  tour,
 }) {
   const initials = (member.member_name || "")
     .split(" ")
@@ -467,6 +470,7 @@ function MemberNode({
 
   return (
     <div
+      data-tour={tour}
       onClick={onClick}
       style={{
         background: colors.cardBg,
@@ -902,6 +906,7 @@ function TaskTable({
               ))}
             </tr>
             <tr
+              data-tour="to-filters"
               style={{
                 background: colors.rowHover,
                 position: "sticky",
@@ -964,7 +969,7 @@ function TaskTable({
             </tr>
           </thead>
           <tbody>
-            {tasks.map((t) => (
+            {tasks.map((t, ti) => (
               <tr
                 key={t.log_id}
                 style={{ borderTop: `1px solid ${colors.cardBorder}` }}
@@ -981,6 +986,7 @@ function TaskTable({
                     type="button"
                     onClick={() => onDoctrack && onDoctrack(t)}
                     title="Open Doctrack"
+                    data-tour={ti === 0 ? "to-dtn" : undefined}
                     style={{
                       background: "transparent",
                       border: "none",
@@ -1020,7 +1026,7 @@ function TaskTable({
                 <td style={{ padding: "8px 12px" }}>
                   <StatusPill status={t.status} />
                 </td>
-                <td style={{ padding: "8px 12px", whiteSpace: "nowrap" }}>
+                <td data-tour={ti === 0 ? "to-row-actions" : undefined} style={{ padding: "8px 12px", whiteSpace: "nowrap" }}>
                   <div style={{ display: "flex", gap: 6 }}>
                     <button
                       type="button"
@@ -1349,6 +1355,7 @@ function CompletedPanel({ member, colors, accent, taskActions }) {
 
   return (
     <div
+      data-tour="to-completed"
       style={{
         marginTop: "1rem",
         border: `1px solid ${colors.cardBorder}`,
@@ -1376,6 +1383,7 @@ function CompletedPanel({ member, colors, accent, taskActions }) {
           ({total})
         </span>
         <select
+          data-tour="to-range"
           value={rangeKey}
           onChange={(e) => onRangeChange(e.target.value)}
           style={{
@@ -1397,6 +1405,7 @@ function CompletedPanel({ member, colors, accent, taskActions }) {
       </div>
 
       <div
+        data-tour="to-days"
         style={{
           display: "flex",
           gap: "0.4rem",
@@ -2069,6 +2078,7 @@ export default function TeamOverviewView({ darkMode }) {
           </div>
           <button
             type="button"
+            data-tour="to-lrd"
             onClick={() => setShowLrd(true)}
             style={{
               padding: "5px 12px",
@@ -2085,10 +2095,11 @@ export default function TeamOverviewView({ darkMode }) {
             📈 LRD Accomplishment
           </button>
         </div>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem" }}>
-          {units.map((u) => (
+        <div data-tour="to-units" style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem" }}>
+          {units.map((u, ui) => (
             <UnitNode
               key={u.unit_id}
+              tour={ui === 0 ? "to-unit" : undefined}
               unit={u}
               isSelected={selectedUnitId === u.unit_id}
               onClick={() => openUnit(u.unit_id)}
@@ -2137,6 +2148,7 @@ export default function TeamOverviewView({ darkMode }) {
               </div>
 
               <div
+                data-tour="to-breakdown-tabs"
                 style={{
                   display: "flex",
                   gap: "0.4rem",
@@ -2204,6 +2216,7 @@ export default function TeamOverviewView({ darkMode }) {
               ) : (
                 currentSummaryList.length > 0 && (
                   <div
+                    data-tour="to-bars"
                     style={{
                       display: "flex",
                       flexDirection: "column",
@@ -2248,6 +2261,7 @@ export default function TeamOverviewView({ darkMode }) {
 
               {/* Members / All Tasks tabs */}
               <div
+                data-tour="to-view-tabs"
                 style={{
                   display: "flex",
                   gap: "0.4rem",
@@ -2289,6 +2303,7 @@ export default function TeamOverviewView({ darkMode }) {
 
               {unitViewMode === "members" && (
                 <div
+                  data-tour="to-members"
                   style={{
                     display: "grid",
                     gridTemplateColumns:
@@ -2296,9 +2311,10 @@ export default function TeamOverviewView({ darkMode }) {
                     gap: "0.7rem",
                   }}
                 >
-                  {selectedUnit.members.map((m) => (
+                  {selectedUnit.members.map((m, mi) => (
                     <MemberNode
                       key={m.member_user_id}
+                      tour={mi === 0 ? "to-member" : undefined}
                       member={m}
                       isSelected={selectedMemberId === m.member_user_id}
                       onClick={() => openMember(m.member_user_id)}
@@ -2391,6 +2407,7 @@ export default function TeamOverviewView({ darkMode }) {
         {selectedMemberId && unitViewMode === "members" && (
           <>
             <div
+              data-tour="to-tasks"
               style={{
                 marginTop: "1rem",
                 border: `1px solid ${colors.cardBorder}`,

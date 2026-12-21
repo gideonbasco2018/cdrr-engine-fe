@@ -77,7 +77,7 @@ export default function ProcessingTypeCard({
   };
 
   return (
-    <Card ui={ui}>
+    <Card ui={ui} data-tour="db-ptype">
       <div style={{ padding: "14px 16px" }}>
         <div
           style={{

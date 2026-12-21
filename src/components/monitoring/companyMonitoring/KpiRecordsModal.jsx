@@ -363,6 +363,7 @@ export default function KpiRecordsModal({
       >
         {/* Header */}
         <div
+          data-tour="ck-header"
           style={{
             display: "flex",
             justifyContent: "space-between",
@@ -385,6 +386,7 @@ export default function KpiRecordsModal({
           <button
             onClick={onClose}
             title="Close (Esc)"
+            data-tour="ck-close"
             style={{
               border: "none",
               background: "transparent",
@@ -402,6 +404,7 @@ export default function KpiRecordsModal({
           {/* Graph (click a bar to filter) */}
           {sum && sum.total > 0 && (
             <div
+              data-tour="ck-graph"
               style={{
                 display: "grid",
                 gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
@@ -498,6 +501,7 @@ export default function KpiRecordsModal({
 
           {/* Filter bar */}
           <div
+            data-tour="ck-filters"
             style={{
               display: "flex",
               gap: 8,
@@ -567,6 +571,7 @@ export default function KpiRecordsModal({
 
           {/* Table */}
           <div
+            data-tour="ck-table"
             style={{
               overflowX: "auto",
               opacity: loading ? 0.55 : 1,
@@ -615,7 +620,7 @@ export default function KpiRecordsModal({
                       </td>
                     </tr>
                   ) : (
-                    res.data.map((r) => {
+                    res.data.map((r, ri) => {
                       const tone =
                         r.timeline === "Within"
                           ? GREEN
@@ -632,6 +637,7 @@ export default function KpiRecordsModal({
                           >
                             {r.dtn ? (
                               <span
+                                data-tour={ri === 0 ? "ck-dtn" : undefined}
                                 onClick={() => setDoctrackRow(r)}
                                 title="View document tracking"
                                 style={{
@@ -722,6 +728,7 @@ export default function KpiRecordsModal({
                           </td>
                           <td style={td("center")}>
                             <button
+                              data-tour={ri === 0 ? "ck-actions" : undefined}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 const rect =
@@ -749,6 +756,7 @@ export default function KpiRecordsModal({
 
         {/* Footer */}
         <div
+          data-tour="ck-pages"
           style={{
             display: "flex",
             justifyContent: "space-between",

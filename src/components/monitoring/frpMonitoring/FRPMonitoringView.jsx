@@ -25,6 +25,8 @@ const ACCENT = "#6366f1";
 const FONT =
   "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
 const DYNAMIC_PALETTE = [
   "#6366f1", "#3b82f6", "#10b981", "#f59e0b", "#ec4899",
   "#ef4444", "#06b6d4", "#8b5cf6", "#f97316", "#14b8a6",
@@ -170,7 +172,7 @@ function SkeletonBox({ height = 74, borderRadius = 14, darkMode, ui, style = {} 
   );
 }
 
-function TileFadeIn({ children, ready, delay = 0 }) {
+function TileFadeIn({ children, ready, delay = 0, tour }) {
   const [visible, setVisible] = React.useState(false);
   const hasBeenReady = React.useRef(false);
   React.useEffect(() => {
@@ -182,7 +184,7 @@ function TileFadeIn({ children, ready, delay = 0 }) {
     if (!hasBeenReady.current) setVisible(false);
   }, [ready, delay]);
   return (
-    <div style={{ opacity: visible ? 1 : 0, transform: visible ? "translateY(0)" : "translateY(16px)", transition: "opacity 0.45s ease, transform 0.45s ease", willChange: "opacity, transform" }}>
+    <div data-tour={tour} style={{ opacity: visible ? 1 : 0, transform: visible ? "translateY(0)" : "translateY(16px)", transition: "opacity 0.45s ease, transform 0.45s ease", willChange: "opacity, transform" }}>
       {children}
     </div>
   );
@@ -310,6 +312,7 @@ function KpiCard({ item, statusData, ui, darkMode, onOpenModal }) {
         transform: hovered ? "translateY(-2px)" : "translateY(0)",
         cursor: item.filterType ? "pointer" : "default",
       }}
+      data-tour={item.filterType === "all" ? "fm-kpi-all" : undefined}
       onClick={() => { if (item.filterType) onOpenModal(item.filterType); }}
     >
       <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
@@ -348,15 +351,15 @@ function KpiCard({ item, statusData, ui, darkMode, onOpenModal }) {
   );
 }
 
-function KpiSection({ summary, statusData, loading, ui, darkMode, onOpenModal }) {
+function KpiSection({ summary, statusData, loading, ui, darkMode, onOpenModal, periodLabel }) {
   const items = [
-    { label: "Total Applications",   value: formatNumber(summary?.total_applications ?? summary?.total), sub: "All FRP submissions",           icon: "📦", accent: null,      filterType: "all" },
-    { label: "Released This Month",  value: formatNumber(summary?.released_this_month ?? summary?.due_this_month), sub: "Released in current month",  icon: "📅", accent: "#6366f1", filterType: "released_this_month" },
-    { label: "Pending Compliance",   value: formatNumber(summary?.pending), sub: "Awaiting client compliance",   icon: "⚠️", accent: "#f59e0b", filterType: "pending_compliance" },
-    { label: "Overdue",              value: formatNumber(summary?.overdue), sub: "Exceeded processing timeline",          icon: "🚫", accent: "#ef4444", filterType: "overdue" },
+    { label: "Total Applications",   value: formatNumber(summary?.total_applications ?? summary?.total), sub: periodLabel ? `Received ${periodLabel}` : "All FRP submissions", icon: "📦", accent: null, filterType: "all" },
+    { label: periodLabel ? "Released" : "Released This Month", value: formatNumber(summary?.released_this_month ?? summary?.due_this_month), sub: periodLabel ? `Released ${periodLabel}` : "Released in current month", icon: "📅", accent: "#6366f1", filterType: "released_this_month" },
+    { label: "Pending Compliance",   value: formatNumber(summary?.pending), sub: periodLabel ? "Right now · not filtered" : "Awaiting client compliance", icon: "⚠️", accent: "#f59e0b", filterType: "pending_compliance" },
+    { label: "Overdue",              value: formatNumber(summary?.overdue), sub: periodLabel ? "Right now · not filtered" : "Exceeded processing timeline", icon: "🚫", accent: "#ef4444", filterType: "overdue" },
   ];
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 14, marginBottom: 16, position: "relative", zIndex: 100, overflow: "visible" }}>
+    <div data-tour="fm-kpis" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 14, marginBottom: 16, position: "relative", zIndex: 100, overflow: "visible" }}>
       {items.map((item) =>
         loading
           ? <KpiSkeletonCard key={item.label} ui={ui} darkMode={darkMode} />
@@ -445,7 +448,7 @@ const ENTITY_TABS = [
   { key: "repacker",     label: "Repacker",      icon: "📫", color: "#ec4899" },
 ];
 
-function TopCountriesSection({ loading, ui, darkMode, isMobile }) {
+function TopCountriesSection({ loading, ui, darkMode, isMobile, period }) {
   const [page, setPage]             = useState(1);
   const [activeTab, setActiveTab]   = useState("manufacturer");
   const [tabData, setTabData]       = useState({});
@@ -453,21 +456,28 @@ function TopCountriesSection({ loading, ui, darkMode, isMobile }) {
   const [hoveredCountry, setHoveredCountry] = useState(null);
   const PAGE_SIZE = 5;
 
-  useEffect(() => {
-    if (tabData[activeTab]) return;
-    setTabLoading(true);
-    getTopCountries(activeTab)
-      .then((d) => setTabData((prev) => ({ ...prev, [activeTab]: d })))
-      .catch(() => setTabData((prev) => ({ ...prev, [activeTab]: { data: [] } })))
-      .finally(() => setTabLoading(false));
-  }, [activeTab]);
+  // Cache per tab, per picked From–To range — a new period starts a fresh cache
+  const periodKey = `${period?.date_from ?? ""}_${period?.date_to ?? ""}`;
+  const cacheKey  = `${activeTab}__${periodKey}`;
 
-  useEffect(() => { setPage(1); }, [activeTab]);
+  useEffect(() => {
+    if (tabData[cacheKey]) { setTabLoading(false); return; }
+    let stale = false;
+    setTabLoading(true);
+    getTopCountries(activeTab, period)
+      .then((d) => { if (!stale) setTabData((prev) => ({ ...prev, [cacheKey]: d })); })
+      .catch(() => { if (!stale) setTabData((prev) => ({ ...prev, [cacheKey]: { data: [] } })); })
+      .finally(() => { if (!stale) setTabLoading(false); });
+    return () => { stale = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cacheKey]);
+
+  useEffect(() => { setPage(1); }, [cacheKey]);
 
   const countryData = useMemo(() => {
-    const d = tabData[activeTab]?.data ?? [];
+    const d = tabData[cacheKey]?.data ?? [];
     return [...d].map((r) => ({ ...r, name: r.country ?? r.name ?? "" })).filter((r) => r.name).sort((a, b) => b.total - a.total);
-  }, [tabData, activeTab]);
+  }, [tabData, cacheKey]);
 
   const activeTabConfig = ENTITY_TABS.find(t => t.key === activeTab);
   const themeColor  = activeTabConfig?.color ?? "#3b82f6";
@@ -650,11 +660,14 @@ function ProductCategorySection({ categoryData, loading, ui, darkMode, isMobile 
 }
 
 // ─── Trend Chart ──────────────────────────────────────────────────────────────
-function TrendChartSection({ cprTrend, loading, ui, darkMode, isMobile, onPointClick }) {
+function TrendChartSection({ cprTrend, loading, ui, darkMode, isMobile, onPointClick, pageYear }) {
   const canvasRef   = useRef(null);
   const chartRef    = useRef(null);
   const scrollRef   = useRef(null);
   const [selectedYear, setSelectedYear]  = useState(null);
+
+  // Follow the page-wide year picker (the chart's own picker still works after)
+  useEffect(() => { setSelectedYear(pageYear ? String(pageYear) : null); }, [pageYear]);
   const [showReceived, setShowReceived]  = useState(true);
   const [showReleased, setShowReleased]  = useState(true);
 
@@ -939,8 +952,63 @@ export default function FRPMonitoringView({ ui, darkMode }) {
   const [modalOpen,      setModalOpen]      = useState(false);
   const [modalFilter,    setModalFilter]    = useState("all");
   const [modalPeriod,    setModalPeriod]    = useState(null);
+  const [modalAdvanced,  setModalAdvanced]  = useState(null);
 
-  const [loadingKpi,        setLoadingKpi]        = useState(true);
+  // Page-wide From–To picker. Each side is a year + optional month ("" = none).
+  // From with no month = January; To with no month = December.
+  const [fromYear,  setFromYear]  = useState("");
+  const [fromMonth, setFromMonth] = useState("");
+  const [toYear,    setToYear]    = useState("");
+  const [toMonth,   setToMonth]   = useState("");
+  const pad2 = (n) => String(n).padStart(2, "0");
+  const period = useMemo(() => ({
+    date_from: fromYear ? `${fromYear}-${pad2(fromMonth || 1)}`  : undefined,
+    date_to:   toYear   ? `${toYear}-${pad2(toMonth || 12)}`     : undefined,
+  }), [fromYear, fromMonth, toYear, toMonth]);
+
+  // Readable range, e.g. "in Mar 2025", "Jan 2025 – Jun 2026", "since 2024", "until May 2026"
+  const periodLabel = useMemo(() => {
+    const fmt = (y, m) => (m ? `${MONTHS[Number(m) - 1]} ${y}` : String(y));
+    if (fromYear && toYear) {
+      if (period.date_from === period.date_to) return `in ${fmt(fromYear, fromMonth)}`;
+      if (fromYear === toYear && !fromMonth && !toMonth) return `in ${fromYear}`;
+      return `${fmt(fromYear, fromMonth)} – ${fmt(toYear, toMonth)}`;
+    }
+    if (fromYear) return `since ${fmt(fromYear, fromMonth)}`;
+    if (toYear)   return `until ${fmt(toYear, toMonth)}`;
+    return null;
+  }, [fromYear, fromMonth, toYear, toMonth, period]);
+
+  // Years to offer: only years that actually have applications (received or released)
+  const yearOptions = useMemo(() => {
+    const ys = new Set(
+      cprTrend
+        .filter((d) => (d.received_count ?? 0) > 0 || (d.released_count ?? 0) > 0)
+        .map((d) => (d.period ?? "").slice(0, 4))
+        .filter((y) => /^\d{4}$/.test(y)),
+    );
+    return [...ys].sort().reverse();
+  }, [cprTrend]);
+
+  // Keep To from landing before From
+  const pickFromYear = (y) => {
+    setFromYear(y);
+    if (!y) { setFromMonth(""); return; }
+    if (toYear && toYear < y) { setToYear(""); setToMonth(""); }
+    else if (toYear === y && toMonth && fromMonth && Number(toMonth) < Number(fromMonth)) setToMonth("");
+  };
+  const pickFromMonth = (m) => {
+    setFromMonth(m);
+    if (toYear === fromYear && toMonth && m && Number(toMonth) < Number(m)) setToMonth("");
+  };
+  const pickToYear = (y) => {
+    setToYear(y);
+    if (!y) { setToMonth(""); return; }
+    if (y === fromYear && toMonth && fromMonth && Number(toMonth) < Number(fromMonth)) setToMonth("");
+  };
+  const clearRange = () => { setFromYear(""); setFromMonth(""); setToYear(""); setToMonth(""); };
+
+  const [loadingKpi,      setLoadingKpi]        = useState(true);
   const [loadingStatus,     setLoadingStatus]      = useState(true);
   const [loadingDocTypes,   setLoadingDocTypes]    = useState(true);
   const [loadingCategories, setLoadingCategories]  = useState(true);
@@ -951,35 +1019,56 @@ export default function FRPMonitoringView({ ui, darkMode }) {
   const [loading,           setLoading]            = useState(true);
   const [error,             setError]              = useState(null);
 
-  const openModal = useCallback((filterType, period = null) => {
-    setModalFilter(filterType);
-    setModalPeriod(period);
+  const openModal = useCallback((filterType, monthPoint = null) => {
+    // KPI tiles: carry the picked From–To range into the popup so its list
+    // matches the number on the tile. Trend-chart clicks pass their own month.
+    let type = filterType;
+    let adv  = null;
+    if (!monthPoint && (period.date_from || period.date_to)) {
+      const from = period.date_from ? `${period.date_from}-01` : "";
+      let to = "";
+      if (period.date_to) {
+        const [ty, tm] = period.date_to.split("-").map(Number);
+        to = `${period.date_to}-${pad2(new Date(ty, tm, 0).getDate())}`;   // last day of that month
+      }
+      if (filterType === "all") {
+        adv = { date_received_from: from, date_received_to: to };
+      } else if (filterType === "released_this_month") {
+        type = "all";
+        adv  = { app_status: "COMPLETED", date_released_from: from, date_released_to: to };
+      }
+    }
+    setModalFilter(type);
+    setModalPeriod(monthPoint);
+    setModalAdvanced(adv);
     setModalOpen(true);
-  }, []);
+  }, [period]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Tiles that follow the From–To picker. Each call gets a number, and
+  // replies from an older pick are dropped so a slow reply can't overwrite.
+  const fetchSeq = useRef(0);
+  const fetchFiltered = useCallback(() => {
+    const seq   = ++fetchSeq.current;
+    const fresh = () => seq === fetchSeq.current;
+    const keep  = (setter) => (v) => { if (fresh()) setter(v); };
+    const done  = (setter) => () => { if (fresh()) setter(false); };
+
+    setLoading(true);
+    setLoadingKpi(true); setLoadingStatus(true); setLoadingDocTypes(true); setLoadingCategories(true);
+
+    getKpiSummary(period)
+      .then(keep(setSummary))
+      .catch(() => { if (fresh()) setError("Failed to load KPI summary."); })
+      .finally(() => { if (fresh()) { setLoadingKpi(false); setLoading(false); } });
+    getStatusDistribution(period).then(keep(setStatusData)).catch(() => {}).finally(done(setLoadingStatus));
+    getDocTypes(period).then(keep(setDocTypeData)).catch(() => {}).finally(done(setLoadingDocTypes));
+    getProductCategories(period).then(keep(setCategoryData)).catch(() => {}).finally(done(setLoadingCategories));
+    getAppStatusBreakdown(period).then(keep(setAppStatusData)).catch(() => {});
+  }, [period]);
 
   const fetchAll = useCallback(() => {
-    setLoading(true);
     setError(null);
-
-    getKpiSummary()
-      .then(setSummary)
-      .catch(() => setError("Failed to load KPI summary."))
-      .finally(() => { setLoadingKpi(false); setLoading(false); });
-
-    getStatusDistribution()
-      .then(setStatusData)
-      .catch(() => {})
-      .finally(() => setLoadingStatus(false));
-
-    getDocTypes()
-      .then(setDocTypeData)
-      .catch(() => {})
-      .finally(() => setLoadingDocTypes(false));
-
-    getProductCategories()
-      .then(setCategoryData)
-      .catch(() => {})
-      .finally(() => setLoadingCategories(false));
+    fetchFiltered();
 
     getCompliance()
       .then(setComplianceData)
@@ -1000,13 +1089,17 @@ export default function FRPMonitoringView({ ui, darkMode }) {
       .then(setCprTrend)
       .catch(() => {})
       .finally(() => setLoadingCpr(false));
+  }, [fetchFiltered]);
 
-    getAppStatusBreakdown()
-      .then(setAppStatusData)
-      .catch(() => {});
-  }, []);
+  useEffect(() => { fetchAll(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { fetchAll(); }, [fetchAll]);
+  // From–To changed → reload only the tiles that follow the picker
+  const firstPeriod = useRef(true);
+  useEffect(() => {
+    if (firstPeriod.current) { firstPeriod.current = false; return; }
+    setError(null);
+    fetchFiltered();
+  }, [fetchFiltered]);
 
   const handleRefresh = useCallback(() => {
     setSummary(null); setStatusData(null); setDocTypeData(null);
@@ -1029,10 +1122,51 @@ export default function FRPMonitoringView({ ui, darkMode }) {
           </h2>
           <p style={{ margin: 0, fontSize: "0.74rem", color: ui.textMuted, lineHeight: 1.4 }}>Facilitated Review Pathway and Collaborative Registration Procedure Monitoring</p>
         </div>
-        <button onClick={handleRefresh} disabled={loading} style={{ padding: "6px 14px", fontSize: "0.72rem", fontFamily: FONT, fontWeight: 600, borderRadius: 8, border: `1px solid ${darkMode ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.1)"}`, background: darkMode ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.03)", color: ui.textPrimary, cursor: loading ? "not-allowed" : "pointer", opacity: loading ? 0.5 : 1, display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+          {(() => {
+            const selStyle = (active, disabled) => ({
+              padding: "6px 10px", fontSize: "0.72rem", fontFamily: FONT, fontWeight: 600, borderRadius: 8,
+              border: `1px solid ${active ? ACCENT + "60" : darkMode ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.1)"}`,
+              background: active ? `${ACCENT}15` : darkMode ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.03)",
+              color: active ? ACCENT : ui.textPrimary, cursor: disabled ? "not-allowed" : "pointer",
+              opacity: disabled ? 0.5 : 1, outline: "none",
+            });
+            return (
+              <div data-tour="fm-period" style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                <span style={{ fontSize: "0.68rem", fontWeight: 700, color: ui.textMuted, textTransform: "uppercase", letterSpacing: "0.05em" }}>From</span>
+                <select value={fromYear} onChange={(e) => pickFromYear(e.target.value)} title="Received from (year)" style={selStyle(!!fromYear, false)}>
+                  <option value="">Year</option>
+                  {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
+                </select>
+                <select value={fromMonth} onChange={(e) => pickFromMonth(e.target.value)} disabled={!fromYear}
+                  title={fromYear ? "Received from (month) — blank = January" : "Pick a year first"} style={selStyle(!!fromMonth, !fromYear)}>
+                  <option value="">Month</option>
+                  {MONTHS.map((m, i) => <option key={m} value={String(i + 1)}>{m}</option>)}
+                </select>
+                <span style={{ fontSize: "0.68rem", fontWeight: 700, color: ui.textMuted, textTransform: "uppercase", letterSpacing: "0.05em", marginLeft: 4 }}>To</span>
+                <select value={toYear} onChange={(e) => pickToYear(e.target.value)} title="Received to (year)" style={selStyle(!!toYear, false)}>
+                  <option value="">Year</option>
+                  {yearOptions.map((y) => <option key={y} value={y} disabled={!!fromYear && y < fromYear}>{y}</option>)}
+                </select>
+                <select value={toMonth} onChange={(e) => setToMonth(e.target.value)} disabled={!toYear}
+                  title={toYear ? "Received to (month) — blank = December" : "Pick a year first"} style={selStyle(!!toMonth, !toYear)}>
+                  <option value="">Month</option>
+                  {MONTHS.map((m, i) => (
+                    <option key={m} value={String(i + 1)}
+                      disabled={toYear === fromYear && !!fromMonth && i + 1 < Number(fromMonth)}>{m}</option>
+                  ))}
+                </select>
+                {(fromYear || toYear) && (
+                  <button onClick={clearRange} title="Clear From and To" style={{ ...selStyle(false, false), padding: "6px 9px" }}>✕</button>
+                )}
+              </div>
+            );
+          })()}
+        <button data-tour="fm-refresh" onClick={handleRefresh} disabled={loading} style={{ padding: "6px 14px", fontSize: "0.72rem", fontFamily: FONT, fontWeight: 600, borderRadius: 8, border: `1px solid ${darkMode ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.1)"}`, background: darkMode ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.03)", color: ui.textPrimary, cursor: loading ? "not-allowed" : "pointer", opacity: loading ? 0.5 : 1, display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
           <span style={{ display: "inline-block", animation: loading ? "frpShimmer 1.2s infinite" : "none" }}>🔄</span>
           {loading ? "Loading…" : "Refresh"}
         </button>
+        </div>
       </div>
 
       {error && (
@@ -1044,46 +1178,47 @@ export default function FRPMonitoringView({ ui, darkMode }) {
       )}
 
       {/* 1 — KPI */}
-      <KpiSection summary={summary} statusData={appStatusData} loading={loadingKpi} ui={ui} darkMode={darkMode} onOpenModal={openModal} />
+      <KpiSection summary={summary} statusData={appStatusData} loading={loadingKpi} ui={ui} darkMode={darkMode} onOpenModal={openModal} periodLabel={periodLabel} />
 
       {/* 2 — Status + Doc Type */}
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 14, marginBottom: 14 }}>
-        <TileFadeIn ready={!loadingStatus} delay={0}><StatusDonutSection statusData={statusData} loading={loadingStatus} ui={ui} darkMode={darkMode} /></TileFadeIn>
-        <TileFadeIn ready={!loadingDocTypes} delay={80}><DocTypeDonutSection docTypeData={docTypeData} loading={loadingDocTypes} ui={ui} darkMode={darkMode} /></TileFadeIn>
+        <TileFadeIn ready={!loadingStatus} delay={0} tour="fm-status"><StatusDonutSection statusData={statusData} loading={loadingStatus} ui={ui} darkMode={darkMode} /></TileFadeIn>
+        <TileFadeIn ready={!loadingDocTypes} delay={80} tour="fm-doctypes"><DocTypeDonutSection docTypeData={docTypeData} loading={loadingDocTypes} ui={ui} darkMode={darkMode} /></TileFadeIn>
       </div>
 
       {/* 3 — Trend chart */}
-      <TileFadeIn ready={!loadingCpr} delay={120}>
+      <TileFadeIn ready={!loadingCpr} delay={120} tour="fm-trend">
         <div style={{ marginBottom: 12 }}>
-          <TrendChartSection cprTrend={cprTrend} loading={loadingCpr} ui={ui} darkMode={darkMode} isMobile={isMobile} onPointClick={(month) => openModal("all", month)} />
+          <TrendChartSection cprTrend={cprTrend} loading={loadingCpr} ui={ui} darkMode={darkMode} isMobile={isMobile} onPointClick={(month) => openModal("all", month)} pageYear={fromYear && toYear === fromYear ? fromYear : null} />
         </div>
       </TileFadeIn>
 
       {/* 4 — Countries + Category */}
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 12, marginBottom: 12 }}>
-        <TileFadeIn ready={true} delay={160}><TopCountriesSection loading={false} ui={ui} darkMode={darkMode} isMobile={isMobile} /></TileFadeIn>
-        <TileFadeIn ready={!loadingCategories} delay={200}><ProductCategorySection categoryData={categoryData} loading={loadingCategories} ui={ui} darkMode={darkMode} isMobile={isMobile} /></TileFadeIn>
+        <TileFadeIn ready={true} delay={160} tour="fm-countries"><TopCountriesSection loading={false} ui={ui} darkMode={darkMode} isMobile={isMobile} period={period} /></TileFadeIn>
+        <TileFadeIn ready={!loadingCategories} delay={200} tour="fm-categories"><ProductCategorySection categoryData={categoryData} loading={loadingCategories} ui={ui} darkMode={darkMode} isMobile={isMobile} /></TileFadeIn>
       </div>
 
       {/* 5 — Compliance + Alerts */}
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 12, marginBottom: 12 }}>
-        <TileFadeIn ready={!loadingCompliance && !loadingCpr} delay={240}><CprTrendSection complianceData={complianceData} cprTrend={cprTrend} loading={loadingCompliance || loadingCpr} ui={ui} darkMode={darkMode} isMobile={isMobile} /></TileFadeIn>
-        <TileFadeIn ready={!loadingAlerts} delay={280}><AlertsSection summary={summary} alertsData={alertsData} loading={loadingAlerts} ui={ui} darkMode={darkMode} /></TileFadeIn>
+        <TileFadeIn ready={!loadingCompliance && !loadingCpr} delay={240} tour="fm-compliance"><CprTrendSection complianceData={complianceData} cprTrend={cprTrend} loading={loadingCompliance || loadingCpr} ui={ui} darkMode={darkMode} isMobile={isMobile} /></TileFadeIn>
+        <TileFadeIn ready={!loadingAlerts} delay={280} tour="fm-alerts"><AlertsSection summary={summary} alertsData={alertsData} loading={loadingAlerts} ui={ui} darkMode={darkMode} /></TileFadeIn>
       </div>
 
       {/* 6 — Activity Feed */}
-      <TileFadeIn ready={!loadingActivity} delay={320}>
+      <TileFadeIn ready={!loadingActivity} delay={320} tour="fm-activity">
         <div style={{ marginBottom: 12 }}>
           <ActivityFeedSection activityData={activityData} loading={loadingActivity} ui={ui} darkMode={darkMode} />
         </div>
       </TileFadeIn>
 
       <ApplicationsModal
-        key={`${modalFilter}__${modalPeriod ?? "none"}`}
+        key={`${modalFilter}__${modalPeriod ?? "none"}__${JSON.stringify(modalAdvanced)}`}
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         initialFilter={modalFilter}
         initialPeriod={modalPeriod}
+        initialAdvanced={modalAdvanced}
         ui={ui}
         darkMode={darkMode}
       />

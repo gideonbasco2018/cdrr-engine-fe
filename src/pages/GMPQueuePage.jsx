@@ -2,7 +2,7 @@
 // GMP Queue — Decker view. Owns all state, data fetching, and modals.
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
-import { getGMPRecords, getGMPFilterCounts, getGMPStepHolders, getGMPRecommendationOptions, downloadGMPTemplate, exportFilteredGMPRecords } from "../api/gmp";
+import { getGMPRecords, getGMPFilterCounts, getGMPStepHolders, getGMPDeckedToOptions, getGMPRecommendationOptions, downloadGMPTemplate, exportFilteredGMPRecords } from "../api/gmp";
 import { getColorScheme } from "../components/gmp/shared/colorScheme";
 import { TopTabs, QuickFilterSidebar } from "../components/gmp/queue/QueueFilters";
 import QueueTable, { COLUMNS as GMP_QUEUE_COLUMNS } from "../components/gmp/queue/QueueTable";
@@ -31,7 +31,7 @@ import {
 import { FONT, GMP_STEPS } from "../components/gmp/shared/constants";
 import { getCurrentUser } from "../api/auth";
 import { TourButton } from "../components/tour/TourButton";
-import { GMP_QUEUE_TOUR_STEPS } from "../components/tour/steps/gmpQueue";
+import { GMP_QUEUE_TOUR_STEPS } from "../components/tour/steps/gmp/gmpQueue";
 
 const ACCENT = "#6366f1";
 
@@ -90,6 +90,8 @@ const ADV_DEFAULTS = {
   compliance_docs_date_received_from: "", compliance_docs_date_received_to: "",
   // When the Decker forwarded the application to the Evaluator.
   decked_date_from: "", decked_date_to: "",
+  // Who it was FIRST decked to (decked_to_label is only for the chip).
+  decked_to_user_id: "", decked_to_label: "",
 };
 
 const QUICK_LABEL_MAP = {
@@ -117,6 +119,7 @@ const ADV_LABEL_MAP = {
   compliance_docs_date_received_from: "Compliance Docs From",
   compliance_docs_date_received_to: "Compliance Docs To",
   decked_date_from: "Decked From", decked_date_to: "Decked To",
+  decked_to_user_id: "Decked to",
 };
 
 // Strips time from any date/datetime string, keeping only YYYY-MM-DD.
@@ -278,16 +281,37 @@ function AdvancedFilterModal({ open, draft, onChange, onApply, onCancel, onReset
     return () => { alive = false; };
   }, [open, pickedStep]);
 
+  // People for "Decked to" (first deck only), counted within the decked dates.
+  const [deckedTo, setDeckedTo] = useState(null); // null = loading
+  const deckedFrom = draft.decked_date_from;
+  const deckedUntil = draft.decked_date_to;
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    setDeckedTo(null);
+    getGMPDeckedToOptions({ dateFrom: deckedFrom || undefined, dateTo: deckedUntil || undefined })
+      .then((p) => { if (alive) setDeckedTo(p ?? []); })
+      .catch(() => { if (alive) setDeckedTo([]); });
+    return () => { alive = false; };
+  }, [open, deckedFrom, deckedUntil]);
+
   // Recommendations to pick from, with how many applications each has. They
   // follow the picked step / person (only their applications are counted); with
   // neither picked, every application is counted.
   const [recOptions, setRecOptions] = useState(null); // null = loading
   const pickedHolder = draft.holder_user_id;
+  const pickedDeckedTo = draft.decked_to_user_id;
+  // the decked dates change these counts only together with "Decked to"
+  const recFrom = pickedDeckedTo ? deckedFrom : "";
+  const recUntil = pickedDeckedTo ? deckedUntil : "";
   useEffect(() => {
     if (!open) return;
     let alive = true;
     setRecOptions(null);
-    getGMPRecommendationOptions({ step: pickedStep !== "all" ? pickedStep : undefined, holderUserId: pickedHolder || undefined })
+    getGMPRecommendationOptions({
+      step: pickedStep !== "all" ? pickedStep : undefined, holderUserId: pickedHolder || undefined,
+      deckedToUserId: pickedDeckedTo || undefined, dateFrom: recFrom || undefined, dateTo: recUntil || undefined,
+    })
       .then((o) => {
         if (!alive) return;
         const list = o ?? [];
@@ -298,7 +322,7 @@ function AdvancedFilterModal({ open, draft, onChange, onApply, onCancel, onReset
       })
       .catch(() => { if (alive) setRecOptions([]); });
     return () => { alive = false; };
-  }, [open, pickedStep, pickedHolder]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, pickedStep, pickedHolder, pickedDeckedTo, recFrom, recUntil]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!open) return;
@@ -337,6 +361,12 @@ function AdvancedFilterModal({ open, draft, onChange, onApply, onCancel, onReset
     });
   })();
   const holderGone = !!draft.holder_user_id && holders != null && !holderOptions.some((o) => o.value === String(draft.holder_user_id));
+
+  const deckedToOptions = (deckedTo ?? []).map((p) => {
+    const name = [p.username, p.full_name, p.alias ? `(${p.alias})` : null].filter(Boolean).join(" · ");
+    return { value: String(p.user_id), name, label: `${name} — ${p.count.toLocaleString()} application${p.count === 1 ? "" : "s"}` };
+  });
+  const deckedToGone = !!draft.decked_to_user_id && deckedTo != null && !deckedToOptions.some((o) => o.value === String(draft.decked_to_user_id));
 
   const fields = [
     { key: "related_dtn",      label: "Related DTN",  type: "text",   placeholder: "Enter related DTN" },
@@ -493,6 +523,21 @@ function AdvancedFilterModal({ open, draft, onChange, onApply, onCancel, onReset
                 {holderOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             </div>
+            <div data-tour="gqa-decked-to">
+              <label style={advLabelSt(colors)}>Decked to (first deck)</label>
+              <select
+                value={draft.decked_to_user_id}
+                disabled={deckedTo == null}
+                onChange={(e) => {
+                  const o = deckedToOptions.find((x) => x.value === e.target.value);
+                  onChange((prev) => ({ ...prev, decked_to_user_id: e.target.value, decked_to_label: o?.name ?? "" }));
+                }}
+                style={{ ...advInputSt(colors), cursor: deckedTo == null ? "wait" : "pointer" }}>
+                <option value="">{deckedTo == null ? "Loading…" : "Anyone"}</option>
+                {deckedToGone && <option value={draft.decked_to_user_id}>{draft.decked_to_label || draft.decked_to_user_id} — none in these dates</option>}
+                {deckedToOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            </div>
             <div data-tour="gqa-rec">
               <label style={advLabelSt(colors)}>Recommendation</label>
               <select
@@ -507,7 +552,7 @@ function AdvancedFilterModal({ open, draft, onChange, onApply, onCancel, onReset
               </select>
             </div>
             <div style={{ gridColumn: "1 / -1", fontSize: "0.7rem", color: colors.textTertiary, marginTop: -2 }}>
-              Step &amp; person: applications whose open task is at that step and with that person right now. Recommendation: the latest recommendation shown in the Recommendation column — its counts follow the step and person you picked (all applications when none is picked).
+              Step &amp; person: applications whose open task is at that step and with that person right now. Decked to: who the application was first decked to, wherever it is now — each counted once, and the Decked Date range below applies to that first deck. Recommendation: the latest recommendation shown in the Recommendation column — its counts follow the step and people you picked (all applications when none is picked).
             </div>
           </div>
 
@@ -618,10 +663,10 @@ function ActiveFiltersNotice({ activeQuick, advFilters, onRemoveQuick, onRemoveA
     .map(([key, val]) => ({ key, label: `${QUICK_LABEL_MAP[key] ?? key}: ${val}`, source: "quick" }));
 
   const advChips = Object.entries(advFilters)
-    .filter(([key, v]) => key !== "holder_label" && v && v !== ADV_DEFAULTS[key])
+    .filter(([key, v]) => key !== "holder_label" && key !== "decked_to_label" && v && v !== ADV_DEFAULTS[key])
     .map(([key, val]) => ({
       key,
-      label: `${ADV_LABEL_MAP[key] ?? key}: ${key === "holder_user_id" ? (advFilters.holder_label || val) : val}`,
+      label: `${ADV_LABEL_MAP[key] ?? key}: ${key === "holder_user_id" ? (advFilters.holder_label || val) : key === "decked_to_user_id" ? (advFilters.decked_to_label || val) : val}`,
       source: "adv",
     }));
 
@@ -953,6 +998,7 @@ export default function GMPQueuePage({ darkMode = false }) {
     ...(advFilters.compliance_docs_date_received_to && { compliance_docs_date_received_to: advFilters.compliance_docs_date_received_to }),
     ...(advFilters.decked_date_from && { decked_date_from: advFilters.decked_date_from }),
     ...(advFilters.decked_date_to && { decked_date_to: advFilters.decked_date_to }),
+    ...(advFilters.decked_to_user_id && { decked_to_user_id: advFilters.decked_to_user_id }),
   }), [search, dtnList, topTab, view, duplicatesOnly, nearDeadline, beyondDeadline, activeQuick, advFilters, sortBy, sortOrder]);
 
   // Multi-DTN search only: which of the requested DTNs matched (across all pages).
@@ -1070,7 +1116,7 @@ export default function GMPQueuePage({ darkMode = false }) {
 
   const removeQuickFilter = (key) => handleSidebarSelect(key, "all");
   const removeAdvFilter   = (key) => {
-    setAdvFilters((prev) => ({ ...prev, [key]: ADV_DEFAULTS[key], ...(key === "holder_user_id" && { holder_label: "" }) }));
+    setAdvFilters((prev) => ({ ...prev, [key]: ADV_DEFAULTS[key], ...(key === "holder_user_id" && { holder_label: "" }), ...(key === "decked_to_user_id" && { decked_to_label: "" }) }));
     setPage(1);
   };
   const clearAllFilters = () => {
@@ -1785,6 +1831,7 @@ export default function GMPQueuePage({ darkMode = false }) {
           record={infoRecord}
           onClose={() => setInfoRecord(null)}
           onUpdated={fetchRecords}
+          currentUserId={currentUser?.id ?? null}
           colors={colors} darkMode={darkMode}
         />
       )}

@@ -27,9 +27,9 @@ function clean(params = {}) {
  *   overdue: number
  * }>}
  */
-export const getKpiSummary = async () => {
+export const getKpiSummary = async (period = {}) => {
   try {
-    const res = await API.get("/frp-monitoring/kpi-summary");
+    const res = await API.get("/frp-monitoring/kpi-summary", { params: clean(period) });
     return res.data;
   } catch (error) {
     throw new Error(error.response?.data?.detail || "Failed to fetch KPI summary");
@@ -42,9 +42,9 @@ export const getKpiSummary = async () => {
  *
  * @returns {Promise<{ total: number, data: Array<{ status: string, count: number }> }>}
  */
-export const getAppStatusBreakdown = async () => {
+export const getAppStatusBreakdown = async (period = {}) => {
   try {
-    const res = await API.get("/frp-monitoring/app-status-breakdown");
+    const res = await API.get("/frp-monitoring/app-status-breakdown", { params: clean(period) });
     return res.data;
   } catch (error) {
     throw new Error(error.response?.data?.detail || "Failed to fetch app status breakdown");
@@ -57,9 +57,9 @@ export const getAppStatusBreakdown = async () => {
  *
  * @returns {Promise<{ total: number, data: Array<{ status: string, count: number }> }>}
  */
-export const getStatusDistribution = async () => {
+export const getStatusDistribution = async (period = {}) => {
   try {
-    const res = await API.get("/frp-monitoring/status-distribution");
+    const res = await API.get("/frp-monitoring/status-distribution", { params: clean(period) });
     return res.data;
   } catch (error) {
     throw new Error(error.response?.data?.detail || "Failed to fetch status distribution");
@@ -72,9 +72,9 @@ export const getStatusDistribution = async () => {
  *
  * @returns {Promise<{ total: number, data: Array<{ doc_type: string, count: number }> }>}
  */
-export const getDocTypes = async () => {
+export const getDocTypes = async (period = {}) => {
   try {
-    const res = await API.get("/frp-monitoring/doc-types");
+    const res = await API.get("/frp-monitoring/doc-types", { params: clean(period) });
     return res.data;
   } catch (error) {
     throw new Error(error.response?.data?.detail || "Failed to fetch document types");
@@ -88,9 +88,9 @@ export const getDocTypes = async () => {
  * @param {"manufacturer"|"trader"|"importer"|"distributor"|"repacker"} entity_type
  * @returns {Promise<{ data: Array<{ country: string, total: number, approved: number, rejected: number, pending: number }> }>}
  */
-export const getTopCountries = async (entity_type) => {
+export const getTopCountries = async (entity_type, period = {}) => {
   try {
-    const res = await API.get("/frp-monitoring/top-countries", { params: clean({ entity_type }) });
+    const res = await API.get("/frp-monitoring/top-countries", { params: clean({ entity_type, ...period }) });
     return res.data;
   } catch (error) {
     throw new Error(error.response?.data?.detail || "Failed to fetch top countries");
@@ -103,9 +103,9 @@ export const getTopCountries = async (entity_type) => {
  *
  * @returns {Promise<{ data: Array<{ category: string, count: number }> }>}
  */
-export const getProductCategories = async () => {
+export const getProductCategories = async (period = {}) => {
   try {
-    const res = await API.get("/frp-monitoring/product-categories");
+    const res = await API.get("/frp-monitoring/product-categories", { params: clean(period) });
     return res.data;
   } catch (error) {
     throw new Error(error.response?.data?.detail || "Failed to fetch product categories");

@@ -1,22 +1,11 @@
-// src/components/tour/steps/gmpShared.js
+// src/components/tour/steps/gmp/gmpShared.js
 // "Show me inside" walks for popups that both FGMP Queue and FGMP Tasks open:
 // Documents (gmp/shared/ApplicationDocumentsPanel.jsx, docs-*), Application
 // Logs (gmp/tasks/AppLogModal.jsx, al-*), Change Log / Field Audit Logs
 // (gmp/tasks/FieldAuditModal.jsx, fa-*) and Doctrack Details
 // (reports/actions/DoctrackModal.jsx, dt-*).
 
-// A step's `before`: wait for a part that shows only once the popup's data
-// has loaded (the list of logs, the changes). If it never shows (no data),
-// the step is skipped.
-export const waitTag = (key, ms = 3000) => () =>
-  new Promise((resolve) => {
-    const t0 = performance.now();
-    const tick = () =>
-      document.querySelector(`[data-tour="${key}"]`) || performance.now() - t0 > ms
-        ? resolve()
-        : setTimeout(tick, 100);
-    tick();
-  });
+import { waitTag } from "../shared";
 
 const S_DOCS = "Documents";
 export const DOCUMENTS_INSIDE = [

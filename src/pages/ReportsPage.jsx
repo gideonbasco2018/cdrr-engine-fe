@@ -13,6 +13,8 @@ import FilterBar from "../components/reports/FilterBar";
 import ReportsDataTable from "../components/reports/ReportsDataTable";
 import { mapDataItem, getColorScheme } from "../components/reports/utils.js";
 import ExportColumnsModal from "../components/reports/ExportColumnsModal";
+import { TourButton } from "../components/tour/TourButton";
+import { REPORTS_TOUR_STEPS } from "../components/tour/steps/pages/reports";
 
 function buildFilterParams(filters) {
   const p = {};
@@ -768,6 +770,7 @@ function ReportsPage({ darkMode }) {
     <div style={{ display: "flex", height: "100vh", overflow: "hidden" }}>
       {/* ── Sidebar ── */}
       <div
+        data-tour="rp-quick"
         style={{
           width: isSidebarOpen ? "190px" : "44px",
           minWidth: isSidebarOpen ? "190px" : "44px",
@@ -1001,6 +1004,7 @@ function ReportsPage({ darkMode }) {
           >
             {/* TABS — scrollable lang ito */}
             <div
+              data-tour="rp-tabs"
               style={{
                 display: "flex",
                 flex: 1,
@@ -1056,6 +1060,7 @@ function ReportsPage({ darkMode }) {
               }}
             >
               <button
+                data-tour="rp-export"
                 onClick={() => setShowColumnsModal(true)}
                 disabled={exporting || totalRecords === 0}
                 style={{
@@ -1319,6 +1324,7 @@ function ReportsPage({ darkMode }) {
           />
         )}
       </div>
+      <TourButton steps={REPORTS_TOUR_STEPS} name="reports" label="CDRR Reports" darkMode={darkMode} />
     </div>
   );
 }

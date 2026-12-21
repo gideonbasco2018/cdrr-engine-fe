@@ -1286,18 +1286,21 @@ export default function ProcessingTrendView({ ui, darkMode }) {
           }}
         >
           <button
+            data-tour="pt-excel"
             onClick={exportExcel}
             style={{ ...tabBase, background: "#10b981", color: "#fff" }}
           >
             ⬇ Excel
           </button>
           <button
+            data-tour="pt-pdf"
             onClick={exportPDF}
             style={{ ...tabBase, background: "#ef4444", color: "#fff" }}
           >
             ⬇ PDF
           </button>
           <button
+            data-tour="pt-compare"
             onClick={() => setShowCompare(true)}
             title="Compare two years month by month (with preview)"
             style={{ ...tabBase, background: "#8b5cf6", color: "#fff" }}
@@ -1312,9 +1315,10 @@ export default function ProcessingTrendView({ ui, darkMode }) {
               margin: "0 4px",
             }}
           />
-          {TABS.map((tab) => (
+          {TABS.map((tab, ti) => (
             <button
               key={tab.value}
+              data-tour={ti === 0 ? "pt-tabs" : undefined}
               onClick={() => setActiveTab(tab.value)}
               style={{
                 ...tabBase,
@@ -1330,6 +1334,7 @@ export default function ProcessingTrendView({ ui, darkMode }) {
 
       {/* ── Shared filter bar ── */}
       <div
+        data-tour="pt-filters"
         style={{
           background: darkMode ? "rgba(255,255,255,0.03)" : "rgba(0,0,0,0.02)",
           border: `1px solid ${ui.cardBorder}`,
@@ -1343,6 +1348,7 @@ export default function ProcessingTrendView({ ui, darkMode }) {
       >
         {/* Row 1 — Categorical dropdowns */}
         <div
+          data-tour="pt-cats"
           style={{
             display: "flex",
             gap: 12,
@@ -1416,6 +1422,7 @@ export default function ProcessingTrendView({ ui, darkMode }) {
 
         {/* Row 2 — Date mode */}
         <div
+          data-tour="pt-dates"
           style={{
             display: "flex",
             gap: 12,
@@ -1658,6 +1665,7 @@ export default function ProcessingTrendView({ ui, darkMode }) {
         {/* Active filter chips */}
         {hasAnyFilter && (
           <div
+            data-tour="pt-chips"
             style={{ display: "flex", flexWrap: "wrap", gap: 5, marginTop: 2 }}
           >
             <span
@@ -1769,6 +1777,7 @@ export default function ProcessingTrendView({ ui, darkMode }) {
       {activeTab === "trend" && (
         <>
           <div
+            data-tour="pt-groupby"
             style={{
               display: "flex",
               gap: 6,
@@ -1905,6 +1914,7 @@ export default function ProcessingTrendView({ ui, darkMode }) {
                 style={{ display: "flex", gap: 16, alignItems: "flex-start" }}
               >
                 <div
+                  data-tour="pt-trend-table"
                   style={{
                     flex: "0 0 50%",
                     background: ui.cardBg,
@@ -2186,6 +2196,7 @@ export default function ProcessingTrendView({ ui, darkMode }) {
                   </div>
                 </div>
                 <div
+                  data-tour="pt-donut"
                   style={{
                     flex: 1,
                     background: ui.cardBg,
@@ -2221,6 +2232,7 @@ export default function ProcessingTrendView({ ui, darkMode }) {
       {activeTab === "breakdown" && (
         <>
           <div
+            data-tour="pt-dimension"
             style={{
               display: "flex",
               gap: 6,
@@ -2351,7 +2363,7 @@ export default function ProcessingTrendView({ ui, darkMode }) {
                 No data available for the selected filters.
               </div>
             ) : (
-              <div style={{ height: Math.max(200, breakdownData.length * 42) }}>
+              <div data-tour="pt-breakdown-chart" style={{ height: Math.max(200, breakdownData.length * 42) }}>
                 <canvas ref={barChartRef} />
               </div>
             )}
@@ -2362,7 +2374,7 @@ export default function ProcessingTrendView({ ui, darkMode }) {
       {/* ════════════════════ TAB: Summary ════════════════════ */}
       {activeTab === "weekly" && (
         <div style={{ paddingBottom: 80 }}>
-          <div style={{ marginBottom: 28 }}>
+          <div data-tour="pt-summary1" style={{ marginBottom: 28 }}>
             <div
               style={{
                 display: "flex",
@@ -2560,6 +2572,7 @@ export default function ProcessingTrendView({ ui, darkMode }) {
           <div>
             {/* Table 2 header */}
             <div
+              data-tour="pt-summary2"
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -2622,6 +2635,7 @@ export default function ProcessingTrendView({ ui, darkMode }) {
 
             {/* Bar chart */}
             <div
+              data-tour="pt-status-chart"
               style={{
                 background: ui.cardBg,
                 border: `1px solid ${ui.cardBorder}`,
@@ -2659,6 +2673,7 @@ export default function ProcessingTrendView({ ui, darkMode }) {
             {/* Step breakdown table */}
             {!statusLoading && statusData.length > 0 && (
               <div
+                data-tour="pt-steps"
                 style={{
                   background: ui.cardBg,
                   border: `1px solid ${ui.cardBorder}`,
@@ -2897,6 +2912,7 @@ export default function ProcessingTrendView({ ui, darkMode }) {
             }}
           >
             <div
+              data-tour="pd-header"
               style={{
                 display: "flex",
                 justifyContent: "space-between",
@@ -2924,6 +2940,7 @@ export default function ProcessingTrendView({ ui, darkMode }) {
                 </div>
               </div>
               <button
+                data-tour="pd-close"
                 onClick={() => setDrill(null)}
                 style={{
                   background: "none",
@@ -2954,7 +2971,7 @@ export default function ProcessingTrendView({ ui, darkMode }) {
                   No records found.
                 </div>
               ) : (
-                <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                <table data-tour="pd-table" style={{ width: "100%", borderCollapse: "collapse" }}>
                   <thead>
                     <tr>
                       {Object.keys(drillRows[0]).map((k) => (

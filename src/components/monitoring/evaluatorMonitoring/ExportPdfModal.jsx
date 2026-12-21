@@ -134,6 +134,7 @@ export default function ExportPdfModal({
       <div
         className={closing ? "em-modal-out" : "em-modal"}
         role="dialog"
+        data-tour="ep-sections"
         aria-modal="true"
         aria-labelledby="em-pdf-title"
         onClick={(e) => e.stopPropagation()}
@@ -209,6 +210,7 @@ export default function ExportPdfModal({
           </button>
           <button
             type="button"
+            data-tour="ep-generate"
             onClick={generate}
             disabled={none || busy}
             style={{

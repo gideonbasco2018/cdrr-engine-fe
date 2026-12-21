@@ -143,6 +143,7 @@ export default function UploadHistoryCard({ ui, pageSize = 6 }) {
   return (
     <Card
       ui={ui}
+      data-tour="db-uploads"
       style={{ display: "flex", flexDirection: "column", height: "100%" }}
     >
       <div style={{ borderBottom: `1px solid ${ui.divider}` }}>

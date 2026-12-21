@@ -451,6 +451,7 @@ export default function LrdAccomplishmentModal({ colors, darkMode, onClose }) {
             </div>
           </div>
           <div
+            data-tour="lr-controls"
             style={{
               display: "flex",
               gap: "0.5rem",
@@ -465,6 +466,7 @@ export default function LrdAccomplishmentModal({ colors, darkMode, onClose }) {
             {dateField("Period 2 from", "p2From")}
             {dateField("Period 2 to", "p2To")}
             <button
+              data-tour="lr-apply"
               onClick={() => load(params)}
               disabled={loading}
               style={{
@@ -477,7 +479,7 @@ export default function LrdAccomplishmentModal({ colors, darkMode, onClose }) {
             </button>
 
             {/* Export (PDF or Excel) */}
-            <div ref={exportRef} style={{ position: "relative", zIndex: 20 }}>
+            <div ref={exportRef} data-tour="lr-export" style={{ position: "relative", zIndex: 20 }}>
               <button
                 type="button"
                 onClick={() => setShowExportMenu((v) => !v)}
@@ -565,6 +567,7 @@ export default function LrdAccomplishmentModal({ colors, darkMode, onClose }) {
             </div>
 
             <button
+              data-tour="lr-close"
               onClick={onClose}
               style={{
                 width: 28,
@@ -646,6 +649,7 @@ export default function LrdAccomplishmentModal({ colors, darkMode, onClose }) {
                     {scopeName}
                   </div>
                   <select
+                    data-tour="lr-team"
                     value={scope}
                     onChange={(e) => setScope(e.target.value)}
                     style={{ ...input, maxWidth: 360 }}
@@ -660,6 +664,7 @@ export default function LrdAccomplishmentModal({ colors, darkMode, onClose }) {
                 </div>
 
                 <div
+                  data-tour="lr-charts"
                   style={{
                     display: "grid",
                     gridTemplateColumns: "repeat(auto-fit, minmax(420px, 1fr))",
@@ -760,6 +765,7 @@ export default function LrdAccomplishmentModal({ colors, darkMode, onClose }) {
 
                 {/* Totals per type */}
                 <table
+                  data-tour="lr-types"
                   style={{
                     width: "100%",
                     borderCollapse: "collapse",
@@ -869,7 +875,7 @@ export default function LrdAccomplishmentModal({ colors, darkMode, onClose }) {
                 <div style={{ ...h, marginTop: "1rem", marginBottom: 4 }}>
                   Per application type ({scoped.by_app_type?.length || 0})
                 </div>
-                <div style={{ maxHeight: 360, overflow: "auto" }}>
+                <div data-tour="lr-apptypes" style={{ maxHeight: 360, overflow: "auto" }}>
                   <table style={{ width: "100%", borderCollapse: "collapse" }}>
                     <thead>
                       <tr
@@ -949,7 +955,7 @@ export default function LrdAccomplishmentModal({ colors, darkMode, onClose }) {
               </div>
 
               {/* ── Teams summary (same range) ── */}
-              <div style={card}>
+              <div data-tour="lr-teams" style={card}>
                 <div style={h}>
                   Per team — {fmtShort(data.range.from)} to{" "}
                   {fmtShort(data.range.to)}
@@ -1009,7 +1015,7 @@ export default function LrdAccomplishmentModal({ colors, darkMode, onClose }) {
               </div>
 
               {/* ── Section 2: supervisor periods ── */}
-              <div style={card}>
+              <div data-tour="lr-periods" style={card}>
                 <div style={h}>
                   Supervisor accomplishment vs received (sum of the team's
                   evaluators)

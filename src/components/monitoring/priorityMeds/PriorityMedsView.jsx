@@ -190,7 +190,7 @@ function PriorityMedsView({ ui, darkMode }) {
       }}
     >
       {/* Tabs */}
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+      <div data-tour="pm-tabs" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
         {TABS.map((t) => (
           <button
             key={t.key}
@@ -204,6 +204,7 @@ function PriorityMedsView({ ui, darkMode }) {
 
       {/* Entry type filter */}
       <div
+        data-tour="pm-entry"
         style={{
           display: "flex",
           alignItems: "center",

@@ -1,4 +1,4 @@
-// src/components/tour/steps/gmpQueue.js
+// src/components/tour/steps/gmp/gmpQueue.js
 // "How this page works" for the FGMP Queue page (pages/GMPQueuePage.jsx).
 // Targets are data-tour="gq-..." marks in GMPQueuePage.jsx and
 // components/gmp/queue/QueueFilters.jsx, QueueTable.jsx.
@@ -8,7 +8,8 @@
 // Near Deadline / Beyond: _gmp_timeline_level) and the page's
 // ALLOWED_UPDATE_INFO_GROUPS.
 
-import { DOCUMENTS_INSIDE, APP_LOG_INSIDE, CHANGE_LOG_INSIDE, DOCTRACK_INSIDE, waitTag } from "./gmpShared";
+import { DOCUMENTS_INSIDE, APP_LOG_INSIDE, CHANGE_LOG_INSIDE, DOCTRACK_INSIDE } from "./gmpShared";
+import { waitTag, HELP_STEP } from "../shared";
 
 const S_TOP = "Top of the page";
 const S_FIND = "Finding applications";
@@ -36,6 +37,21 @@ const ADVANCED_INSIDE = [
     body:
       "Only applications held by this person right now. Each name shows how " +
       "many they hold; pick a step first to see only the people at that step.",
+  },
+  {
+    target: "gqa-decked-to",
+    section: S_ADV,
+    action: "pick",
+    title: "Decked to (first deck)",
+    body:
+      "Only applications that were first decked to this person, wherever they " +
+      "are now. Each name shows how many; Anyone = no filter.",
+    tips: [
+      "With a person picked, the Decked Date range below applies to that first deck, and the names' counts follow those dates.",
+    ],
+    counted:
+      "First deck = the earliest Evaluator task of the application. Each " +
+      "application counts once, for the person it was first decked to.",
   },
   {
     target: "gqa-rec",
@@ -72,7 +88,9 @@ const ADVANCED_INSIDE = [
     body:
       "From-to ranges for Released, End, Date Printed, Compliance Docs and " +
       "Decked Date. Fill in one side only to get everything before or after a date.",
-    counted: "Decked Date = when the Decker last forwarded the application to the Evaluator.",
+    counted:
+      "Decked Date = when the Decker last forwarded the application to the " +
+      "Evaluator. With Decked to picked, it is the date of that first deck instead.",
   },
   {
     target: "gqa-reset",
@@ -712,13 +730,5 @@ export const GMP_QUEUE_TOUR_STEPS = [
     body: "Choose how many rows to show per page, and move between pages.",
   },
 
-  {
-    target: "tour-button",
-    section: "Help",
-    title: "Open this walkthrough again",
-    body: "Use this button any time you need a reminder.",
-    tips: [
-      "In the way? Drag it up to the top-right corner, or back down. It stays where you put it.",
-    ],
-  },
+  HELP_STEP,
 ];

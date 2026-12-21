@@ -434,6 +434,7 @@ function PriorityMedsRecordsModal({
     >
       {/* Header */}
       <div
+        data-tour={inline ? "pr-header" : "pq-header"}
         style={{
           display: "flex",
           alignItems: "center",
@@ -460,7 +461,7 @@ function PriorityMedsRecordsModal({
               : `${total.toLocaleString()} record(s)${filtersActive ? " (filtered)" : ""}`}
           </div>
         </div>
-        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        <div data-tour={inline ? "pr-tools" : "pq-tools"} style={{ display: "flex", gap: 8, alignItems: "center" }}>
           <input
             type="text"
             name="priority-meds-search"
@@ -494,7 +495,7 @@ function PriorityMedsRecordsModal({
             {exporting ? "Exporting…" : "⬇ Export Excel"}
           </button>
           {!inline && (
-            <button onClick={onClose} title="Close (Esc)" style={btn(false)}>
+            <button data-tour={inline ? "pr-close" : "pq-close"} onClick={onClose} title="Close (Esc)" style={btn(false)}>
               ✕
             </button>
           )}
@@ -503,6 +504,7 @@ function PriorityMedsRecordsModal({
 
       {/* Generic name filter */}
       <div
+        data-tour={inline ? "pr-generic" : "pq-generic"}
         style={{
           display: "flex",
           alignItems: "center",
@@ -576,6 +578,7 @@ function PriorityMedsRecordsModal({
 
       {/* Table */}
       <div
+        data-tour={inline ? "pr-table" : "pq-table"}
         style={{
           flex: 1,
           minHeight: 240,
@@ -661,6 +664,7 @@ function PriorityMedsRecordsModal({
 
       {/* Footer / pagination */}
       <div
+        data-tour={inline ? "pr-pages" : "pq-pages"}
         style={{
           display: "flex",
           alignItems: "center",

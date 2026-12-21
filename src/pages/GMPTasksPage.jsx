@@ -3,7 +3,7 @@
 // Mirrors the production TaskPage.jsx pattern exactly.
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
-import { getMyGMPTasks, getUnclaimedGMPTasks, markTaskReceived, toggleTaskStar } from "../api/gmp";
+import { getMyGMPTasks, getUnclaimedGMPTasks, markTaskReceived, markTaskOpened, toggleTaskStar } from "../api/gmp";
 import { getUser } from "../api/auth";
 import { getColorScheme } from "../components/gmp/shared/colorScheme";
 import { GMP_STEPS, FONT } from "../components/gmp/shared/constants";
@@ -27,7 +27,7 @@ import GMPRecordDetailModal from "../components/dashboard/GMPRecordDetailModal";
 import { makeUI } from "../components/dashboard/utils";
 import { QuickFilterSidebar } from "../components/gmp/queue/QueueFilters";
 import { TourButton } from "../components/tour/TourButton";
-import { GMP_TASKS_TOUR_STEPS } from "../components/tour/steps/gmpTasks";
+import { GMP_TASKS_TOUR_STEPS } from "../components/tour/steps/gmp/gmpTasks";
 import {
   generateGMPTransmittalPDF,
   generateGMPTransmittalExcel,
@@ -895,6 +895,17 @@ export default function GMPTasksPage({ darkMode = false }) {
   };
 
 
+  // Opening a task (row click or any of its actions) saves it as opened.
+  // An unclaimed task isn't yours yet.
+  const markOpened = (id) => {
+    if (isUnclaimedView || readIds.has(id)) return;
+    setReadIds((p) => new Set(p).add(id));
+    const apply = (list) => list.map((t) => (t.id === id ? { ...t, is_read: 1 } : t));
+    setData(apply);
+    setAllStepsData(apply);
+    markTaskOpened(id).catch((e) => console.error("Failed to mark task as opened", e));
+  };
+
   const handleSelectAll = (checked, ids) => {
     if (checked) setSelectedRows((p) => [...new Set([...p, ...ids])]);
     else setSelectedRows((p) => p.filter((id) => !ids.includes(id)));
@@ -1508,19 +1519,19 @@ export default function GMPTasksPage({ darkMode = false }) {
               selectedRows={selectedRows}
               onSelectRow={(id) => setSelectedRows((p) => p.includes(id) ? p.filter((r) => r !== id) : [...p, id])}
               onSelectAll={handleSelectAll}
-              onOpenLog={(t) => setLogRecord({ id: t.gmp_record_id, dtn: t.dtn })}
-              onOpenAudit={(t) => setAuditRecord({ id: t.gmp_record_id, dtn: t.dtn })}
+              onOpenLog={(t) => { markOpened(t.id); setLogRecord({ id: t.gmp_record_id, dtn: t.dtn }); }}
+              onOpenAudit={(t) => { markOpened(t.id); setAuditRecord({ id: t.gmp_record_id, dtn: t.dtn }); }}
               // An unclaimed task can't be opened or starred: it isn't yours yet.
               // Claim it first (Claim Selected). Logs / audit / documents stay available.
-              onAdvanceStep={(t) => { if (!isUnclaimedView) setWorkflowTask(t); }}
-              onViewDoctrack={(t) => setDoctrackRecord({ dtn: t.dtn })}
-              onOpenDocuments={(t) => setDocsRecord({ id: t.gmp_record_id, dtn: t.dtn, name_of_establishment: t.name_of_establishment })}
+              onAdvanceStep={(t) => { if (!isUnclaimedView) { markOpened(t.id); setWorkflowTask(t); } }}
+              onViewDoctrack={(t) => { markOpened(t.id); setDoctrackRecord({ dtn: t.dtn }); }}
+              onOpenDocuments={(t) => { markOpened(t.id); setDocsRecord({ id: t.gmp_record_id, dtn: t.dtn, name_of_establishment: t.name_of_establishment }); }}
               currentPage={currentPage} rowsPerPage={rowsPerPage}
               colors={colors} darkMode={darkMode}
               readIds={readIds}
-              onMarkAsRead={isUnclaimedView ? undefined : (id) => setReadIds((p) => { const n = new Set(p); n.add(id); return n; })}
+              onMarkAsRead={isUnclaimedView ? undefined : markOpened}
               onToggleStar={isUnclaimedView ? undefined : handleToggleStar}
-              onDoubleClickRow={(row) => { if (!isUnclaimedView) setWorkflowTask(row); }}
+              onDoubleClickRow={(row) => { if (!isUnclaimedView) { markOpened(row.id); setWorkflowTask(row); } }}
               visibleColumns={visibleColumns}
               sortBy={sortBy} sortOrder={sortOrder} onSort={handleSort}
               isDefaultSort={sortBy === null}

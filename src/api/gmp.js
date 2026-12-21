@@ -36,13 +36,29 @@ export async function getGMPStepHolders(step) {
   return res.data?.holders ?? [];
 }
 
+// People applications were FIRST decked to, with how many each — feeds the
+// Queue's "Decked to" filter. The decked dates narrow what is counted.
+export async function getGMPDeckedToOptions({ dateFrom, dateTo } = {}) {
+  const params = {};
+  if (dateFrom) params.decked_date_from = dateFrom;
+  if (dateTo) params.decked_date_to = dateTo;
+  const res = await API.get("/gmp/decked-to-options", { params });
+  return res.data?.people ?? [];
+}
+
 // Every recommendation showing in the Queue's Recommendation column, with how
 // many applications have it — feeds the Queue's Recommendation filter. With a
-// step and/or a person given, only their applications are counted.
-export async function getGMPRecommendationOptions({ step, holderUserId } = {}) {
+// step and/or a person (held by, or decked to) given, only their applications
+// are counted.
+export async function getGMPRecommendationOptions({ step, holderUserId, deckedToUserId, dateFrom, dateTo } = {}) {
   const params = {};
   if (step) params.current_step = step;
   if (holderUserId) params.holder_user_id = holderUserId;
+  if (deckedToUserId) {
+    params.decked_to_user_id = deckedToUserId;
+    if (dateFrom) params.decked_date_from = dateFrom;
+    if (dateTo) params.decked_date_to = dateTo;
+  }
   const res = await API.get("/gmp/recommendation-options", { params });
   return res.data?.options ?? [];
 }
@@ -153,6 +169,13 @@ export async function updateGMPLog(logId, data) {
   return res.data;
 }
 
+// Edit one step's remark (pencil on the Application Info Remarks card).
+// Unlike updateGMPLog, the server leaves a Field Audit Log row (old -> new).
+export async function editGMPLogRemark(logId, text) {
+  const res = await API.patch(`/gmp/logs/${logId}/remarks`, { application_remarks: text });
+  return res.data;
+}
+
 // ── Get all logs for a record (for Step 3 view) ───────────────────────────────
 export async function getGMPRecordLogs(recordId) {
   const res = await API.get(`/gmp/${recordId}/logs`, { params: { page_size: 200 } });
@@ -227,6 +250,12 @@ export async function claimGMPLog(logId) {
 
 export async function markTaskReceived(logId) {
   const res = await API.patch(`/gmp/logs/${logId}/receive`);
+  return res.data;
+}
+
+// Saved only when the logged-in user is the task's assignee.
+export async function markTaskOpened(logId) {
+  const res = await API.patch(`/gmp/logs/${logId}/read`);
   return res.data;
 }
 

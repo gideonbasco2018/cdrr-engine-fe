@@ -573,6 +573,7 @@ export default function ActivityFeedView({
       >
         {/* ── Card Header ── */}
         <div
+          data-tour="af-header"
           style={{
             display: "flex",
             justifyContent: "space-between",
@@ -623,7 +624,7 @@ export default function ActivityFeedView({
           </div>
 
           {/* Controls */}
-          <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+          <div data-tour="af-controls" style={{ display: "flex", gap: 6, alignItems: "center" }}>
             <PageSizeSelector
               value={pageSize}
               onChange={handlePageSizeChange}
@@ -636,6 +637,7 @@ export default function ActivityFeedView({
                 fetchFeed();
               }}
               title="Refresh feed"
+              data-tour="af-refresh"
               style={{
                 ...glassInput(darkMode),
                 padding: "5px 9px",
@@ -666,6 +668,7 @@ export default function ActivityFeedView({
             </button>
             <input
               placeholder="Search activity…"
+              data-tour="af-search"
               value={localSearch}
               onChange={handleSearchChange}
               style={{
@@ -744,6 +747,7 @@ export default function ActivityFeedView({
             !error &&
             pagedAct.map((act, idx) => (
               <div
+                data-tour={idx === 0 ? "af-row" : undefined}
                 key={act.id}
                 style={{
                   padding: "9px 14px",
@@ -815,6 +819,7 @@ export default function ActivityFeedView({
                     )}
                     {/* Status badge */}
                     <div
+                      data-tour={idx === 0 ? "af-status" : undefined}
                       style={{
                         marginTop: 5,
                         display: "flex",
@@ -844,6 +849,7 @@ export default function ActivityFeedView({
 
                   {/* Right column */}
                   <div
+                    data-tour={idx === 0 ? "af-time" : undefined}
                     style={{
                       display: "flex",
                       flexDirection: "column",
@@ -890,6 +896,7 @@ export default function ActivityFeedView({
         {/* ── Card Footer ── */}
         {!loading && !error && filteredAct.length > 0 && (
           <div
+            data-tour="af-footer"
             style={{
               padding: "7px 14px",
               borderTop: divider,

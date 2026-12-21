@@ -80,6 +80,9 @@ function LoginPage() {
       storage.setItem("user", JSON.stringify(user));
       storage.setItem("userRole", user.role);
       storage.setItem("userGroup", String(user.group_id));
+      // a new login brings back the walkthrough's ? button if it was hidden
+      // (see components/tour/TourButton.jsx)
+      localStorage.removeItem("pageTourHidden");
       switch (user.role) {
         case "SuperAdmin":
           navigate("/superadmin/dashboard");

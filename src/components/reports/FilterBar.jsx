@@ -1093,7 +1093,7 @@ function FilterBar({
         }}
       >
         {/* Search textarea */}
-        <div style={{ flex: "1", minWidth: "160px", position: "relative" }}>
+        <div data-tour="rp-search" style={{ flex: "1", minWidth: "160px", position: "relative" }}>
           <span
             style={{
               position: "absolute",
@@ -1207,6 +1207,7 @@ function FilterBar({
 
         {/* Advanced toggle */}
         <button
+          data-tour="rp-advanced"
           onClick={() => setShowAdvanced((v) => !v)}
           style={{
             padding: "0.25rem 0.55rem",
@@ -1249,6 +1250,7 @@ function FilterBar({
           localSearch ||
           pendingFilterCount > 0) && (
           <button
+            data-tour="rp-clear"
             onClick={clearAllFilters}
             style={{
               padding: "0.25rem 0.55rem",
@@ -1300,6 +1302,7 @@ function FilterBar({
           </p>
 
           <div
+            data-tour="rp-adv-general"
             style={{
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
@@ -1353,6 +1356,7 @@ function FilterBar({
           </div>
 
           <div
+            data-tour="rp-adv-supply"
             style={{
               marginTop: "0.75rem",
               paddingTop: "0.65rem",
@@ -1438,6 +1442,7 @@ function FilterBar({
             }}
           >
             <button
+              data-tour="rp-adv-search"
               onClick={handleSearch}
               style={{
                 padding: "0.4rem 1.1rem",

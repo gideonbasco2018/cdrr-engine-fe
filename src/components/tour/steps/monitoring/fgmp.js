@@ -6,6 +6,8 @@
 // Targets are data-tour="..." marks in components/gmp/dashboard/*.
 // Rules checked against app/crud/gmp_analytics.py.
 
+import { helpStep } from "../shared";
+
 const S_TOP = "Top of the page";
 const S_NOW = "Monitoring · Right now";
 const S_STEP = "Monitoring · Applications by step";
@@ -277,15 +279,5 @@ export const FGMP_TOUR_STEPS = [
       "log, with weekends taken out. Uses every record.",
   },
 
-  {
-    target: "tour-button",
-    section: "Help",
-    title: "Open this walkthrough again",
-    body:
-      "Use this button any time. Switch to the other inner tab first to get " +
-      "its walkthrough.",
-    tips: [
-      "In the way? Drag it up to the top-right corner, or back down. It stays where you put it.",
-    ],
-  },
+  helpStep("Use this button any time. Switch to the other inner tab first to get its walkthrough."),
 ];
