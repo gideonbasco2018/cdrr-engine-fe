@@ -299,3 +299,35 @@ export const getEServicesStats = async (ignore_format = true) => {
   const response = await API.get("/fda/eservices/stats", { params: { ignore_format } });
   return response.data.data;
 };
+
+export const exportEServicesToExcel = async ({ ignore_format = true, ...filters } = {}) => {
+  const response = await API.get("/fda/eservices/export", {
+    params: { ignore_format, ...buildFilterParams(filters) },
+    responseType: "blob",
+  });
+  return response.data;
+};
+
+export const getCombinedDrugs = async ({
+  page = 1,
+  page_size = 100,
+  ignore_format = true,
+  ...filters
+} = {}) => {
+  const params = { page, page_size, ignore_format, ...buildFilterParams(filters) };
+  const response = await API.get("/fda/all/drugs", { params });
+  return response.data;
+};
+
+export const exportCombinedToExcel = async ({ ignore_format = true, ...filters } = {}) => {
+  const response = await API.get("/fda/all/export", {
+    params: { ignore_format, ...buildFilterParams(filters) },
+    responseType: "blob",
+  });
+  return response.data;
+};
+
+export const getDrugAnalytics = async (params) => {
+  const response = await API.get("/fda/analytics", { params });
+  return response.data.data;
+};

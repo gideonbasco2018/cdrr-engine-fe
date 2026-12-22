@@ -14,8 +14,10 @@ import {
   getDashboardStats,
   getEServicesDrugs,
   getEServicesStats,
+  exportEServicesToExcel,
+  getCombinedDrugs,
+  exportCombinedToExcel,
 } from "../api/fdaverifportal";
-
 // Import auth API
 import { getCurrentUser as fetchCurrentUser } from "../api/auth";
 
@@ -26,6 +28,7 @@ import FDACancelConfirmModal from "../components/fda/actions/FDACancelConfirmMod
 import FDADataTable from "../components/fda/FDADataTable";
 import FDATablePagination from "../components/fda/FDATablePagination";
 import FDAAuditLogModal from "../components/fda/actions/FDAAuditLogModal";
+import FDAAnalyticsModal from "../components/fda/actions/FDAAnalyticsModal";
 
 // Import filter utilities
 import { calculateStats, isExpired } from "../utils/FDAFilterHelpers";
@@ -37,31 +40,33 @@ function FDAVerificationPortalPage({ darkMode }) {
   const [hideDuplicates, setHideDuplicates] = useState(true);
   const [hideCanceled, setHideCanceled] = useState(true);
   const [hideExpired, setHideExpired] = useState(true);
-  const [allCount, setAllCount] = useState(null);
-  const [eservicesCount, setEservicesCount] = useState(null);
-
+  const [counts, setCounts] = useState({});
   const [source, setSource] = useState("manual");
   const [esStats, setEsStats] = useState({});
-  const isEservices = source === "eservices";
-
+  const [combinedStats, setCombinedStats] = useState({});
   const [ignoreFormat, setIgnoreFormat] = useState(true);
+  const isEservices = source === "eservices";
+  const isCombined = source === "combined";
+  const [switching, setSwitching] = useState({ table: true, counts: true });
+  const isBlocked = switching.table;
+  const requestRef = useRef(0);
 
-  useEffect(() => {
-    getEServicesStats(ignoreFormat)
-      .then(setEsStats)
-      .catch((err) => console.error("Failed to load eServices stats:", err));
-  }, [ignoreFormat]);
+  const handleToggle = (setValue) => {
+    requestRef.current += 1;
+    setSwitching({ table: true, counts: true });
+    setValue((prev) => !prev);
+  };
 
+  // Block mouse and keyboard input while a toggle is loading
   useEffect(() => {
-    getEServicesDrugs({
-      page_size: 1,
-      hide_duplicates: true,
-      hide_canceled: true,
-      hide_expired: true,
-    })
-      .then((res) => setEservicesCount(res.pagination?.total ?? 0))
-      .catch((err) => console.error("Failed to count eServices records:", err));
-  }, []);
+    const root = document.getElementById("root");
+    if (!root) return;
+    root.inert = isBlocked;
+    return () => {
+      root.inert = false;
+    };
+  }, [isBlocked]);
+
   const [drugsData, setDrugsData] = useState([]);
   const [pagination, setPagination] = useState({});
   const [loading, setLoading] = useState(false);
@@ -79,6 +84,7 @@ function FDAVerificationPortalPage({ darkMode }) {
     duplicateProducts: 0,
   });
   const [historyDrug, setHistoryDrug] = useState(null);
+  const [analyticsOpen, setAnalyticsOpen] = useState(false);
   const [openDropdown, setOpenDropdown] = useState(null);
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [bulkConfirmModal, setBulkConfirmModal] = useState({ open: false });
@@ -141,6 +147,7 @@ function FDAVerificationPortalPage({ darkMode }) {
           setCurrentUser({ username: fallbackUsername });
         } else {
           setCurrentUser(null);
+          setSwitching({ table: false, counts: false });
         }
       } finally {
         setUserLoading(false);
@@ -186,6 +193,61 @@ function FDAVerificationPortalPage({ darkMode }) {
     hideCanceled,
     hideExpired,
   ]);
+
+  // Badge counts for the three source tabs
+  useEffect(() => {
+    let isStale = false;
+    const query = {
+      page_size: 1,
+      hide_duplicates: hideDuplicates,
+      hide_canceled: hideCanceled,
+      hide_expired: hideExpired,
+      ignore_format: ignoreFormat,
+    };
+    const fetchers = {
+      combined: getCombinedDrugs,
+      manual: getAllDrugs,
+      eservices: getEServicesDrugs,
+    };
+
+    setCounts({});
+    Object.entries(fetchers).forEach(([key, fetcher]) => {
+      fetcher(query)
+        .then((res) => {
+          if (isStale) return;
+          setCounts((prev) => ({ ...prev, [key]: res.pagination?.total }));
+        })
+        .catch((err) => console.error(`Failed to load ${key} count:`, err));
+    });
+
+    return () => {
+      isStale = true;
+    };
+  }, [hideDuplicates, hideCanceled, hideExpired, ignoreFormat, stats]);
+
+  // Duplicate, expired and canceled counts
+  useEffect(() => {
+    getEServicesStats(ignoreFormat)
+      .then(setEsStats)
+      .catch((err) => console.error("Failed to load eServices stats:", err));
+
+    if (!isCombined) return;
+
+    const query = { page_size: 1, ignore_format: ignoreFormat };
+    Promise.all([
+      getCombinedDrugs({ ...query, duplicates_only: true }),
+      getCombinedDrugs({ ...query, expired_only: true }),
+      getCombinedDrugs({ ...query, include_canceled: true }),
+    ])
+      .then(([duplicates, expired, canceled]) =>
+        setCombinedStats({
+          duplicates: duplicates.pagination?.total,
+          expired: expired.pagination?.total,
+          canceled: canceled.pagination?.total,
+        }),
+      )
+      .catch((err) => console.error("Failed to load combined stats:", err));
+  }, [ignoreFormat, stats, isCombined]);
 
   // Color scheme
   const colors = darkMode
@@ -312,30 +374,34 @@ function FDAVerificationPortalPage({ darkMode }) {
 
   const fetchDrugs = async () => {
     if (!currentUser) return;
+    const requestId = ++requestRef.current;
     setLoading(true);
     setError(null);
     try {
-      const fetcher = isEservices ? getEServicesDrugs : getAllDrugs;
+      const fetcher = {
+        combined: getCombinedDrugs,
+        manual: getAllDrugs,
+        eservices: getEServicesDrugs,
+      }[source];
       const response = await fetcher({
         page: currentPage,
         page_size: pageSize,
         ...getQueryFilters(),
       });
+      if (requestId !== requestRef.current) return;
       setDrugsData(response.data || []);
       setPagination(response.pagination || {});
-      if (isEservices && activeTab === "all") {
-        setEservicesCount(response.pagination?.total ?? null);
-      }
-      if (!isEservices && activeTab === "all") {
-        setAllCount(response.pagination?.total ?? null);
-      }
     } catch (err) {
+      if (requestId !== requestRef.current) return;
       console.error("Error fetching drugs:", err);
       setError(err.response?.data?.detail || "Failed to fetch drug data");
       setDrugsData([]);
       setPagination({});
     } finally {
-      setLoading(false);
+      if (requestId === requestRef.current) {
+        setLoading(false);
+        setSwitching((prev) => ({ ...prev, table: false }));
+      }
     }
   };
 
@@ -540,19 +606,38 @@ function FDAVerificationPortalPage({ darkMode }) {
     }
   };
 
+  const blockForTable = () => {
+    requestRef.current += 1;
+    setSwitching((prev) => ({ ...prev, table: true }));
+  };
+
   const handlePageChange = (newPage) => {
-    if (newPage >= 1 && newPage <= (pagination.total_pages || 1))
-      setCurrentPage(newPage);
+    if (newPage < 1 || newPage > (pagination.total_pages || 1)) return;
+    if (newPage === currentPage) return;
+    blockForTable();
+    setCurrentPage(newPage);
+  };
+
+  const handlePageSizeChange = (newSize) => {
+    if (Number(newSize) === pageSize) return;
+    blockForTable();
+    setPageSize(Number(newSize));
+    setCurrentPage(1);
   };
 
   const handleExportToExcel = async () => {
     try {
       setLoading(true);
-      const blob = await exportDrugsToExcel(getQueryFilters());
+      const exporter = {
+        combined: exportCombinedToExcel,
+        manual: exportDrugsToExcel,
+        eservices: exportEServicesToExcel,
+      }[source];
+      const blob = await exporter(getQueryFilters());
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `FDA_Drugs_Export_${activeTab}_${new Date().toISOString().split("T")[0]}.xlsx`;
+      link.download = `${source}_Export_${activeTab}_${new Date().toISOString().split("T")[0]}.xlsx`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -770,43 +855,63 @@ function FDAVerificationPortalPage({ darkMode }) {
       </div>
     );
   }
-  // View tabs config
+
+  const sourceTabs = ["combined", "manual", "eservices"];
+
+  const sourceCount = (key) =>
+    (!switching.table && source === key && activeTab === "all"
+      ? pagination.total
+      : undefined) ??
+    counts[key] ??
+    "...";
+
+  const statCount = (key, manualValue) => {
+    if (isCombined) return combinedStats[key] ?? "...";
+    if (isEservices) return esStats[key] ?? "...";
+    return manualValue;
+  };
+
   const viewTabs = [
     {
-      key: "all",
+      key: "combined",
+      icon: "🗂️",
+      label: "All",
+      count: sourceCount("combined"),
+      color: "#8BC34A",
+    },
+    {
+      key: "manual",
       icon: "📋",
-      label: "All Manual",
-      count: allCount ?? stats.totalProducts,
+      label: "Manual",
+      count: sourceCount("manual"),
       color: "#4CAF50",
     },
     {
       key: "eservices",
       icon: "🌐",
       label: "EServices",
-      count: eservicesCount ?? "...",
+      count: sourceCount("eservices"),
       color: "#2196F3",
     },
     {
       key: "duplicates",
       icon: "🔄",
       label: "Duplicate Records",
-      count: isEservices
-        ? (esStats.duplicates ?? "...")
-        : stats.duplicateProducts,
+      count: statCount("duplicates", stats.duplicateProducts),
       color: "#E91E63",
     },
     {
       key: "expired",
       icon: "⏰",
       label: "Expired",
-      count: isEservices ? (esStats.expired ?? "...") : stats.expiredProducts,
+      count: statCount("expired", stats.expiredProducts),
       color: "#FF9800",
     },
     {
       key: "canceled",
       icon: "🚫",
       label: "Canceled",
-      count: isEservices ? (esStats.canceled ?? "...") : stats.canceledProducts,
+      count: statCount("canceled", stats.canceledProducts),
       color: "#f44336",
     },
   ];
@@ -874,6 +979,39 @@ function FDAVerificationPortalPage({ darkMode }) {
         </div>
       )}
 
+      {isBlocked && (
+        <div
+          role="status"
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 20000,
+            background: "rgba(0,0,0,0.45)",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: "0.6rem",
+            cursor: "wait",
+            color: "#fff",
+            fontSize: "0.75rem",
+            fontWeight: 600,
+          }}
+        >
+          <div
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: "50%",
+              border: "3px solid rgba(255,255,255,0.25)",
+              borderTopColor: "#4CAF50",
+              animation: "spin 0.8s linear infinite",
+            }}
+          />
+          Loading data...
+        </div>
+      )}
+
       {/* Main content area */}
       <div
         style={{
@@ -932,7 +1070,7 @@ function FDAVerificationPortalPage({ darkMode }) {
           >
             <button
               onClick={handleExportToExcel}
-              disabled={loading || filteredData.length === 0 || isEservices}
+              disabled={loading || filteredData.length === 0}
               style={{
                 padding: "0.32rem 0.55rem",
                 background: "transparent",
@@ -956,7 +1094,7 @@ function FDAVerificationPortalPage({ darkMode }) {
               <span>Export Data</span>
             </button>
 
-            {!isEservices && (
+            {source === "manual" && (
               <>
                 <button
                   onClick={handleDownloadTemplate}
@@ -1139,24 +1277,19 @@ function FDAVerificationPortalPage({ darkMode }) {
               }}
             >
               {viewTabs.map((tab) => {
-                let isActive = activeTab === tab.key;
-                if (tab.key === "eservices") isActive = isEservices;
-                if (tab.key === "all")
-                  isActive = !isEservices && activeTab === "all";
+                const isSourceTab = sourceTabs.includes(tab.key);
+                const isActive = isSourceTab
+                  ? source === tab.key && activeTab === "all"
+                  : activeTab === tab.key;
                 return (
                   <Fragment key={tab.key}>
                     <button
                       className="fda-view-tab"
                       onClick={() => {
-                        if (tab.key === "eservices" && !isEservices) {
-                          setSource("eservices");
-                          setDrugsData([]);
-                        }
-                        if (tab.key === "all" && isEservices) {
-                          setSource("manual");
-                          setDrugsData([]);
-                        }
-                        setActiveTab(tab.key === "eservices" ? "all" : tab.key);
+                        if (isActive) return;
+                        blockForTable();
+                        if (isSourceTab) setSource(tab.key);
+                        setActiveTab(isSourceTab ? "all" : tab.key);
                       }}
                       style={{
                         padding: "0.28rem 0.5rem",
@@ -1220,7 +1353,7 @@ function FDAVerificationPortalPage({ darkMode }) {
                           type="button"
                           role="switch"
                           aria-checked={value}
-                          onClick={() => setValue((prev) => !prev)}
+                          onClick={() => handleToggle(setValue)}
                           style={{
                             padding: "0.3rem 0.5rem",
                             background: "transparent",
@@ -1847,11 +1980,12 @@ function FDAVerificationPortalPage({ darkMode }) {
                   margin: 0,
                 }}
               >
-                {isEservices && "EServices: "}
                 {activeTab === "all"
-                  ? isEservices
-                    ? "Drug Products"
-                    : "All Manual Application"
+                  ? {
+                      combined: "All Drug Products",
+                      manual: "All Manual Application",
+                      eservices: "EServices Drug Products",
+                    }[source]
                   : activeTab === "duplicates"
                     ? "Duplicate Registration Numbers"
                     : activeTab === "expired"
@@ -1860,11 +1994,7 @@ function FDAVerificationPortalPage({ darkMode }) {
               </h3>
               {(() => {
                 const tab = viewTabs.find(
-                  (t) =>
-                    t.key ===
-                    (isEservices && activeTab === "all"
-                      ? "eservices"
-                      : activeTab),
+                  (t) => t.key === (activeTab === "all" ? source : activeTab),
                 );
                 return tab ? (
                   <span
@@ -1882,6 +2012,22 @@ function FDAVerificationPortalPage({ darkMode }) {
                   </span>
                 ) : null;
               })()}
+              <button
+                type="button"
+                onClick={() => setAnalyticsOpen(true)}
+                style={{
+                  padding: "0.22rem 0.55rem",
+                  background: "transparent",
+                  border: `1px solid ${colors.inputBorder}`,
+                  borderRadius: "12px",
+                  color: colors.textPrimary,
+                  fontSize: "0.62rem",
+                  fontWeight: "700",
+                  cursor: "pointer",
+                }}
+              >
+                📈 Analytics
+              </button>
             </div>
 
             <div
@@ -1891,12 +2037,12 @@ function FDAVerificationPortalPage({ darkMode }) {
                 gap: "0.6rem",
               }}
             >
-              {isEservices && activeTab === "duplicates" && (
+              {(isEservices || isCombined) && activeTab === "duplicates" && (
                 <button
                   type="button"
                   role="switch"
                   aria-checked={ignoreFormat}
-                  onClick={() => setIgnoreFormat((prev) => !prev)}
+                  onClick={() => handleToggle(setIgnoreFormat)}
                   style={{
                     padding: "0.25rem 0.5rem",
                     background: "transparent",
@@ -1946,11 +2092,16 @@ function FDAVerificationPortalPage({ darkMode }) {
           <FDADataTable
             filteredData={filteredData}
             columns={
-              isEservices
-                ? [
+              source === "manual"
+                ? columns
+                : [
+                    ...(isCombined
+                      ? [{ key: "source", label: "Source", width: "110px" }]
+                      : []),
                     ...columns
-                      .filter((c) => c.key !== "reference_number")
+                      .filter((c) => isCombined || c.key !== "reference_number")
                       .map((c) => {
+                        if (isCombined) return c;
                         if (c.key === "uploaded_by")
                           return { ...c, label: "Published By" };
                         if (c.key === "date_uploaded")
@@ -1959,14 +2110,14 @@ function FDAVerificationPortalPage({ darkMode }) {
                       }),
                     { key: "prod_info", label: "Product Info", width: "250px" },
                   ]
-                : columns
             }
-            readOnly={isEservices}
+            readOnly={source !== "manual"}
             handleViewRow={(row) => setViewModal({ open: true, data: row })}
             colors={colors}
             currentPage={currentPage}
             pageSize={pageSize}
             loading={loading}
+            isBlocked={isBlocked}
             openDropdown={openDropdown}
             buttonRefs={buttonRefs}
             activeTab={activeTab}
@@ -1997,7 +2148,7 @@ function FDAVerificationPortalPage({ darkMode }) {
             colors={colors}
             loading={loading}
             handlePageChange={handlePageChange}
-            setPageSize={setPageSize}
+            setPageSize={handlePageSizeChange}
           />
         </div>
       </div>
@@ -2143,6 +2294,15 @@ function FDAVerificationPortalPage({ darkMode }) {
         </div>
       )}
       {/* Modals */}
+      <FDAAnalyticsModal
+        isOpen={analyticsOpen}
+        onClose={() => setAnalyticsOpen(false)}
+        source={source}
+        hideDuplicates={hideDuplicates}
+        hideCanceled={hideCanceled}
+        hideExpired={hideExpired}
+        darkMode={darkMode}
+      />
       <FDAAuditLogModal
         drug={historyDrug}
         onClose={() => setHistoryDrug(null)}
