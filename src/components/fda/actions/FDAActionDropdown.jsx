@@ -6,6 +6,7 @@ function FDAActionDropdown({
   isOpen,
   onClose,
   onViewDetails,
+  onViewHistory,
   onEdit,
   onCancel, // ✅ Changed from onDelete
   drugName,
@@ -50,7 +51,7 @@ function FDAActionDropdown({
 
         if (dropdown) {
           // Calculate if dropdown would go off-screen
-          const dropdownHeight = 150; // approximate height
+          const dropdownHeight = dropdown.offsetHeight;
           const spaceBelow = window.innerHeight - buttonRect.bottom;
 
           if (spaceBelow < dropdownHeight) {
@@ -128,6 +129,38 @@ function FDAActionDropdown({
       >
         <span>👁️</span>
         <span>View Details</span>
+      </button>
+
+      {/* Change History - Always available */}
+      <button
+        onClick={() => {
+          onClose();
+          onViewHistory();
+        }}
+        style={{
+          width: "100%",
+          padding: "0.75rem 1rem",
+          background: "transparent",
+          border: "none",
+          textAlign: "left",
+          cursor: "pointer",
+          color: colors.textPrimary,
+          fontSize: "0.85rem",
+          display: "flex",
+          alignItems: "center",
+          gap: "0.5rem",
+          whiteSpace: "nowrap",
+          transition: "background 0.2s",
+        }}
+        onMouseEnter={(e) => {
+          e.currentTarget.style.background = colors.tableRowHover;
+        }}
+        onMouseLeave={(e) => {
+          e.currentTarget.style.background = "transparent";
+        }}
+      >
+        <span>🕘</span>
+        <span>Change History</span>
       </button>
 
       {/* ✅ UPDATED: Only show Edit and Cancel/Restore for non-canceled records OR in canceled tab */}

@@ -45,51 +45,53 @@ export const uploadExcelFile = async (file, uploadedBy = null) => {
   }
 };
 
-export const getAllDrugs = async ({
-  page = 1,
-  page_size = 10,
-  search = '',
+const buildFilterParams = ({
+  search,
   include_canceled = false,
   expired_only = false,
   duplicates_only = false,
-  uploaded_today = false,
-  uploaded_yesterday = false,
-  uploaded_this_month = false,
-  uploaded_by = null,
-  sort_by = null,          // ✅ NEW
-  sort_order = 'desc',     // ✅ NEW
-  column_filters = null,   // ✅ NEW — { columnKey: "value", ... }
+  hide_duplicates = false,
+  hide_canceled = true,
+  hide_expired = false,
+  uploaded_by,
+  date_uploaded_from,
+  date_uploaded_to,
+  sort_by,
+  sort_order = 'desc',
+  column_filters,
 } = {}) => {
+  const params = {
+    include_canceled,
+    expired_only,
+    duplicates_only,
+    hide_duplicates,
+    hide_canceled,
+    hide_expired,
+  };
+
+  if (search) params.search = search;
+  if (uploaded_by) params.uploaded_by = uploaded_by;
+  if (date_uploaded_from) params.date_uploaded_from = date_uploaded_from;
+  if (date_uploaded_to) params.date_uploaded_to = date_uploaded_to;
+
+  if (sort_by) {
+    params.sort_by = sort_by;
+    params.sort_order = sort_order;
+  }
+
+  const cleaned = Object.fromEntries(
+    Object.entries(column_filters || {}).filter(([, v]) => v && v.trim() !== '')
+  );
+  if (Object.keys(cleaned).length > 0) {
+    params.column_filters = JSON.stringify(cleaned);
+  }
+
+  return params;
+};
+
+export const getAllDrugs = async ({ page = 1, page_size = 100, ...filters } = {}) => {
   try {
-    const params = {
-      page,
-      page_size,
-      include_canceled,
-      expired_only,
-      duplicates_only,
-      uploaded_today,
-      uploaded_yesterday,
-      uploaded_this_month,
-    };
-
-    if (search) params.search = search;
-    if (uploaded_by) params.uploaded_by = uploaded_by;
-
-    if (sort_by) {
-      params.sort_by = sort_by;
-      params.sort_order = sort_order;
-    }
-
-    if (column_filters && Object.keys(column_filters).length > 0) {
-      // strip empty values before sending
-      const cleaned = Object.fromEntries(
-        Object.entries(column_filters).filter(([, v]) => v && v.trim() !== "")
-      );
-      if (Object.keys(cleaned).length > 0) {
-        params.column_filters = JSON.stringify(cleaned);
-      }
-    }
-
+    const params = { page, page_size, ...buildFilterParams(filters) };
     const response = await API.get('/fda/drugs', { params });
     return response.data;
   } catch (error) {
@@ -229,18 +231,10 @@ export const getTableStructure = async (tableName) => {
  * @param {boolean} options.include_canceled - Include canceled records (changed from include_deleted)
  * @returns {Promise<Blob>} Excel file blob
  */
-export const exportDrugsToExcel = async ({ search = '', include_canceled = false } = {}) => {
+export const exportDrugsToExcel = async (filters = {}) => {
   try {
-    const params = {
-      include_canceled,
-    };
-
-    if (search) {
-      params.search = search;
-    }
-
     const response = await API.get('/fda/drugs/export', {
-      params,
+      params: buildFilterParams(filters),
       responseType: 'blob',
     });
     return response.data;
@@ -283,4 +277,25 @@ export const bulkCreateFromDtns = async (dtnList, uploadedBy = null) => {
     console.error('❌ Error bulk creating from DTNs:', error);
     throw error;
   }
+};
+
+export const getDrugAuditLogs = async (drugId) => {
+  const response = await API.get(`/fda/drugs/${drugId}/audit-logs`);
+  return response.data.data;
+};
+
+export const getEServicesDrugs = async ({
+  page = 1,
+  page_size = 100,
+  ignore_format = true,
+  ...filters
+} = {}) => {
+  const params = { page, page_size, ignore_format, ...buildFilterParams(filters) };
+  const response = await API.get("/fda/eservices/drugs", { params });
+  return response.data;
+};
+
+export const getEServicesStats = async (ignore_format = true) => {
+  const response = await API.get("/fda/eservices/stats", { params: { ignore_format } });
+  return response.data.data;
 };

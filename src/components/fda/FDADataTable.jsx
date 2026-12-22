@@ -36,6 +36,7 @@ function FDADataTable({
   handleViewDetails,
   handleEdit,
   handleCancelClick,
+  handleViewHistory,
   isExpired,
   duplicateRegNums,
   sortConfig = { key: null, direction: "asc" },
@@ -45,6 +46,8 @@ function FDADataTable({
   selectedIds = new Set(),
   onToggleRow = () => {},
   onToggleAll = () => {},
+  readOnly = false,
+  handleViewRow = () => {},
 }) {
   const isDuplicateRecord = (drug) => {
     return (
@@ -124,7 +127,12 @@ function FDADataTable({
                   filteredData.every((row) => selectedIds.has(row.id))
                 }
                 onChange={() => onToggleAll(filteredData.map((row) => row.id))}
-                style={{ cursor: "pointer", width: "13px", height: "13px" }}
+                style={{
+                  cursor: "pointer",
+                  width: "13px",
+                  height: "13px",
+                  display: readOnly ? "none" : "inline-block",
+                }}
               />
             </th>
 
@@ -294,7 +302,12 @@ function FDADataTable({
                     type="checkbox"
                     checked={selectedIds.has(row.id)}
                     onChange={() => onToggleRow(row.id)}
-                    style={{ cursor: "pointer", width: "13px", height: "13px" }}
+                    style={{
+                      cursor: "pointer",
+                      width: "13px",
+                      height: "13px",
+                      display: readOnly ? "none" : "inline-block",
+                    }}
                   />
                 </td>
 
@@ -392,8 +405,25 @@ function FDADataTable({
                     boxShadow: "-2px 0 5px rgba(0,0,0,0.05)",
                   }}
                 >
+                  {readOnly && (
+                    <button
+                      type="button"
+                      title="View details"
+                      onClick={() => handleViewRow(row)}
+                      style={{
+                        background: "transparent",
+                        border: "none",
+                        cursor: "pointer",
+                      }}
+                    >
+                      👁️
+                    </button>
+                  )}
                   <div
-                    style={{ position: "relative", display: "inline-block" }}
+                    style={{
+                      position: "relative",
+                      display: readOnly ? "none" : "inline-block",
+                    }}
                     onClick={(e) => e.stopPropagation()}
                   >
                     <button
@@ -419,6 +449,7 @@ function FDADataTable({
                       isOpen={openDropdown === row.id}
                       onClose={() => toggleDropdown(null)}
                       onViewDetails={() => handleViewDetails(row.id)}
+                      onViewHistory={() => handleViewHistory(row)}
                       onEdit={() => handleEdit(row.id)}
                       onCancel={() =>
                         handleCancelClick(

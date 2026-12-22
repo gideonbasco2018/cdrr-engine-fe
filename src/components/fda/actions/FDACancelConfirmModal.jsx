@@ -1,186 +1,183 @@
-// src/components/fda/FDACancelConfirmModal.jsx
+// src/components/fda/actions/FDACancelConfirmModal.jsx
 function FDACancelConfirmModal({
   isOpen,
   onClose,
   onConfirm,
   drugName,
-  isCanceled, // ✅ NEW: Flag to determine if drug is canceled (for restore)
+  isCanceled,
   darkMode,
   loading,
+  result,
 }) {
+  if (!isOpen) return null;
+
   const colors = darkMode
     ? {
-        cardBg: "#0f0f0f",
+        cardBg: "#1c1c1c",
+        cardBorder: "#383838",
         textPrimary: "#fff",
-        textSecondary: "#999",
-        inputBorder: "#2a2a2a",
-        tableBorder: "#1a1a1a",
+        textSecondary: "#aaa",
       }
     : {
         cardBg: "#ffffff",
+        cardBorder: "#e5e5e5",
         textPrimary: "#000",
         textSecondary: "#666",
-        inputBorder: "#e5e5e5",
-        tableBorder: "#e5e5e5",
       };
 
-  if (!isOpen) return null;
+  const actionText = isCanceled ? "Restore" : "Cancel";
+  const progressText = isCanceled ? "Restoring..." : "Canceling...";
+  const actionColor = isCanceled ? "#4CAF50" : "#f44336";
+  const busy = loading && !result;
 
-  // ✅ Dynamic content based on action type
-  const isRestoreAction = isCanceled;
-  const actionText = isRestoreAction ? "Restore" : "Cancel";
-  const actionIcon = isRestoreAction ? "♻️" : "🚫";
-  const actionColor = isRestoreAction ? "#4CAF50" : "#f44336";
-  const actionBgColor = isRestoreAction
-    ? "rgba(76, 175, 80, 0.1)"
-    : "rgba(244, 67, 54, 0.1)";
+  let icon = isCanceled ? "♻️" : "🚫";
+  let accent = actionColor;
+  let title = `${actionText} Drug Registration?`;
+
+  if (result) {
+    icon = result.success ? "✅" : "❌";
+    accent = result.success ? "#4CAF50" : "#f44336";
+    title = result.success
+      ? `${actionText} Successful`
+      : `${actionText} Failed`;
+  }
+
+  const buttonStyle = {
+    flex: 1,
+    padding: "0.65rem 1rem",
+    borderRadius: "8px",
+    fontSize: "0.8rem",
+    fontWeight: "600",
+    cursor: busy ? "not-allowed" : "pointer",
+    opacity: busy ? 0.6 : 1,
+  };
 
   return (
-    <>
+    <div
+      onClick={busy ? undefined : onClose}
+      style={{
+        position: "fixed",
+        inset: 0,
+        background: "rgba(0,0,0,0.55)",
+        zIndex: 10000,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: "1rem",
+      }}
+    >
       <div
-        style={{
-          position: "fixed",
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: "rgba(0, 0, 0, 0.5)",
-          zIndex: 9998,
-          animation: "fadeIn 0.3s ease",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-        onClick={onClose}
-      />
-
-      <div
-        style={{
-          position: "fixed",
-          top: "50%",
-          left: "50%",
-          transform: "translate(-50%, -50%)",
-          background: colors.cardBg,
-          borderRadius: "12px",
-          boxShadow: "0 20px 60px rgba(0,0,0,0.3)",
-          zIndex: 9999,
-          maxWidth: "500px",
-          width: "90%",
-          animation: "scaleIn 0.3s ease",
-        }}
         onClick={(e) => e.stopPropagation()}
+        style={{
+          background: colors.cardBg,
+          border: `1px solid ${colors.cardBorder}`,
+          borderRadius: "14px",
+          padding: "1.75rem",
+          maxWidth: "400px",
+          width: "100%",
+          textAlign: "center",
+          boxShadow: "0 20px 60px rgba(0,0,0,0.35)",
+        }}
       >
-        <div style={{ padding: "2rem" }}>
-          <div
-            style={{
-              width: "60px",
-              height: "60px",
-              borderRadius: "50%",
-              background: actionBgColor,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              margin: "0 auto 1.5rem",
-            }}
-          >
-            <span style={{ fontSize: "2rem" }}>{actionIcon}</span>
-          </div>
+        <div
+          style={{
+            width: "52px",
+            height: "52px",
+            borderRadius: "50%",
+            background: `${accent}1f`,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            fontSize: "1.6rem",
+            margin: "0 auto 1rem",
+          }}
+        >
+          {icon}
+        </div>
 
-          <h2
-            style={{
-              fontSize: "1.5rem",
-              fontWeight: "600",
-              color: colors.textPrimary,
-              textAlign: "center",
-              marginBottom: "0.5rem",
-            }}
-          >
-            {actionText} Drug Registration?
-          </h2>
+        <h3
+          style={{
+            margin: "0 0 0.6rem",
+            fontSize: "1.05rem",
+            fontWeight: "700",
+            color: colors.textPrimary,
+          }}
+        >
+          {title}
+        </h3>
 
-          <p
-            style={{
-              fontSize: "0.95rem",
-              color: colors.textSecondary,
-              textAlign: "center",
-              marginBottom: "2rem",
-            }}
-          >
-            {isRestoreAction ? (
-              <>
-                Are you sure you want to restore <strong>"{drugName}"</strong>?
-                This will make the drug registration active again.
-              </>
-            ) : (
-              <>
-                Are you sure you want to cancel <strong>"{drugName}"</strong>?
-                This will mark the drug registration as canceled and hide it
-                from active listings.
-              </>
-            )}
-          </p>
+        <p
+          style={{
+            margin: "0 0 1.4rem",
+            fontSize: "0.8rem",
+            lineHeight: 1.5,
+            color: colors.textSecondary,
+            wordBreak: "break-word",
+          }}
+        >
+          {result ? (
+            result.message
+          ) : (
+            <>
+              Are you sure you want to {actionText.toLowerCase()}{" "}
+              <strong style={{ color: colors.textPrimary }}>
+                "{drugName}"
+              </strong>
+              ?{" "}
+              {isCanceled
+                ? "This will make the drug registration active again."
+                : "This will mark the drug registration as canceled."}
+            </>
+          )}
+        </p>
 
-          <div style={{ display: "flex", gap: "1rem" }}>
+        <div style={{ display: "flex", gap: "0.6rem" }}>
+          {result ? (
             <button
+              type="button"
               onClick={onClose}
-              disabled={loading}
               style={{
-                flex: 1,
-                padding: "0.75rem",
-                background: "transparent",
-                border: `1px solid ${colors.inputBorder}`,
-                borderRadius: "8px",
-                color: colors.textPrimary,
-                fontSize: "0.9rem",
-                fontWeight: "600",
-                cursor: loading ? "not-allowed" : "pointer",
-                opacity: loading ? 0.5 : 1,
-                transition: "all 0.3s ease",
-              }}
-            >
-              Cancel
-            </button>
-
-            <button
-              onClick={onConfirm}
-              disabled={loading}
-              style={{
-                flex: 1,
-                padding: "0.75rem",
-                background: loading ? "#999" : actionColor,
+                ...buttonStyle,
+                background: accent,
                 border: "none",
-                borderRadius: "8px",
                 color: "#fff",
-                fontSize: "0.9rem",
-                fontWeight: "600",
-                cursor: loading ? "not-allowed" : "pointer",
-                transition: "all 0.3s ease",
-                boxShadow: loading ? "none" : `0 4px 12px ${actionColor}40`,
               }}
             >
-              {loading ? `${actionText}ing...` : `${actionText} Registration`}
+              OK
             </button>
-          </div>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={busy}
+                style={{
+                  ...buttonStyle,
+                  background: "transparent",
+                  border: `1px solid ${colors.cardBorder}`,
+                  color: colors.textPrimary,
+                }}
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={onConfirm}
+                disabled={busy}
+                style={{
+                  ...buttonStyle,
+                  background: actionColor,
+                  border: "none",
+                  color: "#fff",
+                }}
+              >
+                {busy ? progressText : actionText}
+              </button>
+            </>
+          )}
         </div>
       </div>
-
-      <style>{`
-        @keyframes fadeIn {
-          from { opacity: 0; }
-          to { opacity: 1; }
-        }
-        @keyframes scaleIn {
-          from {
-            opacity: 0;
-            transform: translate(-50%, -50%) scale(0.9);
-          }
-          to {
-            opacity: 1;
-            transform: translate(-50%, -50%) scale(1);
-          }
-        }
-      `}</style>
-    </>
+    </div>
   );
 }
 
