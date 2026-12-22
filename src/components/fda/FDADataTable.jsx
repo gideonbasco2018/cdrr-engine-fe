@@ -48,6 +48,7 @@ function FDADataTable({
   onToggleAll = () => {},
   readOnly = false,
   handleViewRow = () => {},
+  isBlocked = false,
 }) {
   const isDuplicateRecord = (drug) => {
     return (
@@ -58,6 +59,9 @@ function FDADataTable({
   };
 
   if (filteredData.length === 0) {
+    // The page overlay already shows a spinner
+    if (isBlocked) return <div style={{ height: 160 }} />;
+
     return (
       <div
         style={{
