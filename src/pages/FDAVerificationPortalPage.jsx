@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { Fragment, useState, useEffect, useRef } from "react";
 import {
   downloadTemplate,
   uploadExcelFile,
@@ -10,7 +10,11 @@ import {
   exportDrugsToExcel,
 } from "../api/fdaverifportal";
 
-import { getDashboardStats } from "../api/fdaverifportal";
+import {
+  getDashboardStats,
+  getEServicesDrugs,
+  getEServicesStats,
+} from "../api/fdaverifportal";
 
 // Import auth API
 import { getCurrentUser as fetchCurrentUser } from "../api/auth";
@@ -21,18 +25,43 @@ import FDAEditModal from "../components/fda/actions/FDAEditModal";
 import FDACancelConfirmModal from "../components/fda/actions/FDACancelConfirmModal";
 import FDADataTable from "../components/fda/FDADataTable";
 import FDATablePagination from "../components/fda/FDATablePagination";
+import FDAAuditLogModal from "../components/fda/actions/FDAAuditLogModal";
 
 // Import filter utilities
-import {
-  applyFilters,
-  calculateStats,
-  isExpired,
-} from "../utils/FDAFilterHelpers";
+import { calculateStats, isExpired } from "../utils/FDAFilterHelpers";
 
 function FDAVerificationPortalPage({ darkMode }) {
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(100);
+  const [hideDuplicates, setHideDuplicates] = useState(true);
+  const [hideCanceled, setHideCanceled] = useState(true);
+  const [hideExpired, setHideExpired] = useState(true);
+  const [allCount, setAllCount] = useState(null);
+  const [eservicesCount, setEservicesCount] = useState(null);
+
+  const [source, setSource] = useState("manual");
+  const [esStats, setEsStats] = useState({});
+  const isEservices = source === "eservices";
+
+  const [ignoreFormat, setIgnoreFormat] = useState(true);
+
+  useEffect(() => {
+    getEServicesStats(ignoreFormat)
+      .then(setEsStats)
+      .catch((err) => console.error("Failed to load eServices stats:", err));
+  }, [ignoreFormat]);
+
+  useEffect(() => {
+    getEServicesDrugs({
+      page_size: 1,
+      hide_duplicates: true,
+      hide_canceled: true,
+      hide_expired: true,
+    })
+      .then((res) => setEservicesCount(res.pagination?.total ?? 0))
+      .catch((err) => console.error("Failed to count eServices records:", err));
+  }, []);
   const [drugsData, setDrugsData] = useState([]);
   const [pagination, setPagination] = useState({});
   const [loading, setLoading] = useState(false);
@@ -49,6 +78,7 @@ function FDAVerificationPortalPage({ darkMode }) {
     uploadedThisMonth: 0,
     duplicateProducts: 0,
   });
+  const [historyDrug, setHistoryDrug] = useState(null);
   const [openDropdown, setOpenDropdown] = useState(null);
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [bulkConfirmModal, setBulkConfirmModal] = useState({ open: false });
@@ -72,6 +102,20 @@ function FDAVerificationPortalPage({ darkMode }) {
     drugName: "",
     isCanceled: false,
   });
+
+  const [cancelResult, setCancelResult] = useState(null);
+
+  const closeCancelModal = () => {
+    setCancelResult(null);
+    setCancelModal({
+      open: false,
+      drugId: null,
+      drugName: "",
+      isCanceled: false,
+    });
+  };
+
+  const [editResult, setEditResult] = useState(null);
 
   // Filter states
   const [filters, setFilters] = useState({
@@ -129,24 +173,36 @@ function FDAVerificationPortalPage({ darkMode }) {
 
   useEffect(() => {
     setSelectedIds(new Set());
-  }, [activeTab, currentPage, pageSize, searchTerm, columnFilters, sortConfig]);
+  }, [
+    source,
+    activeTab,
+    currentPage,
+    pageSize,
+    searchTerm,
+    columnFilters,
+    sortConfig,
+    hideDuplicates,
+    filters,
+    hideCanceled,
+    hideExpired,
+  ]);
 
   // Color scheme
   const colors = darkMode
     ? {
         pageBg: "#0a0a0a",
-        cardBg: "#0f0f0f",
-        cardBorder: "#1a1a1a",
+        cardBg: "#181818",
+        cardBorder: "#2a2a2a",
         textPrimary: "#fff",
-        textSecondary: "#999",
-        textTertiary: "#666",
-        inputBg: "#1a1a1a",
-        inputBorder: "#2a2a2a",
-        tableBg: "#0f0f0f",
-        tableRowEven: "#0a0a0a",
-        tableRowOdd: "#0f0f0f",
-        tableRowHover: "#151515",
-        tableBorder: "#1a1a1a",
+        textSecondary: "#aaa",
+        textTertiary: "#888",
+        inputBg: "#222222",
+        inputBorder: "#333333",
+        tableBg: "#202020",
+        tableRowEven: "#181818",
+        tableRowOdd: "#1c1c1c",
+        tableRowHover: "#262626",
+        tableBorder: "#2c2c2c",
         tableText: "#ccc",
         tabActive: "#4CAF50",
         sidebarBg: "#0d0d0d",
@@ -220,39 +276,6 @@ function FDAVerificationPortalPage({ darkMode }) {
     ),
   ];
 
-  const isToday = (dateString) => {
-    if (!dateString) return false;
-    const date = new Date(dateString);
-    const today = new Date();
-    return (
-      date.getDate() === today.getDate() &&
-      date.getMonth() === today.getMonth() &&
-      date.getFullYear() === today.getFullYear()
-    );
-  };
-
-  const isYesterday = (dateString) => {
-    if (!dateString) return false;
-    const date = new Date(dateString);
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    return (
-      date.getDate() === yesterday.getDate() &&
-      date.getMonth() === yesterday.getMonth() &&
-      date.getFullYear() === yesterday.getFullYear()
-    );
-  };
-
-  const isThisMonth = (dateString) => {
-    if (!dateString) return false;
-    const date = new Date(dateString);
-    const today = new Date();
-    return (
-      date.getMonth() === today.getMonth() &&
-      date.getFullYear() === today.getFullYear()
-    );
-  };
-
   const findDuplicateRegistrationNumbers = (data) => {
     const registrationGroups = {};
     data.forEach((drug) => {
@@ -270,52 +293,47 @@ function FDAVerificationPortalPage({ darkMode }) {
     });
   };
 
-  const getFilteredData = () => {
-    if (!currentUser) return [];
-
-    // ✅ Backend na ang bahala sa filtering ng mga tabs na ito
-    if (
-      activeTab === "duplicates" ||
-      activeTab === "expired" ||
-      activeTab === "canceled" ||
-      activeTab === "today" ||
-      activeTab === "yesterday" ||
-      activeTab === "thismonth"
-    ) {
-      return drugsData; // direkta na ireturn, wag nang i-filter pa
-    }
-
-    // "all" tab lang ang may client-side filter (uploadedBy, date range)
-    let filtered = applyFilters(drugsData, filters, activeTab);
-    return filtered;
-  };
+  const getQueryFilters = () => ({
+    search: searchTerm,
+    include_canceled: activeTab === "canceled",
+    expired_only: activeTab === "expired",
+    duplicates_only: activeTab === "duplicates",
+    hide_duplicates: ["all", "eservices"].includes(activeTab) && hideDuplicates,
+    hide_canceled: !["all", "eservices"].includes(activeTab) || hideCanceled,
+    hide_expired: ["all", "eservices"].includes(activeTab) && hideExpired,
+    uploaded_by: filters.uploadedBy || null,
+    date_uploaded_from: filters.dateUploadFrom || null,
+    date_uploaded_to: filters.dateUploadTo || null,
+    sort_by: sortConfig.key,
+    sort_order: sortConfig.direction,
+    column_filters: columnFilters,
+    ignore_format: ignoreFormat,
+  });
 
   const fetchDrugs = async () => {
     if (!currentUser) return;
     setLoading(true);
     setError(null);
     try {
-      const response = await getAllDrugs({
+      const fetcher = isEservices ? getEServicesDrugs : getAllDrugs;
+      const response = await fetcher({
         page: currentPage,
         page_size: pageSize,
-        search: searchTerm,
-        include_canceled: activeTab === "canceled",
-        expired_only: activeTab === "expired",
-        duplicates_only: activeTab === "duplicates",
-        uploaded_today: activeTab === "today",
-        uploaded_yesterday: activeTab === "yesterday",
-        uploaded_this_month: activeTab === "thismonth",
-        uploaded_by: filters.uploadedBy || null,
-        sort_by: sortConfig.key, // ✅ NEW
-        sort_order: sortConfig.direction, // ✅ NEW
-        column_filters: columnFilters, // ✅ NEW
+        ...getQueryFilters(),
       });
       setDrugsData(response.data || []);
       setPagination(response.pagination || {});
+      if (isEservices && activeTab === "all") {
+        setEservicesCount(response.pagination?.total ?? null);
+      }
+      if (!isEservices && activeTab === "all") {
+        setAllCount(response.pagination?.total ?? null);
+      }
     } catch (err) {
       console.error("Error fetching drugs:", err);
       setError(err.response?.data?.detail || "Failed to fetch drug data");
       setDrugsData([]);
+      setPagination({});
     } finally {
       setLoading(false);
     }
@@ -327,7 +345,16 @@ function FDAVerificationPortalPage({ darkMode }) {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [activeTab]);
+  }, [
+    source,
+    ignoreFormat,
+    activeTab,
+    hideDuplicates,
+    hideCanceled,
+    hideExpired,
+    searchTerm,
+    filters,
+  ]);
 
   useEffect(() => {
     if (!currentUser) return;
@@ -339,12 +366,18 @@ function FDAVerificationPortalPage({ darkMode }) {
     currentPage,
     pageSize,
     searchTerm,
+    source,
+    ignoreFormat,
     activeTab,
     currentUser,
-    filters.uploadedBy,
+    filters,
     sortConfig,
     columnFilters,
+    hideDuplicates,
+    hideCanceled,
+    hideExpired,
   ]);
+
   const handleViewDetails = async (drugId) => {
     try {
       setLoading(true);
@@ -394,13 +427,16 @@ function FDAVerificationPortalPage({ darkMode }) {
         issuance_date: formData.issuance_date,
         expiry_date: formData.expiry_date,
       });
-      alert("✅ Drug updated successfully!");
-      setEditModal({ open: false, data: null });
+      setEditResult({
+        success: true,
+        message: "Drug registration updated successfully.",
+      });
       await fetchDrugs();
     } catch (err) {
-      alert(
-        `❌ Failed to update: ${err.response?.data?.detail || err.message}`,
-      );
+      setEditResult({
+        success: false,
+        message: err.response?.data?.detail || err.message,
+      });
     } finally {
       setLoading(false);
     }
@@ -411,40 +447,29 @@ function FDAVerificationPortalPage({ darkMode }) {
   };
 
   const handleCancelConfirm = async () => {
+    const { drugId, isCanceled } = cancelModal;
+    setLoading(true);
     try {
-      setLoading(true);
-      if (cancelModal.isCanceled) {
-        await restoreDrug(cancelModal.drugId);
-        alert("✅ Drug registration restored successfully!");
+      if (isCanceled) {
+        await restoreDrug(drugId);
       } else {
-        await cancelDrug(cancelModal.drugId, currentUser.username);
-        alert("✅ Drug registration canceled successfully!");
+        await cancelDrug(drugId, currentUser.username);
       }
-      setCancelModal({
-        open: false,
-        drugId: null,
-        drugName: "",
-        isCanceled: false,
-      });
-      await fetchDrugs();
-      const dashboardData = await getDashboardStats(currentUser.username);
-      setStats({
-        totalProducts: dashboardData.total_manual_application_released || 0,
-        activeProducts: dashboardData.active_products || 0,
-        expiredProducts: dashboardData.expired_products || 0,
-        uploadedToday: dashboardData.uploads_today || 0,
-        uploadedYesterday: dashboardData.uploads_yesterday || 0,
-        uploadedThisMonth: dashboardData.uploads_this_month || 0,
-        duplicateProducts: dashboardData.duplicate_records || 0,
-        canceledProducts: dashboardData.cancelled_records || 0,
-      });
     } catch (err) {
-      alert(
-        `❌ Failed to ${cancelModal.isCanceled ? "restore" : "cancel"}: ${err.response?.data?.detail || err.message}`,
-      );
-    } finally {
+      setCancelResult({
+        success: false,
+        message: err.response?.data?.detail || err.message,
+      });
       setLoading(false);
+      return;
     }
+
+    setCancelResult({
+      success: true,
+      message: `Drug registration ${isCanceled ? "restored" : "canceled"} successfully.`,
+    });
+    await fetchDrugs();
+    await refreshStatsOnly();
   };
 
   const handleDownloadTemplate = async () => {
@@ -523,10 +548,7 @@ function FDAVerificationPortalPage({ darkMode }) {
   const handleExportToExcel = async () => {
     try {
       setLoading(true);
-      const blob = await exportDrugsToExcel({
-        search: searchTerm,
-        include_canceled: activeTab === "canceled",
-      });
+      const blob = await exportDrugsToExcel(getQueryFilters());
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
@@ -677,7 +699,7 @@ function FDAVerificationPortalPage({ darkMode }) {
   const hasActiveColumnFilters = Object.values(columnFilters).some(
     (v) => v && v.trim() !== "",
   );
-  const filteredData = getFilteredData();
+  const filteredData = drugsData;
   const duplicateRegNums =
     activeTab === "duplicates"
       ? drugsData.map((d) => d.registration_number?.trim()).filter(Boolean)
@@ -748,55 +770,43 @@ function FDAVerificationPortalPage({ darkMode }) {
       </div>
     );
   }
-  // ── View tabs config (dating sidebar tabs, horizontal na ngayon) ─────
+  // View tabs config
   const viewTabs = [
     {
       key: "all",
       icon: "📋",
       label: "All Manual",
-      count: stats.totalProducts - stats.canceledProducts,
+      count: allCount ?? stats.totalProducts,
       color: "#4CAF50",
+    },
+    {
+      key: "eservices",
+      icon: "🌐",
+      label: "EServices",
+      count: eservicesCount ?? "...",
+      color: "#2196F3",
     },
     {
       key: "duplicates",
       icon: "🔄",
       label: "Duplicate Records",
-      count: stats.duplicateProducts,
+      count: isEservices
+        ? (esStats.duplicates ?? "...")
+        : stats.duplicateProducts,
       color: "#E91E63",
-    },
-    {
-      key: "today",
-      icon: "📅",
-      label: "Today",
-      count: stats.uploadedToday,
-      color: "#2196F3",
-    },
-    {
-      key: "yesterday",
-      icon: "📆",
-      label: "Yesterday",
-      count: stats.uploadedYesterday,
-      color: "#9C27B0",
-    },
-    {
-      key: "thismonth",
-      icon: "📊",
-      label: "This Month",
-      count: stats.uploadedThisMonth,
-      color: "#00BCD4",
     },
     {
       key: "expired",
       icon: "⏰",
       label: "Expired",
-      count: stats.expiredProducts,
+      count: isEservices ? (esStats.expired ?? "...") : stats.expiredProducts,
       color: "#FF9800",
     },
     {
       key: "canceled",
       icon: "🚫",
       label: "Canceled",
-      count: stats.canceledProducts,
+      count: isEservices ? (esStats.canceled ?? "...") : stats.canceledProducts,
       color: "#f44336",
     },
   ];
@@ -864,9 +874,7 @@ function FDAVerificationPortalPage({ darkMode }) {
         </div>
       )}
 
-      {/* ════════════════════════════════════════════
-          MAIN CONTENT AREA (walang sidebar na)
-      ════════════════════════════════════════════ */}
+      {/* Main content area */}
       <div
         style={{
           flex: 1,
@@ -924,7 +932,7 @@ function FDAVerificationPortalPage({ darkMode }) {
           >
             <button
               onClick={handleExportToExcel}
-              disabled={loading || filteredData.length === 0}
+              disabled={loading || filteredData.length === 0 || isEservices}
               style={{
                 padding: "0.32rem 0.55rem",
                 background: "transparent",
@@ -948,58 +956,62 @@ function FDAVerificationPortalPage({ darkMode }) {
               <span>Export Data</span>
             </button>
 
-            <button
-              onClick={handleDownloadTemplate}
-              disabled={loading}
-              style={{
-                padding: "0.32rem 0.55rem",
-                background: "transparent",
-                border: `2px solid ${colors.cardBorder}`,
-                borderRadius: "7px",
-                color: colors.textPrimary,
-                fontSize: "0.6rem",
-                fontWeight: "500",
-                cursor: loading ? "not-allowed" : "pointer",
-                display: "flex",
-                alignItems: "center",
-                gap: "0.3rem",
-                whiteSpace: "nowrap",
-                opacity: loading ? 0.5 : 1,
-              }}
-            >
-              <span>📥</span>
-              <span>Download Template</span>
-            </button>
+            {!isEservices && (
+              <>
+                <button
+                  onClick={handleDownloadTemplate}
+                  disabled={loading}
+                  style={{
+                    padding: "0.32rem 0.55rem",
+                    background: "transparent",
+                    border: `2px solid ${colors.cardBorder}`,
+                    borderRadius: "7px",
+                    color: colors.textPrimary,
+                    fontSize: "0.6rem",
+                    fontWeight: "500",
+                    cursor: loading ? "not-allowed" : "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "0.3rem",
+                    whiteSpace: "nowrap",
+                    opacity: loading ? 0.5 : 1,
+                  }}
+                >
+                  <span>📥</span>
+                  <span>Download Template</span>
+                </button>
 
-            <label
-              style={{
-                padding: "0.32rem 0.55rem",
-                background: loading
-                  ? "#999"
-                  : "linear-gradient(135deg, #4CAF50 0%, #45a049 100%)",
-                border: "none",
-                borderRadius: "7px",
-                color: "#fff",
-                fontSize: "0.6rem",
-                fontWeight: "500",
-                cursor: loading ? "not-allowed" : "pointer",
-                display: "flex",
-                alignItems: "center",
-                gap: "0.3rem",
-                whiteSpace: "nowrap",
-                boxShadow: "0 4px 12px rgba(76, 175, 80, 0.3)",
-              }}
-            >
-              <span>📤</span>
-              <span>Upload New Data</span>
-              <input
-                type="file"
-                accept=".xlsx,.xls"
-                onChange={handleFileUpload}
-                disabled={loading}
-                style={{ display: "none" }}
-              />
-            </label>
+                <label
+                  style={{
+                    padding: "0.32rem 0.55rem",
+                    background: loading
+                      ? "#999"
+                      : "linear-gradient(135deg, #4CAF50 0%, #45a049 100%)",
+                    border: "none",
+                    borderRadius: "7px",
+                    color: "#fff",
+                    fontSize: "0.6rem",
+                    fontWeight: "500",
+                    cursor: loading ? "not-allowed" : "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "0.3rem",
+                    whiteSpace: "nowrap",
+                    boxShadow: "0 4px 12px rgba(76, 175, 80, 0.3)",
+                  }}
+                >
+                  <span>📤</span>
+                  <span>Upload New Data</span>
+                  <input
+                    type="file"
+                    accept=".xlsx,.xls"
+                    onChange={handleFileUpload}
+                    disabled={loading}
+                    style={{ display: "none" }}
+                  />
+                </label>
+              </>
+            )}
           </div>
         </div>
 
@@ -1034,10 +1046,7 @@ function FDAVerificationPortalPage({ darkMode }) {
           </div>
         )}
 
-        {/* ════════════════════════════════════════════
-            NEW — Search + Advanced Filters bar
-            (kapalit ng dating sidebar + stats cards)
-        ════════════════════════════════════════════ */}
+        {/* Search and advanced filters bar */}
         <div
           style={{
             background: colors.cardBg,
@@ -1120,7 +1129,7 @@ function FDAVerificationPortalPage({ darkMode }) {
               )}
             </div>
 
-            {/* View tabs — nasa gitna ng Search at Advanced Filters */}
+            {/* View tabs */}
             <div
               style={{
                 display: "flex",
@@ -1130,46 +1139,131 @@ function FDAVerificationPortalPage({ darkMode }) {
               }}
             >
               {viewTabs.map((tab) => {
-                const isActive = activeTab === tab.key;
+                let isActive = activeTab === tab.key;
+                if (tab.key === "eservices") isActive = isEservices;
+                if (tab.key === "all")
+                  isActive = !isEservices && activeTab === "all";
                 return (
-                  <button
-                    key={tab.key}
-                    className="fda-view-tab"
-                    onClick={() => setActiveTab(tab.key)}
-                    style={{
-                      padding: "0.28rem 0.5rem",
-                      background: isActive ? `${tab.color}18` : colors.cardBg,
-                      border: `1px solid ${isActive ? tab.color + "60" : colors.cardBorder}`,
-                      borderRadius: "16px",
-                      color: isActive ? tab.color : colors.textSecondary,
-                      fontSize: "0.6rem",
-                      fontWeight: isActive ? "700" : "500",
-                      cursor: "pointer",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "0.3rem",
-                      whiteSpace: "nowrap",
-                      boxShadow: isActive ? `0 1px 4px ${tab.color}30` : "none",
-                      transition: "all 0.15s ease",
-                    }}
-                  >
-                    <span style={{ fontSize: "0.68rem" }}>{tab.icon}</span>
-                    <span>{tab.label}</span>
-                    <span
+                  <Fragment key={tab.key}>
+                    <button
+                      className="fda-view-tab"
+                      onClick={() => {
+                        if (tab.key === "eservices" && !isEservices) {
+                          setSource("eservices");
+                          setDrugsData([]);
+                        }
+                        if (tab.key === "all" && isEservices) {
+                          setSource("manual");
+                          setDrugsData([]);
+                        }
+                        setActiveTab(tab.key === "eservices" ? "all" : tab.key);
+                      }}
                       style={{
-                        fontSize: "0.58rem",
-                        fontWeight: "700",
-                        padding: "0.1rem 0.28rem",
-                        borderRadius: "9px",
-                        background: isActive ? tab.color : colors.inputBg,
-                        color: isActive ? "#fff" : colors.textTertiary,
-                        minWidth: "16px",
-                        textAlign: "center",
+                        padding: "0.28rem 0.5rem",
+                        background: isActive ? `${tab.color}18` : colors.cardBg,
+                        border: `1px solid ${isActive ? tab.color + "60" : colors.cardBorder}`,
+                        borderRadius: "16px",
+                        color: isActive ? tab.color : colors.textSecondary,
+                        fontSize: "0.6rem",
+                        fontWeight: isActive ? "700" : "500",
+                        cursor: "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "0.3rem",
+                        whiteSpace: "nowrap",
+                        boxShadow: isActive
+                          ? `0 1px 4px ${tab.color}30`
+                          : "none",
+                        transition: "all 0.15s ease",
                       }}
                     >
-                      {tab.count}
-                    </span>
-                  </button>
+                      <span style={{ fontSize: "0.68rem" }}>{tab.icon}</span>
+                      <span>{tab.label}</span>
+                      <span
+                        style={{
+                          fontSize: "0.58rem",
+                          fontWeight: "700",
+                          padding: "0.1rem 0.28rem",
+                          borderRadius: "9px",
+                          background: isActive ? tab.color : colors.inputBg,
+                          color: isActive ? "#fff" : colors.textTertiary,
+                          minWidth: "16px",
+                          textAlign: "center",
+                        }}
+                      >
+                        {tab.count}
+                      </span>
+                    </button>
+
+                    {/* Toggles sit right after the All Manual tab */}
+                    {tab.key === "eservices" &&
+                      ["all", "eservices"].includes(activeTab) &&
+                      [
+                        {
+                          label: "Hide Duplicates",
+                          value: hideDuplicates,
+                          setValue: setHideDuplicates,
+                        },
+                        {
+                          label: "Hide Canceled",
+                          value: hideCanceled,
+                          setValue: setHideCanceled,
+                        },
+                        {
+                          label: "Hide Expired",
+                          value: hideExpired,
+                          setValue: setHideExpired,
+                        },
+                      ].map(({ label, value, setValue }) => (
+                        <button
+                          key={label}
+                          type="button"
+                          role="switch"
+                          aria-checked={value}
+                          onClick={() => setValue((prev) => !prev)}
+                          style={{
+                            padding: "0.3rem 0.5rem",
+                            background: "transparent",
+                            border: `1px solid ${value ? "#4CAF5060" : colors.inputBorder}`,
+                            borderRadius: "7px",
+                            color: value ? "#4CAF50" : colors.textSecondary,
+                            fontSize: "0.68rem",
+                            fontWeight: "600",
+                            cursor: "pointer",
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "0.4rem",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          <span
+                            style={{
+                              width: 24,
+                              height: 13,
+                              borderRadius: 13,
+                              background: value
+                                ? "#4CAF50"
+                                : colors.textTertiary,
+                              position: "relative",
+                            }}
+                          >
+                            <span
+                              style={{
+                                position: "absolute",
+                                top: 2,
+                                left: value ? 13 : 2,
+                                width: 9,
+                                height: 9,
+                                borderRadius: "50%",
+                                background: "#fff",
+                                transition: "left 0.2s",
+                              }}
+                            />
+                          </span>
+                          {label}
+                        </button>
+                      ))}
+                  </Fragment>
                 );
               })}
             </div>
@@ -1753,22 +1847,25 @@ function FDAVerificationPortalPage({ darkMode }) {
                   margin: 0,
                 }}
               >
+                {isEservices && "EServices: "}
                 {activeTab === "all"
-                  ? "All Manual Application"
+                  ? isEservices
+                    ? "Drug Products"
+                    : "All Manual Application"
                   : activeTab === "duplicates"
                     ? "Duplicate Registration Numbers"
-                    : activeTab === "today"
-                      ? "My Products Uploaded Today"
-                      : activeTab === "yesterday"
-                        ? "My Products Uploaded Yesterday"
-                        : activeTab === "thismonth"
-                          ? "My Products Uploaded This Month"
-                          : activeTab === "expired"
-                            ? "All Expired Products"
-                            : "All Canceled Products"}
+                    : activeTab === "expired"
+                      ? "All Expired Products"
+                      : "All Canceled Products"}
               </h3>
               {(() => {
-                const tab = viewTabs.find((t) => t.key === activeTab);
+                const tab = viewTabs.find(
+                  (t) =>
+                    t.key ===
+                    (isEservices && activeTab === "all"
+                      ? "eservices"
+                      : activeTab),
+                );
                 return tab ? (
                   <span
                     style={{
@@ -1794,6 +1891,26 @@ function FDAVerificationPortalPage({ darkMode }) {
                 gap: "0.6rem",
               }}
             >
+              {isEservices && activeTab === "duplicates" && (
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={ignoreFormat}
+                  onClick={() => setIgnoreFormat((prev) => !prev)}
+                  style={{
+                    padding: "0.25rem 0.5rem",
+                    background: "transparent",
+                    border: `1px solid ${ignoreFormat ? "#4CAF5060" : colors.inputBorder}`,
+                    borderRadius: "7px",
+                    color: ignoreFormat ? "#4CAF50" : colors.textSecondary,
+                    fontSize: "0.65rem",
+                    fontWeight: "600",
+                    cursor: "pointer",
+                  }}
+                >
+                  Ignore Spaces/Dashes: {ignoreFormat ? "ON" : "OFF"}
+                </button>
+              )}
               {selectedIds.size > 0 && (
                 <button
                   onClick={handleBulkAction}
@@ -1828,7 +1945,24 @@ function FDAVerificationPortalPage({ darkMode }) {
           </div>
           <FDADataTable
             filteredData={filteredData}
-            columns={columns}
+            columns={
+              isEservices
+                ? [
+                    ...columns
+                      .filter((c) => c.key !== "reference_number")
+                      .map((c) => {
+                        if (c.key === "uploaded_by")
+                          return { ...c, label: "Published By" };
+                        if (c.key === "date_uploaded")
+                          return { ...c, label: "Published Date" };
+                        return c;
+                      }),
+                    { key: "prod_info", label: "Product Info", width: "250px" },
+                  ]
+                : columns
+            }
+            readOnly={isEservices}
+            handleViewRow={(row) => setViewModal({ open: true, data: row })}
             colors={colors}
             currentPage={currentPage}
             pageSize={pageSize}
@@ -1843,6 +1977,7 @@ function FDAVerificationPortalPage({ darkMode }) {
             handleViewDetails={handleViewDetails}
             handleEdit={handleEdit}
             handleCancelClick={handleCancelClick}
+            handleViewHistory={setHistoryDrug}
             isExpired={isExpired}
             duplicateRegNums={duplicateRegNums}
             sortConfig={sortConfig}
@@ -2007,8 +2142,12 @@ function FDAVerificationPortalPage({ darkMode }) {
           </div>
         </div>
       )}
-
       {/* Modals */}
+      <FDAAuditLogModal
+        drug={historyDrug}
+        onClose={() => setHistoryDrug(null)}
+        darkMode={darkMode}
+      />
       <FDAViewModal
         isOpen={viewModal.open}
         onClose={() => setViewModal({ open: false, data: null })}
@@ -2017,7 +2156,12 @@ function FDAVerificationPortalPage({ darkMode }) {
       />
       <FDAEditModal
         isOpen={editModal.open}
-        onClose={() => setEditModal({ open: false, data: null })}
+        onClose={() => {
+          setEditResult(null);
+          setEditModal({ open: false, data: null });
+        }}
+        result={editResult}
+        onDismissResult={() => setEditResult(null)}
         data={editModal.data}
         onSave={handleSaveEdit}
         darkMode={darkMode}
@@ -2025,14 +2169,8 @@ function FDAVerificationPortalPage({ darkMode }) {
       />
       <FDACancelConfirmModal
         isOpen={cancelModal.open}
-        onClose={() =>
-          setCancelModal({
-            open: false,
-            drugId: null,
-            drugName: "",
-            isCanceled: false,
-          })
-        }
+        onClose={closeCancelModal}
+        result={cancelResult}
         onConfirm={handleCancelConfirm}
         drugName={cancelModal.drugName}
         isCanceled={cancelModal.isCanceled}

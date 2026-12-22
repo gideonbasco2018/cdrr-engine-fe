@@ -1,268 +1,133 @@
-// src/components/fda/FDAViewModal.jsx
-import { useEffect } from "react";
+// src/components/fda/actions/FDAViewModal.jsx
+import FDAModalShell from "./FDAModalShell";
+
+const LEFT = [
+  [
+    "💊",
+    "Product Details",
+    [
+      ["brand_name", "Brand Name"],
+      ["generic_name", "Generic Name"],
+      ["dosage_strength", "Dosage Strength"],
+      ["dosage_form", "Dosage Form"],
+      ["classification", "Classification"],
+      ["pharmacologic_category", "Pharma Category"],
+      ["packaging", "Packaging"],
+    ],
+  ],
+  [
+    "ℹ",
+    "Company Information",
+    [
+      ["manufacturer", "Manufacturer"],
+      ["country_of_origin", "Country"],
+      ["trader", "Trader"],
+      ["importer", "Importer"],
+      ["distributor", "Distributor"],
+    ],
+  ],
+];
+
+const RIGHT = [
+  [
+    "#",
+    "Registration Information",
+    [
+      ["reference_number", "Reference No."],
+      ["app_type", "Application Type"],
+      ["issuance_date", "Issuance Date"],
+      ["expiry_date", "Expiry Date"],
+    ],
+  ],
+  [
+    "✓",
+    "Upload Information",
+    [
+      ["uploaded_by", "Uploaded By"],
+      ["date_uploaded", "Date Uploaded"],
+    ],
+  ],
+];
 
 function FDAViewModal({ isOpen, onClose, data, darkMode }) {
-  const colors = darkMode
-    ? {
-        bg: "#121212",
-        card: "#1e1e1e",
-        border: "#2c2c2c",
-        primaryText: "#ffffff",
-        secondaryText: "#bbbbbb",
-        accent: "#4CAF50",
-        warning: "#f44336",
-      }
-    : {
-        bg: "#f5f5f5",
-        card: "#ffffff",
-        border: "#e0e0e0",
-        primaryText: "#111111",
-        secondaryText: "#555555",
-        accent: "#4CAF50",
-        warning: "#f44336",
-      };
-
-  const isExpired = (expiryDate) =>
-    expiryDate && new Date(expiryDate) < new Date();
-
-  useEffect(() => {
-    document.body.style.overflow = isOpen ? "hidden" : "unset";
-    return () => (document.body.style.overflow = "unset");
-  }, [isOpen]);
-
   if (!isOpen || !data) return null;
 
-  const sections = [
-    {
-      title: "Basic Information",
-      fields: [
-        { label: "Reference Number", key: "reference_number" },
-        { label: "Registration Number", key: "registration_number" },
-        { label: "Generic Name", key: "generic_name" },
-        { label: "Brand Name", key: "brand_name" },
-        { label: "Dosage Strength", key: "dosage_strength" },
-        { label: "Dosage Form", key: "dosage_form" },
-        { label: "Classification", key: "classification" },
-        { label: "Packaging", key: "packaging" },
-        { label: "Pharmacologic Category", key: "pharmacologic_category" },
-      ],
-    },
-    {
-      title: "Company Information",
-      fields: [
-        { label: "Manufacturer", key: "manufacturer" },
-        { label: "Country", key: "country" },
-        { label: "Trader", key: "trader" },
-        { label: "Importer", key: "importer" },
-        { label: "Distributor", key: "distributor" },
-      ],
-    },
-    {
-      title: "Registration Details",
-      fields: [
-        { label: "Application Type", key: "app_type" },
-        { label: "Issuance Date", key: "issuance_date" },
-        { label: "Expiry Date", key: "expiry_date", special: "expiry" },
-      ],
-    },
-    {
-      title: "Upload Information",
-      fields: [
-        { label: "Uploaded By", key: "uploaded_by" },
-        { label: "Date Uploaded", key: "date_uploaded", special: "date" },
-      ],
-    },
-  ];
+  const expired = data.expiry_date && new Date(data.expiry_date) < new Date();
 
-  return (
-    <>
-      {/* Backdrop */}
-      <div
-        onClick={onClose}
-        style={{
-          position: "fixed",
-          inset: 0,
-          background: "rgba(0,0,0,0.5)",
-          zIndex: 9998,
-        }}
-      />
+  let status = ["Active", "#dcfce7", "#15803d"];
+  if (expired) status = ["Expired", "#ffedd5", "#c2410c"];
+  if (data.is_canceled === "Y") status = ["Canceled", "#fee2e2", "#b91c1c"];
 
-      {/* Modal */}
-      <div
-        style={{
-          position: "fixed",
-          top: 0,
-          right: 0,
-          width: "70vw",
-          height: "100vh",
-          background: colors.bg,
-          boxShadow: "-8px 0 30px rgba(0,0,0,0.3)",
-          zIndex: 9999,
-          display: "flex",
-          flexDirection: "column",
-          animation: "slideInRight 0.3s ease",
-        }}
-      >
-        {/* Header */}
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            padding: "1.5rem 2rem",
-            borderBottom: `1px solid ${colors.border}`,
-            background: colors.card,
-          }}
-        >
-          <h2
-            style={{
-              fontSize: "1.5rem",
-              fontWeight: "600",
-              color: colors.primaryText,
-            }}
-          >
-            Drug Registration Details
-          </h2>
-          <button
-            onClick={onClose}
-            style={{
-              background: "transparent",
-              border: "none",
-              fontSize: "1.5rem",
-              color: colors.secondaryText,
-              cursor: "pointer",
-            }}
-          >
-            ×
-          </button>
-        </div>
+  const format = (key) => {
+    if (!data[key]) return null;
+    if (key === "date_uploaded")
+      return new Date(data[key]).toLocaleString("en-US");
+    return data[key];
+  };
 
-        {/* Content */}
-        <div style={{ flex: 1, overflowY: "auto", padding: "2rem" }}>
-          <div
-            style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}
-          >
-            {sections.map((section, idx) => (
-              <div
-                key={idx}
-                style={{
-                  background: colors.card,
-                  borderRadius: "12px",
-                  padding: "1.5rem",
-                  border: `1px solid ${colors.border}`,
-                  boxShadow: "0 2px 8px rgba(0,0,0,0.1)",
-                }}
-              >
-                <h3
-                  style={{
-                    fontSize: "1.1rem",
-                    fontWeight: "600",
-                    color: colors.primaryText,
-                    marginBottom: "1rem",
-                  }}
-                >
-                  {section.title}
-                </h3>
-
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns:
-                      "repeat(auto-fill, minmax(250px, 1fr))",
-                    gap: "1rem",
-                  }}
-                >
-                  {section.fields.map((field) => (
-                    <div key={field.key}>
-                      <label
-                        style={{
-                          display: "block",
-                          fontSize: "0.75rem",
-                          fontWeight: "600",
-                          color: colors.secondaryText,
-                          marginBottom: "0.25rem",
-                        }}
-                      >
-                        {field.label}
-                      </label>
-                      <p
-                        style={{
-                          fontSize: "0.95rem",
-                          fontWeight: "500",
-                          color:
-                            field.special === "expiry" &&
-                            isExpired(data[field.key])
-                              ? colors.warning
-                              : colors.primaryText,
-                          padding: "0.5rem 0.75rem",
-                          borderRadius: "6px",
-                          background: colors.bg,
-                          border: `1px solid ${colors.border}`,
-                        }}
-                      >
-                        {field.special === "date" && data[field.key]
-                          ? new Date(data[field.key]).toLocaleString("en-US", {
-                              year: "numeric",
-                              month: "long",
-                              day: "numeric",
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })
-                          : data[field.key] || "N/A"}
-                        {field.special === "expiry" &&
-                          isExpired(data[field.key]) &&
-                          " ⚠️ EXPIRED"}
-                      </p>
-                    </div>
-                  ))}
-                </div>
+  const renderColumn = (cards, flex) => (
+    <div className="fdam-col" style={{ flex }}>
+      {cards.map(([icon, title, fields]) => (
+        <details key={title} className="fdam-section" open>
+          <summary>
+            <span className="fdam-dot">{icon}</span>
+            {title}
+          </summary>
+          <div className="fdam-grid">
+            {fields.map(([key, label]) => (
+              <div key={key} className="fdam-row">
+                <span>{label}</span>
+                <span>:</span>
+                <strong className={format(key) ? undefined : "na"}>
+                  {format(key) || "N/A"}
+                </strong>
               </div>
             ))}
           </div>
-        </div>
+        </details>
+      ))}
+    </div>
+  );
 
-        {/* Footer */}
-        <div
-          style={{
-            padding: "1.5rem 2rem",
-            borderTop: `1px solid ${colors.border}`,
-            display: "flex",
-            justifyContent: "flex-end",
-            background: colors.card,
-          }}
-        >
-          <button
-            onClick={onClose}
-            style={{
-              padding: "0.75rem 2rem",
-              background: colors.accent,
-              border: "none",
-              borderRadius: "8px",
-              color: "#fff",
-              fontWeight: "600",
-              cursor: "pointer",
-              boxShadow: "0 4px 12px rgba(76,175,80,0.3)",
-              transition: "all 0.2s",
-            }}
-            onMouseEnter={(e) =>
-              (e.currentTarget.style.transform = "translateY(-2px)")
-            }
-            onMouseLeave={(e) =>
-              (e.currentTarget.style.transform = "translateY(0)")
-            }
+  return (
+    <FDAModalShell
+      darkMode={darkMode}
+      title="Drug Registration Details"
+      onClose={onClose}
+      footer={
+        <button type="button" className="fdam-btn" onClick={onClose}>
+          Close
+        </button>
+      }
+    >
+      <div className="fdam-strip">
+        <div>
+          <small>Status</small>
+          <span
+            className="fdam-pill"
+            style={{ background: status[1], color: status[2] }}
           >
-            Close
-          </button>
+            {status[0]}
+          </span>
         </div>
+        {[
+          ["Registration No.", "registration_number"],
+          ["Reference No.", "reference_number"],
+          ["Application Type", "app_type"],
+          ["Expiry Date", "expiry_date"],
+        ].map(([label, key]) => (
+          <div key={key}>
+            <small>{label}</small>
+            <strong>{data[key] || "N/A"}</strong>
+          </div>
+        ))}
       </div>
 
-      <style>{`
-        @keyframes slideInRight {
-          from { transform: translateX(100%); }
-          to { transform: translateX(0); }
-        }
-      `}</style>
-    </>
+      <div className="fdam-cols">
+        {renderColumn(LEFT, "3 1 420px")}
+        {renderColumn(RIGHT, "2 1 300px")}
+      </div>
+    </FDAModalShell>
   );
 }
 
