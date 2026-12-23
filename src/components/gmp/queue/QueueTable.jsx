@@ -245,10 +245,9 @@ function SkeletonRows({ n = 8, darkMode, colCount }) {
 
 // ── Action menu ───────────────────────────────────────────────────────────────
 // "deck" item only shown on Not Yet Decked tab — controlled by `showDeck` prop.
-// Reassign / Reroute / Update App Info are ALL restricted to FGMP Decker or IT
-// (see canEditInfo, GMPQueuePage.jsx) — kept out of these base lists entirely
-// and appended as one cluster by ActionMenu below, so none of the three shows
-// for anyone else, no matter what.
+// Update App Info (canEditInfo) and Reassign / Reroute (canMove) are restricted
+// (see GMPQueuePage.jsx) — kept out of these base lists entirely and appended
+// as one cluster by ActionMenu below, so none of them shows for anyone else.
 const ACTION_ITEMS_DECKED   = [
   { id: "app_info",  label: "Application Information", icon: "🔎" },
   { id: "app_log",   label: "Application Logs",  icon: "📋" },
@@ -265,18 +264,27 @@ const ACTION_ITEMS_NOT_DECKED = [
   { id: "documents", label: "Documents",         icon: "📎" },
   { id: "doctrack",  label: "Doctrack Details",  icon: "📋" },
 ];
-const RESTRICTED_ITEMS = [
-  { id: "divider1",  label: "---" },
-  { id: "update_info", label: "Update App Info",          icon: "✏️", color: "#d97706" },
-  { id: "reassign",    label: "Application Re-assignment", icon: "🔄", color: "#7c3aed" },
-  { id: "reroute",     label: "Application Re-route",      icon: "🔀", color: "#0891b2" },
-];
+const DIVIDER_ITEM     = { id: "divider1",  label: "---" };
+const UPDATE_INFO_ITEM = { id: "update_info", label: "Update App Info",          icon: "✏️", color: "#d97706" };
+const REASSIGN_ITEM    = { id: "reassign",    label: "Application Re-assignment", icon: "🔄", color: "#7c3aed" };
+const REROUTE_ITEM     = { id: "reroute",     label: "Application Re-route",      icon: "🔀", color: "#0891b2" };
+// Only on a row whose open Decking task came from a re-route (record.can_undeck,
+// set by the backend), and only for FGMP Decker / LRD Chief Admin / IT (canUndeck).
+const UNDECK_ITEM = { id: "undeck", label: "Undeck", icon: "↩️", color: "#dc2626" };
 
-function ActionMenu({ record, onAction, colors, darkMode, showDeck, canEditInfo }) {
+function ActionMenu({ record, onAction, colors, darkMode, showDeck, canEditInfo, canMove, canUndeck }) {
   const BASE_ITEMS = showDeck ? ACTION_ITEMS_NOT_DECKED : ACTION_ITEMS_DECKED;
   // Restricted cluster only appended for FGMP Decker / IT — no dangling
   // divider left behind for anyone else, since it's bundled in with them.
-  const ACTION_ITEMS = canEditInfo ? [...BASE_ITEMS, ...RESTRICTED_ITEMS] : BASE_ITEMS;
+  const restricted = [
+    ...(canEditInfo ? [UPDATE_INFO_ITEM] : []),
+    ...(canMove ? [REASSIGN_ITEM, REROUTE_ITEM] : []),
+  ];
+  const WITH_RESTRICTED = restricted.length ? [...BASE_ITEMS, DIVIDER_ITEM, ...restricted] : BASE_ITEMS;
+  const showUndeck = !!(canUndeck && record.can_undeck);
+  const ACTION_ITEMS = showUndeck
+    ? [...WITH_RESTRICTED, ...(restricted.length ? [] : [{ id: "divider2", label: "---" }]), UNDECK_ITEM]
+    : WITH_RESTRICTED;
   const [open, setOpen] = useState(false);
   const [menuPos, setMenuPos] = useState({ top: 0, left: 0, maxHeight: 400 });
   const btnRef = useRef(null);
@@ -407,7 +415,9 @@ export default function QueueTable({
   // Restricted to FGMP Decker / IT (see userInAllowedGroups in GMPQueuePage.jsx) —
   // lets that group edit a record's main info regardless of its current step,
   // unlike the normal edit path which only opens with the task itself.
-  canEditInfo, onOpenUpdateInfo,
+  canEditInfo, canMove, onOpenUpdateInfo,
+  // FGMP Decker / LRD Chief Admin / IT — may Undeck a row that came from a re-route.
+  canUndeck, onOpenUndeck,
 }) {
   const isNotYetDecked = topTab !== "not_yet_decked";
   const selectedCount  = selected.length;
@@ -700,6 +710,8 @@ export default function QueueTable({
                       <ActionMenu record={r} colors={colors} darkMode={darkMode}
                         showDeck={topTab === "not_yet_decked" || r.is_decked === false}
                         canEditInfo={canEditInfo}
+                        canMove={canMove}
+                        canUndeck={canUndeck}
                         onAction={(actionId, rec) => {
                           if (actionId === "deck")        { onDeck?.(rec);          return; }
                           if (actionId === "app_info")    { onOpenInfo?.(rec);      return; }
@@ -710,6 +722,7 @@ export default function QueueTable({
                           if (actionId === "doctrack")    { onOpenDoctrack?.(rec);  return; }
                           if (actionId === "reassign")    { onOpenReassign?.(rec);  return; }
                           if (actionId === "reroute")     { onOpenReroute?.(rec);   return; }
+                          if (actionId === "undeck")      { onOpenUndeck?.(rec);    return; }
                         }} />
                     </div>
                   </td>

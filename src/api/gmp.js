@@ -194,6 +194,14 @@ export async function rerouteGMPStep(recordId, data) {
   return res.data;
 }
 
+// ── Undeck ────────────────────────────────────────────────────────────────────
+// Sends an application back to "not yet decked". Only for one that was returned /
+// re-routed to Decking. The reason is required and is written to the Application Log.
+export async function undeckGMPApplication(recordId, reason) {
+  const res = await API.post(`/gmp/${recordId}/undeck`, { reason });
+  return res.data;
+}
+
 // ── Add Issuance ──────────────────────────────────────────────────────────────
 // Duplicates a record under the same DTN with a different GMP_TYPE_OF_ISSUANCE.
 // data = { type_of_issuance: string }
