@@ -24,6 +24,7 @@ import ViewDetailsModal from "../../reports/actions/ViewDetailsModal.jsx";
 import ApplicationLogsModal from "../../tasks/ApplicationLogsModal.jsx";
 import { MultiSelect } from "../teamOverview/InProgressByYearView.jsx";
 import { exportReleasedPdf } from "./releasedPdf.js";
+import MonthlySummaryButton from "./MonthlySummaryButton.jsx";
 
 function usePalette(darkMode) {
   return darkMode
@@ -3024,6 +3025,12 @@ export default function ReleasedPerWeekView({ darkMode }) {
           >
             {loading ? "Refreshing…" : "↻ Refresh"}
           </button>
+          <MonthlySummaryButton
+            appType={appTypeParam}
+            entryType={entryTypeParam}
+            colors={colors}
+            style={btn}
+          />
           <button
             data-tour="rw-export"
             onClick={exportExcel}
