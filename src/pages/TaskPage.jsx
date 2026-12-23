@@ -12,6 +12,8 @@ import { getUser } from "../api/auth";
 
 import QuickFilters from "../components/tasks/QuickFilters";
 import DataTable from "../components/tasks/DataTable";
+import { TourButton } from "../components/tour/TourButton";
+import { TASKS_TOUR_STEPS } from "../components/tour/steps/pages/tasks";
 
 /* ================================================================== */
 /*  Active filter Chip                                                  */
@@ -690,6 +692,7 @@ function TaskPage({ darkMode }) {
         {/* ── Main step tabs ── */}
         {!loading && steps.length > 0 && (
           <div
+            data-tour="tk-tabs"
             style={{
               display: "flex",
               gap: "0.15rem",
@@ -815,7 +818,7 @@ function TaskPage({ darkMode }) {
         )}
         {/* ── Sub-tabs (steps that have an Unclaimed queue) ── */}
         {!loading && isClaimStep && (
-          <div style={{ display: "flex", gap: "0.4rem", flexShrink: 0 }}>
+          <div data-tour="tk-claim" style={{ display: "flex", gap: "0.4rem", flexShrink: 0 }}>
             {[
               {
                 key: "mine",
@@ -888,6 +891,7 @@ function TaskPage({ darkMode }) {
           >
             {/* Sent By */}
             <div
+              data-tour="tk-sender"
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -944,6 +948,7 @@ function TaskPage({ darkMode }) {
 
             {/* Last Modified */}
             <div
+              data-tour="tk-modified"
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -994,6 +999,7 @@ function TaskPage({ darkMode }) {
 
             {/* Category */}
             <div
+              data-tour="tk-category"
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -1045,6 +1051,7 @@ function TaskPage({ darkMode }) {
 
             {/* Starred filter */}
             <button
+              data-tour="tk-starred"
               onClick={() =>
                 setFilters({ ...filters, starredOnly: !filters.starredOnly })
               }
@@ -1097,6 +1104,7 @@ function TaskPage({ darkMode }) {
 
             {/* Targeted Only */}
             <button
+              data-tour="tk-targeted"
               onClick={() =>
                 setFilters({
                   ...filters,
@@ -1150,6 +1158,7 @@ function TaskPage({ darkMode }) {
 
             {/* Target Date range */}
             <div
+              data-tour="tk-target"
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -1200,6 +1209,7 @@ function TaskPage({ darkMode }) {
 
             {/* Search button — applies the draft filters */}
             <button
+              data-tour="tk-search-btn"
               onClick={applySearch}
               title="Apply filters (Enter)"
               style={{
@@ -1278,6 +1288,7 @@ function TaskPage({ darkMode }) {
         {/* ── Active filter chips ── */}
         {hasActiveFilters && (
           <div
+            data-tour="tk-chips"
             style={{
               display: "flex",
               alignItems: "center",
@@ -1494,6 +1505,7 @@ function TaskPage({ darkMode }) {
           </div>
         )}
       </div>
+      <TourButton steps={TASKS_TOUR_STEPS} name="tasks" label="Tasks" darkMode={darkMode} />
     </div>
   );
 }

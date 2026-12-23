@@ -8,7 +8,7 @@
 // The walkthrough opens the Advanced panel and a row's menu to show them; it
 // never presses Search, Export or a menu item.
 
-import { q, waitTag, HELP_STEP } from "../shared";
+import { q, sleep, waitTag, HELP_STEP } from "../shared";
 
 const S_QUICK = "Quick Filters";
 const S_FIND = "Finding records";
@@ -17,18 +17,19 @@ const S_TABLE = "The records";
 // ── "Show me inside" the Advanced panel (FilterBar.jsx). It is part of the
 // page, not a popup, so leaving the walk clicks Advanced again to fold it,
 // only when the walkthrough was the one that opened it.
+// Shared with Assignment / Queue (assignmentQueue.js): same FilterBar.
 const S_ADV = "Advanced filters";
 let advOpenedByTour = false;
-const openAdvanced = () => {
+export const openAdvanced = () => {
   if (q("rp-adv-general")) return;
   q("rp-advanced")?.click();
   advOpenedByTour = true;
 };
-const closeAdvanced = () => {
+export const closeAdvanced = () => {
   if (advOpenedByTour && q("rp-adv-general")) q("rp-advanced")?.click();
   advOpenedByTour = false;
 };
-const ADVANCED_INSIDE = [
+export const ADVANCED_INSIDE = [
   {
     target: "rp-adv-general",
     section: S_ADV,
@@ -62,6 +63,74 @@ const ADVANCED_INSIDE = [
       "how many filters are filled in.",
   },
 ];
+
+// ── The Export popup (reports/ExportColumnsModal.jsx, tags ex-*). Shared with
+// Assignment / Queue. The steps after the Export button open the popup and
+// walk through it; neighbouring steps press its Cancel (closeExport). Never
+// presses Export (N columns).
+const S_EXPORT = "Export";
+export const until = async (test, ms = 3000) => {
+  const t0 = performance.now();
+  while (performance.now() - t0 < ms) {
+    if (test()) return true;
+    await sleep(100);
+  }
+  return test();
+};
+export const closeExport = async () => {
+  if (!q("ex-box")) return;
+  q("ex-cancel")?.click();
+  await until(() => !q("ex-box"), 1500);
+};
+// open it from the page's Export button (false = skip: greyed out, 0 records).
+// `closeOthers` closes the page's other walkthrough popups first.
+const openExportFrom = (buttonKey, closeOthers) => async () => {
+  if (!q("ex-box")) {
+    if (closeOthers) await closeOthers();
+    const btn = q(buttonKey);
+    if (!btn || btn.disabled) return false;
+    btn.click();
+  }
+  // wait for the column list to load
+  await until(() => !!document.querySelector('[data-tour="ex-groups"] input[type="checkbox"]'), 6000);
+};
+export const exportPopupSteps = (buttonKey, closeOthers) => {
+  const before = openExportFrom(buttonKey, closeOthers);
+  return [
+    {
+      target: "ex-groups",
+      section: S_EXPORT,
+      action: "click",
+      title: "Select columns to include",
+      body:
+        "Export opens this first. The columns come in groups, with how many each " +
+        "has. Tick a group's box to pick or drop the whole group, or tick columns one by one.",
+      before,
+    },
+    {
+      target: "ex-picks",
+      section: S_EXPORT,
+      action: "click",
+      title: "Select All / Clear All",
+      body:
+        "Pick every column, or none. Fewer columns means a faster export; the line " +
+        "above shows how many are picked.",
+      before,
+    },
+    {
+      target: "ex-buttons",
+      section: S_EXPORT,
+      action: "click",
+      title: "Export or Cancel",
+      body:
+        "Export (N columns) makes the Excel file with the columns you picked. Cancel " +
+        "closes this without exporting.",
+      tips: ["Export is greyed out when no column is picked."],
+      before,
+    },
+  ];
+};
+export const reportsExit = closeExport;
 
 // ── "Show me inside" a row's ⋮ menu (ReportsDataTable.jsx). It closes the
 // same way a popup does (a click on the clear layer behind it).
@@ -138,15 +207,18 @@ export const REPORTS_TOUR_STEPS = [
     action: "click",
     title: "Export",
     body:
-      "Pick the columns you want, then it saves every record that matches your " +
-      "filters now (all pages) as an Excel file. The number is how many records it will save.",
+      "Saves every record that matches your filters now (all pages) as an Excel " +
+      "file. The number is how many records it will save. It first asks which columns you want.",
+    before: closeExport,
   },
+  ...exportPopupSteps("rp-export"),
   // ── Finding records ──
   {
     target: "rp-search",
     section: S_FIND,
     action: "type",
     title: "Search",
+    before: closeExport,
     body:
       "Type a word to look in LTO Company, Brand Name, Generic Name, " +
       "Registration No., Est. Category, Manufacturer, Classification and " +

@@ -50,10 +50,32 @@ const LIST_INSIDE = [
     target: "rq-tools",
     section: S_LIST,
     action: "type",
-    title: "Search, filter and export",
+    title: "Search and filter",
     body:
       "Search a DTN or brand. Current-task lists can also be narrowed to some " +
-      "actions. Export Excel downloads the list as it is filtered now.",
+      "actions (All actions).",
+  },
+  {
+    target: "rq-rerouted",
+    section: S_LIST,
+    action: "click",
+    title: "Include re-routed",
+    body:
+      "Released lists only. ON also counts applications that reached Quality " +
+      "Evaluation through a re-route, under the evaluator who had them there. " +
+      "OFF (the default) counts only the regular Quality Evaluation.",
+    counted:
+      "A re-routed Quality Evaluation is used only when the application has no " +
+      "regular one; if it was re-routed more than once, the latest person counts.",
+  },
+  {
+    target: "rq-download",
+    section: S_LIST,
+    action: "click",
+    title: "Download",
+    body:
+      "Pick 📄 PDF report or 📊 Excel file. Either one has the list as it is " +
+      "filtered now. The number is how many rows it will have.",
   },
   {
     target: "rq-table",
@@ -62,6 +84,7 @@ const LIST_INSIDE = [
     body:
       "One row per task (or released application): the date, DTN and brand, " +
       "who handled it, and the application's type, class and status.",
+    tips: ["Released lists show the Evaluator (Quality Evaluation) and S&E in separate columns."],
   },
   {
     target: "rq-dtn",
@@ -86,7 +109,10 @@ const LIST_INSIDE = [
       "Current-task lists: counts By action and By step (click one to filter " +
       "the list), a calendar of the days things were finished (click a day), " +
       "a count per user, and the applications still in progress per current step.",
-    tips: ["Released lists show the calendar by released date and the count per evaluator."],
+    tips: [
+      "Released lists show the calendar by released date, the year each was received, and the count per evaluator.",
+      "Click a person (or a year) to show only theirs in the list; click it again to show everyone.",
+    ],
   },
   {
     target: "rq-pages",

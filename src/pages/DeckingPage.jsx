@@ -21,6 +21,8 @@ import { mapDataItem, getColorScheme } from "../components/reports/utils.js";
 import UploadErrorModal from "../components/reports/UploadErrorModal";
 import ExportColumnsModal from "../components/reports/ExportColumnsModal";
 import AddTaskModal from "../components/reports/actions/AddTaskModal";
+import { TourButton } from "../components/tour/TourButton";
+import { ASSIGNMENT_QUEUE_TOUR_STEPS, assignmentQueueExit } from "../components/tour/steps/pages/assignmentQueue";
 
 function buildFilterParams(filters) {
   const p = {};
@@ -1169,6 +1171,7 @@ function DeckingPage({ darkMode }) {
     <div style={{ display: "flex", height: "100vh", overflow: "hidden" }}>
       {/* ── Sidebar ── */}
       <div
+        data-tour="aq-quick"
         style={{
           width: isSidebarOpen ? "190px" : "44px",
           minWidth: isSidebarOpen ? "190px" : "44px",
@@ -1401,6 +1404,7 @@ function DeckingPage({ darkMode }) {
           >
             {/* Tabs */}
             <div
+              data-tour="aq-tabs"
               style={{
                 display: "flex",
                 flex: 1,
@@ -1549,6 +1553,7 @@ function DeckingPage({ darkMode }) {
                 </button>
               )}
               <button
+                data-tour="aq-export"
                 onClick={() => setShowColumnsModal(true)}
                 disabled={exporting || totalRecords === 0}
                 style={{
@@ -1946,6 +1951,7 @@ function DeckingPage({ darkMode }) {
           </div>
         </div>
       )}
+      <TourButton steps={ASSIGNMENT_QUEUE_TOUR_STEPS} name="assignmentQueue" label="Assignment / Queue" darkMode={darkMode} onExit={assignmentQueueExit} />
     </div>
   );
 }

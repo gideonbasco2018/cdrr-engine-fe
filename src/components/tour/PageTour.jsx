@@ -393,10 +393,12 @@ export default function PageTour({ steps: allSteps, open, onClose, darkMode, sta
 
   // on opening: leave out every part that is not on the page right now (a box
   // only some users have, the other inner tab of a page, a list not loaded
-  // yet). Steps with no target (welcome, notes) always stay.
+  // yet). Steps with no target (welcome, notes) always stay, and so do steps
+  // with a `before`: it may bring their part on screen (e.g. a sample), and
+  // goTo() skips them if it doesn't.
   useEffect(() => {
     if (!open) return;
-    setSteps(allSteps.filter((s) => !s.target || findTarget(s.target)));
+    setSteps(allSteps.filter((s) => !s.target || s.before || findTarget(s.target)));
     setWaiting(false);
     setI(startAt);
     setLevels([]);
@@ -663,12 +665,18 @@ export default function PageTour({ steps: allSteps, open, onClose, darkMode, sta
         const s = list[k];
         if (s.before) {
           setOpening(true);
+          let ok;
           try {
-            await s.before();
+            ok = await s.before();
           } catch {
             /* the step just gets skipped below */
           }
           setOpening(false);
+          // `before` returned false: skip this step even if its part is there
+          if (ok === false) {
+            k += dir;
+            continue;
+          }
         }
         if (!s.target || findTarget(s.target)) {
           setI(k);
