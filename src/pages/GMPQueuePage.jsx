@@ -16,6 +16,7 @@ import FieldAuditModal from "../components/gmp/tasks/FieldAuditModal";
 import DoctrackModal from "../components/reports/actions/DoctrackModal";
 import GMPReassignmentModal from "../components/gmp/queue/GMPReassignmentModal";
 import GMPRerouteModal from "../components/gmp/queue/GMPRerouteModal";
+import GMPUndeckModal from "../components/gmp/queue/GMPUndeckModal";
 import GMPBulkReassignModal from "../components/gmp/queue/GMPBulkReassignModal";
 import GMPApplicationInfoModal from "../components/gmp/queue/GMPApplicationInfoModal";
 import GMPDocumentsModal from "../components/gmp/queue/GMPDocumentsModal";
@@ -42,6 +43,14 @@ const ACCENT = "#6366f1";
 // group-restricted tabs. Real names confirmed against the `groups` table —
 // note group_id 30 is actually named "FGMP Decker", not "Decking".
 const ALLOWED_UPDATE_INFO_GROUPS = ["FGMP Decker", "FGMP Checker", "FGMP QA Admin", "LRD Chief Admin", "IT"];
+// Who may Re-assign / Re-route (row menu and the bulk buttons): the people above,
+// plus the two OD offices. Update App Info stays with the list above only.
+// Real group names (ids 18 / 19) — hyphenated, shared with CPR's OD offices.
+const MOVE_ALLOWED_GROUPS = [...ALLOWED_UPDATE_INFO_GROUPS, "OD-Receiving", "OD-Releasing"];
+
+// Who may Undeck an application that was re-routed back to Decking (the same
+// three groups are checked again by the backend).
+const UNDECK_ALLOWED_GROUPS = ["FGMP Decker", "LRD Chief Admin", "IT"];
 function userInAllowedGroups(user, allowedNames) {
   if (!user?.groups) return false;
   const allowedLower = allowedNames.map((n) => n.toLowerCase());
@@ -192,6 +201,7 @@ function mapGMPRecord(r) {
     document_count:              r.document_count ?? 0,
     current_step:                r.GMP_CURRENT_STEP,
     is_decked:                   r.GMP_CURRENT_STEP !== null,
+    can_undeck:                  !!r.can_undeck,
     lto_company:                 r.GMP_LTO_COMPANY,
     // Every sibling reference number under this DTN (Add Issuance), each
     // with its own issuance details — only populated in Main (per-DTN) view.
@@ -899,6 +909,7 @@ export default function GMPQueuePage({ darkMode = false }) {
   const [closeRows,    setCloseRows]    = useState(null);   // Close Task (Final)
   const [reassignRecord, setReassignRecord] = useState(null);
   const [rerouteRecord,  setRerouteRecord]  = useState(null);
+  const [undeckRecord,   setUndeckRecord]   = useState(null);
   const [bulkMove, setBulkMove] = useState(null);   // { mode: "reassign" | "reroute", rows } — bulk re-assign / re-route
   const [infoRecord, setInfoRecord] = useState(null);
   const [updateInfoRecord, setUpdateInfoRecord] = useState(null);
@@ -912,6 +923,8 @@ export default function GMPQueuePage({ darkMode = false }) {
     getCurrentUser().then(setCurrentUser).catch(() => setCurrentUser(null));
   }, []);
   const canEditInfo = userInAllowedGroups(currentUser, ALLOWED_UPDATE_INFO_GROUPS);
+  const canMove     = userInAllowedGroups(currentUser, MOVE_ALLOWED_GROUPS);
+  const canUndeck   = userInAllowedGroups(currentUser, UNDECK_ALLOWED_GROUPS);
 
   // Debounce search
   useEffect(() => {
@@ -1654,8 +1667,8 @@ export default function GMPQueuePage({ darkMode = false }) {
               </button>
               )}
               {/* Bulk Re-assignment / Re-route — same people as the one-at-a-time
-                  actions in the row menu (canEditInfo). */}
-              {canEditInfo && [
+                  actions in the row menu (canMove). */}
+              {canMove && [
                 { mode: "reassign", label: "🔄 Re-assign", from: "#7c3aed", to: "#6d28d9", glow: "124,58,237" },
                 { mode: "reroute",  label: "🔀 Re-route",  from: "#0891b2", to: "#0e7490", glow: "8,145,178" },
               ].map((b) => (
@@ -1724,7 +1737,10 @@ export default function GMPQueuePage({ darkMode = false }) {
             onOpenReroute={(r) => setRerouteRecord(r)}
             onOpenInfo={(r) => setInfoRecord(r)}
             canEditInfo={canEditInfo}
+            canMove={canMove}
             onOpenUpdateInfo={(r) => setUpdateInfoRecord(r)}
+            canUndeck={canUndeck}
+            onOpenUndeck={(r) => setUndeckRecord(r)}
             onOpenDocuments={(r) => setDocsRecord(r)}
             onDoubleClickRow={handleDoubleClickRow}
             visibleColumns={visibleColumns}
@@ -1823,6 +1839,14 @@ export default function GMPQueuePage({ darkMode = false }) {
           record={rerouteRecord}
           onClose={() => setRerouteRecord(null)}
           onSuccess={async () => { setRerouteRecord(null); await fetchRecords(); }}
+          colors={colors} darkMode={darkMode}
+        />
+      )}
+      {undeckRecord && (
+        <GMPUndeckModal
+          record={undeckRecord}
+          onClose={() => setUndeckRecord(null)}
+          onSuccess={async () => { setUndeckRecord(null); await Promise.all([fetchRecords(), loadFilterCounts()]); }}
           colors={colors} darkMode={darkMode}
         />
       )}

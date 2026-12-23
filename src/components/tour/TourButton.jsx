@@ -5,6 +5,7 @@
 // Use it on a page:
 //   <TourButton steps={MY_STEPS} name="gmpQueue" label="FGMP Queue" darkMode={darkMode} />
 // Optional: pick = something to choose first (see PageTour.jsx).
+// Optional: onExit = run when the walkthrough closes (e.g. undo a sample it set up).
 // `steps` = the page's steps (see PageTour.jsx for the step format; mark the
 // page's parts with data-tour="..."). No steps = no button. `name` keeps the
 // page's own record in this browser (visits, walkthrough used). The
@@ -166,7 +167,7 @@ function readSpot() {
   }
 }
 
-export function TourButton({ steps, name, label, darkMode, pick }) {
+export function TourButton({ steps, name, label, darkMode, pick, onExit }) {
   const [open, setOpen] = useState(false);
   const [spot, setSpot] = useState(readSpot); // "bottom" | "top"
   const [dragPos, setDragPos] = useState(null); // { right, bottom } while dragging
@@ -462,7 +463,13 @@ export function TourButton({ steps, name, label, darkMode, pick }) {
         key={name} // a fresh tour for each tab
         steps={steps}
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={() => {
+          setOpen(false);
+          // undo anything the walkthrough set up on the page; never get stuck
+          Promise.resolve()
+            .then(() => onExit?.())
+            .catch(() => {});
+        }}
         pick={pick}
         darkMode={darkMode}
       />

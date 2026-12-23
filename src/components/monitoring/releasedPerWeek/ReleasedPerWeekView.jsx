@@ -1703,9 +1703,10 @@ function ReleasedModal({
               {highlightDup ? "✓ " : ""}Highlight duplicates ({dupDtnCount})
             </button>
           )}
-          <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+          <div data-tour="rq-tools" style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
             {!isCompleted && (
               <button
+                data-tour="rq-rerouted"
                 type="button"
                 role="switch"
                 aria-checked={includeRerouted}
@@ -1771,6 +1772,7 @@ function ReleasedModal({
               />
             )}
             <div
+              data-tour="rq-download"
               style={{ position: "relative" }}
               onMouseLeave={() => setShowDownload(false)}
             >

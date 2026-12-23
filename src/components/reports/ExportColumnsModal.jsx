@@ -58,6 +58,7 @@ function ExportColumnsModal({ onClose, onConfirm, colors, darkMode }) {
       }}
     >
       <div
+        data-tour="ex-box"
         style={{
           background: colors.cardBg,
           border: `1px solid ${colors.cardBorder}`,
@@ -108,7 +109,7 @@ function ExportColumnsModal({ onClose, onConfirm, colors, darkMode }) {
           {columns.length} selected.
         </p>
 
-        <div style={{ display: "flex", gap: "0.5rem" }}>
+        <div data-tour="ex-picks" style={{ display: "flex", gap: "0.5rem" }}>
           <button
             onClick={selectAll}
             style={{
@@ -139,7 +140,7 @@ function ExportColumnsModal({ onClose, onConfirm, colors, darkMode }) {
           </button>
         </div>
 
-        <div style={{ overflowY: "auto", flex: 1, paddingRight: "0.25rem" }}>
+        <div data-tour="ex-groups" style={{ overflowY: "auto", flex: 1, paddingRight: "0.25rem" }}>
           {loading && (
             <p style={{ fontSize: "0.8rem", color: colors.textSecondary }}>
               Loading columns…
@@ -209,6 +210,7 @@ function ExportColumnsModal({ onClose, onConfirm, colors, darkMode }) {
         </div>
 
         <div
+          data-tour="ex-buttons"
           style={{
             display: "flex",
             justifyContent: "flex-end",
@@ -218,6 +220,7 @@ function ExportColumnsModal({ onClose, onConfirm, colors, darkMode }) {
           }}
         >
           <button
+            data-tour="ex-cancel"
             onClick={onClose}
             style={{
               padding: "6px 14px",

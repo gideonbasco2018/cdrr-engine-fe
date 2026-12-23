@@ -736,6 +736,7 @@ function DataTable({
       >
         {/* ── Header bar ── */}
         <div
+          data-tour="tk-head"
           style={{
             padding: "0.45rem 0.85rem",
             borderBottom: `1px solid ${colors.tableBorder}`,
@@ -812,7 +813,7 @@ function DataTable({
             </span>
 
             {/* Column Picker */}
-            <div style={{ position: "relative" }}>
+            <div data-tour="tk-colpick" style={{ position: "relative" }}>
               <button
                 onClick={() => setShowColPicker((p) => !p)}
                 style={{
@@ -1151,6 +1152,7 @@ function DataTable({
             }}
           >
             <thead
+              data-tour="tk-columns"
               style={{
                 position: "sticky",
                 top: 0,
@@ -1358,7 +1360,7 @@ function DataTable({
               </tr>
             </thead>
 
-            <tbody>
+            <tbody data-tour="tk-rows">
               {data.length === 0 && (
                 <tr>
                   <td
@@ -1672,6 +1674,7 @@ function DataTable({
                         }}
                       >
                         <button
+                          data-tour="tk-row-actions"
                           onClick={(e) => toggleMenu(e, row.id)}
                           style={{
                             padding: "0.25rem",
@@ -1745,7 +1748,7 @@ function DataTable({
                                   },
                                   [
                                     <span key="i">🙋</span>,
-                                    <span key="t">Claim Task</span>,
+                                    <span key="t" data-tour="tk-act-claim">Claim Task</span>,
                                   ],
                                 )}
                               {!isRecordTab &&
@@ -1757,7 +1760,7 @@ function DataTable({
                                   },
                                   [
                                     <span key="i">👁️</span>,
-                                    <span key="t">View Details</span>,
+                                    <span key="t" data-tour="tk-act-details">View Details</span>,
                                   ],
                                 )}
                               {menuBtn(
@@ -1767,7 +1770,7 @@ function DataTable({
                                 },
                                 [
                                   <span key="i">🗂️</span>,
-                                  <span key="t">Application Logs</span>,
+                                  <span key="t" data-tour="tk-act-applogs">Application Logs</span>,
                                 ],
                               )}
                               {!isRecordTab &&
@@ -1778,12 +1781,12 @@ function DataTable({
                                   },
                                   [
                                     <span key="i">🕓</span>,
-                                    <span key="t">Change Log</span>,
+                                    <span key="t" data-tour="tk-act-changelog">Change Log</span>,
                                   ],
                                 )}
                               {menuBtn(() => openDoctrack(row), {}, [
                                 <span key="i">📋</span>,
-                                <span key="t">View Doctrack Details</span>,
+                                <span key="t" data-tour="tk-act-doctrack">View Doctrack Details</span>,
                               ])}
                             </div>
                           </>
@@ -1799,6 +1802,7 @@ function DataTable({
 
         {/* ── Pagination ── */}
         <div
+          data-tour="tk-pages"
           style={{
             flexShrink: 0,
             borderTop: `1px solid ${colors.tableBorder}`,

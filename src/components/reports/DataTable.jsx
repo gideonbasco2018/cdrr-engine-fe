@@ -1294,6 +1294,7 @@ function DataTable({
       >
         {/* Header */}
         <div
+          data-tour="aq-head"
           style={{
             padding: "0.75rem 1.25rem",
             borderBottom: `1px solid ${colors.tableBorder}`,
@@ -1352,7 +1353,7 @@ function DataTable({
               </span>
             )}
 
-            <div style={{ position: "relative" }}>
+            <div data-tour="aq-dupes" style={{ position: "relative" }}>
               <button
                 onClick={() => {
                   // cycle: null → dtn → regNo → null
@@ -1579,7 +1580,7 @@ function DataTable({
             </div>
 
             {/* ── Double-click config button ── */}
-            <div style={{ position: "relative" }}>
+            <div data-tour="aq-dblclick" style={{ position: "relative" }}>
               <button
                 onClick={() => setShowDblClickConfig((v) => !v)}
                 title="Configure double-click action"
@@ -2013,6 +2014,7 @@ function DataTable({
             }}
           >
             <thead
+              data-tour="aq-columns"
               style={{
                 position: "sticky",
                 top: 0,
@@ -2126,7 +2128,7 @@ function DataTable({
                 </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody data-tour="aq-rows">
               {showDupesOnly && dupeLoading ? null : displayData.length ===
                 0 ? (
                 <tr>
@@ -2329,6 +2331,7 @@ function DataTable({
                           }}
                         >
                           <button
+                            data-tour="aq-row-actions"
                             onClick={(e) => handleMenuToggle(e, row.id)}
                             style={{
                               padding: "0.4rem",
@@ -2375,6 +2378,7 @@ function DataTable({
                               >
                                 {isNotYetDeckedTab && (
                                   <button
+                                    data-tour="aq-act-deck"
                                     onClick={() => handleOpenDeckModal(row)}
                                     style={{
                                       width: "100%",
@@ -2405,6 +2409,7 @@ function DataTable({
                                 )}
                                 {showAppLogs && (
                                   <button
+                                    data-tour="aq-act-applog"
                                     onClick={() => handleOpenAppLogs(row)}
                                     style={{
                                       width: "100%",
@@ -2491,9 +2496,10 @@ function DataTable({
                                   //   color: "#ef4444",
                                   //   hoverBg: "#ef444410",
                                   // },
-                                ].map((item) => (
+                                ].map((item, i) => (
                                   <button
                                     key={item.label}
+                                    data-tour={`aq-act-${i}`}
                                     onClick={item.handler}
                                     style={{
                                       width: "100%",
@@ -2537,6 +2543,7 @@ function DataTable({
         </div>
 
         <div
+          data-tour="aq-pages"
           style={{
             flexShrink: 0,
             borderTop: `1px solid ${colors.tableBorder}`,

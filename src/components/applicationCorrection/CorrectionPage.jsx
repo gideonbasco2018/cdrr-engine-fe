@@ -224,6 +224,7 @@ export function CorrectionPage({
       >
         {/* ── Header ── */}
         <div
+          data-tour="cm-form-head"
           style={{
             gridColumn: "1 / -1",
             display: "flex",
@@ -264,6 +265,7 @@ export function CorrectionPage({
           {/* Header buttons — hide Submit on step 3, ReviewStep owns that */}
           <div style={{ display: "flex", gap: 7, flexShrink: 0 }}>
             <button
+              data-tour="cm-cancel"
               onClick={onBack}
               style={{
                 ...btnBase,
@@ -276,6 +278,7 @@ export function CorrectionPage({
             </button>
 
             <button
+              data-tour="cm-back"
               onClick={handleBack}
               style={{
                 ...btnBase,
@@ -288,6 +291,7 @@ export function CorrectionPage({
             </button>
             {!isStep3 && (
               <button
+                data-tour="cm-next"
                 onClick={handleNext}
                 style={{
                   ...btnBase,
@@ -458,7 +462,7 @@ export function CorrectionPage({
 
         {/* ── Right sidebar ── */}
         {showSidebar && (
-          <div>
+          <div data-tour="cm-side">
             {step === 3 && deckerData.decision && (
               <div
                 style={{
