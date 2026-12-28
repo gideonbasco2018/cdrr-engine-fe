@@ -152,11 +152,9 @@ export const updateDrug = async (drugId, updateData) => {
  * @param {string} canceledBy - Username of user canceling
  * @returns {Promise<Object>} Cancel result
  */
-export const cancelDrug = async (drugId, canceledBy) => {
+export const cancelDrug = async (drugId, info) => {
   try {
-    const response = await API.put(`/fda/drugs/${drugId}/cancel`, null, {
-      params: { canceled_by: canceledBy },
-    });
+    const response = await API.put(`/fda/drugs/${drugId}/cancel`, info);
     return response.data;
   } catch (error) {
     console.error('❌ Error canceling drug:', error);
@@ -169,9 +167,9 @@ export const cancelDrug = async (drugId, canceledBy) => {
  * @param {number} drugId - Drug ID
  * @returns {Promise<Object>} Restore result
  */
-export const restoreDrug = async (drugId) => {
+export const restoreDrug = async (drugId, info = {}) => {
   try {
-    const response = await API.put(`/fda/drugs/${drugId}/restore`);
+    const response = await API.put(`/fda/drugs/${drugId}/restore`, info);
     return response.data;
   } catch (error) {
     console.error('❌ Error restoring drug:', error);
@@ -279,8 +277,10 @@ export const bulkCreateFromDtns = async (dtnList, uploadedBy = null) => {
   }
 };
 
-export const getDrugAuditLogs = async (drugId) => {
-  const response = await API.get(`/fda/drugs/${drugId}/audit-logs`);
+export const getDrugAuditLogs = async (drugId, source = "manual") => {
+  const response = await API.get(`/fda/drugs/${drugId}/audit-logs`, {
+    params: { source },
+  });
   return response.data.data;
 };
 

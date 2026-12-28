@@ -364,3 +364,13 @@ export const getUploadReport = async (id) => {
   const response = await API.get(`/main-db/${id}`);
   return response.data;
 };
+
+
+// Generate the CPR PDF preview for a record
+export const previewCpr = async (id, data, signal) => {
+  const response = await API.post(`/main-db/${id}/cpr-preview`, data, {
+    responseType: "blob",
+    signal,
+  });
+  return response.data;
+};

@@ -86,6 +86,8 @@ function FDAAuditLogModal({ drug, onClose, darkMode }) {
                     "Field",
                     "Old Value",
                     "New Value",
+                    "Reason",
+                    "Remarks",
                   ].map((heading) => (
                     <th key={heading}>{heading}</th>
                   ))}
@@ -118,6 +120,8 @@ function FDAAuditLogModal({ drug, onClose, darkMode }) {
                       <td style={{ color: "#22c55e" }}>
                         {log.new_value || "(empty)"}
                       </td>
+                      <td>{log.reason || "-"}</td>
+                      <td>{log.remarks || "-"}</td>
                     </tr>
                   );
                 })}
@@ -130,7 +134,7 @@ function FDAAuditLogModal({ drug, onClose, darkMode }) {
       <style>{`
         .fdam-note { margin: 0; padding: 1.2rem; text-align: center; font-size: .75rem; color: var(--muted); }
         .fdam-table { overflow-x: auto; }
-        .fdam-table table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: .72rem; }
+           .fdam-table table { width: 100%; min-width: 900px; border-collapse: collapse; font-size: .72rem; }
         .fdam-table th, .fdam-table td { padding: .6rem .9rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); word-break: break-word; }
         .fdam-table th { color: var(--muted); font-weight: 600; }
         .fdam-table tbody tr:hover { background: var(--panel); }

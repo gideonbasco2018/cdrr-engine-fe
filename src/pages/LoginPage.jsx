@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { login } from "../api/auth";
 
@@ -19,6 +19,86 @@ const getInitialDarkMode = () => {
   const saved = localStorage.getItem("darkMode");
   return saved !== null ? saved === "true" : true; // default: dark
 };
+
+/* ── Falling snow (background only, sa likod ng card) ── */
+function Snowfall({ darkMode }) {
+  const canvasRef = useRef(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext("2d");
+    // walang snow kapag naka-off ang animations sa device
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const rgb = darkMode ? "255,255,255" : "120,150,190";
+    let width, height, flakes, frame;
+    let last = performance.now();
+
+    const makeFlake = () => ({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      r: Math.random() * 2.5 + 0.8, // laki
+      speed: Math.random() * 40 + 25, // bilis ng bagsak (px bawat segundo)
+      phase: Math.random() * Math.PI * 2, // para sa pag-ugoy
+      alpha: Math.random() * 0.5 + 0.3,
+    });
+
+    const resize = () => {
+      const dpr = window.devicePixelRatio || 1;
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // dami ng snow depende sa laki ng screen
+      const count = Math.min(220, Math.floor((width * height) / 9000));
+      flakes = Array.from({ length: count }, makeFlake);
+    };
+
+    const draw = (now) => {
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+      ctx.clearRect(0, 0, width, height);
+      for (const f of flakes) {
+        f.y += f.speed * dt;
+        f.phase += dt;
+        f.x += Math.sin(f.phase) * 15 * dt;
+        if (f.y > height + f.r) {
+          f.y = -f.r;
+          f.x = Math.random() * width;
+        }
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${rgb},${f.alpha})`;
+        ctx.fill();
+      }
+      frame = requestAnimationFrame(draw);
+    };
+
+    resize();
+    frame = requestAnimationFrame(draw);
+    window.addEventListener("resize", resize);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", resize);
+    };
+  }, [darkMode]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      style={{
+        position: "fixed",
+        inset: 0,
+        width: "100%",
+        height: "100%",
+        pointerEvents: "none",
+        zIndex: 0,
+      }}
+    />
+  );
+}
 
 function LoginPage() {
   const navigate = useNavigate();
@@ -292,6 +372,8 @@ function LoginPage() {
         }
       `}</style>
 
+      <Snowfall darkMode={darkMode} />
+
       {/* ═══════════════════════════════════════
           DARK / LIGHT MODE TOGGLE
       ═══════════════════════════════════════ */}
@@ -557,6 +639,8 @@ function LoginPage() {
           width: "100%",
           height: isMobile ? "auto" : "100%",
           maxWidth: "850px",
+          position: "relative",
+          zIndex: 1, // nasa ibabaw ng snow
           maxHeight: isMobile ? "none" : "550px",
           background: colors.cardBg,
           borderRadius: "18px",
