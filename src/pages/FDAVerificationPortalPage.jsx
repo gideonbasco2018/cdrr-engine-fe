@@ -29,6 +29,7 @@ import FDADataTable from "../components/fda/FDADataTable";
 import FDATablePagination from "../components/fda/FDATablePagination";
 import FDAAuditLogModal from "../components/fda/actions/FDAAuditLogModal";
 import FDAAnalyticsModal from "../components/fda/actions/FDAAnalyticsModal";
+import FDAReasonModal from "../components/fda/actions/FDAReasonModal";
 
 // Import filter utilities
 import { calculateStats, isExpired } from "../utils/FDAFilterHelpers";
@@ -122,6 +123,7 @@ function FDAVerificationPortalPage({ darkMode }) {
   };
 
   const [editResult, setEditResult] = useState(null);
+  const [reasonPrompt, setReasonPrompt] = useState(null);
 
   // Filter states
   const [filters, setFilters] = useState({
@@ -472,7 +474,15 @@ function FDAVerificationPortalPage({ darkMode }) {
     }
   };
 
-  const handleSaveEdit = async (formData) => {
+  const handleSaveEdit = (formData) => {
+    setReasonPrompt({
+      title: "Reason for Change",
+      required: true,
+      onSubmit: (info) => saveEdit(formData, info),
+    });
+  };
+
+  const saveEdit = async (formData, info) => {
     try {
       setLoading(true);
       await updateDrug(editModal.data.id, {
@@ -492,6 +502,7 @@ function FDAVerificationPortalPage({ darkMode }) {
         app_type: formData.app_type,
         issuance_date: formData.issuance_date,
         expiry_date: formData.expiry_date,
+        ...info,
       });
       setEditResult({
         success: true,
@@ -512,14 +523,24 @@ function FDAVerificationPortalPage({ darkMode }) {
     setCancelModal({ open: true, drugId, drugName, isCanceled });
   };
 
-  const handleCancelConfirm = async () => {
+  const handleCancelConfirm = () => {
+    setReasonPrompt({
+      title: cancelModal.isCanceled
+        ? "Restore Registration"
+        : "Reason for Cancellation",
+      required: !cancelModal.isCanceled,
+      onSubmit: confirmCancel,
+    });
+  };
+
+  const confirmCancel = async (info) => {
     const { drugId, isCanceled } = cancelModal;
     setLoading(true);
     try {
       if (isCanceled) {
-        await restoreDrug(drugId);
+        await restoreDrug(drugId, info);
       } else {
-        await cancelDrug(drugId, currentUser.username);
+        await cancelDrug(drugId, info);
       }
     } catch (err) {
       setCancelResult({
@@ -703,7 +724,7 @@ function FDAVerificationPortalPage({ darkMode }) {
 
   // Executes the bulk cancel/restore after the user confirms
   // (loops per row since there's no bulk endpoint on the backend yet)
-  const executeBulkAction = async () => {
+  const executeBulkAction = async (info) => {
     setBulkConfirmModal({ open: false });
 
     const selectedRows = filteredData.filter((d) => selectedIds.has(d.id));
@@ -716,7 +737,7 @@ function FDAVerificationPortalPage({ darkMode }) {
 
     for (const drug of toCancel) {
       try {
-        await cancelDrug(drug.id, currentUser.username);
+        await cancelDrug(drug.id, info);
         successCount++;
       } catch (err) {
         console.error(`Failed to cancel ${drug.id}:`, err);
@@ -725,7 +746,7 @@ function FDAVerificationPortalPage({ darkMode }) {
     }
     for (const drug of toRestore) {
       try {
-        await restoreDrug(drug.id);
+        await restoreDrug(drug.id, info);
         successCount++;
       } catch (err) {
         console.error(`Failed to restore ${drug.id}:`, err);
@@ -2273,7 +2294,14 @@ function FDAVerificationPortalPage({ darkMode }) {
                 Cancel
               </button>
               <button
-                onClick={executeBulkAction}
+                onClick={() => {
+                  setBulkConfirmModal({ open: false });
+                  setReasonPrompt({
+                    title: "Reason for Bulk Action",
+                    required: bulkToCancelCount > 0,
+                    onSubmit: executeBulkAction,
+                  });
+                }}
                 style={{
                   padding: "0.5rem 1.1rem",
                   background:
@@ -2294,6 +2322,18 @@ function FDAVerificationPortalPage({ darkMode }) {
         </div>
       )}
       {/* Modals */}
+      {reasonPrompt && (
+        <FDAReasonModal
+          title={reasonPrompt.title}
+          required={reasonPrompt.required}
+          darkMode={darkMode}
+          onClose={() => setReasonPrompt(null)}
+          onSubmit={(info) => {
+            setReasonPrompt(null);
+            reasonPrompt.onSubmit(info);
+          }}
+        />
+      )}
       <FDAAnalyticsModal
         isOpen={analyticsOpen}
         onClose={() => setAnalyticsOpen(false)}
