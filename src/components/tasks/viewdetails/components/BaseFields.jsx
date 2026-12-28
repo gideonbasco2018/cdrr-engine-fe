@@ -336,93 +336,66 @@ export function SummaryCard({ icon, label, value, accent, colors }) {
 /* ── StepIndicator ─────────────────────────────────────────────── */
 export function StepIndicator({ currentStep, steps, colors }) {
   return (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "flex-start",
-        gap: 0,
-        padding: "0 0.5rem",
-        width: "100%",
-      }}
-    >
+    <div style={{ display: "flex", alignItems: "center", width: "100%" }}>
       {steps.map((step, i) => {
         const stepNum = i + 1;
         const isCompleted = stepNum < currentStep;
         const isActive = stepNum === currentStep;
         const isLast = i === steps.length - 1;
+        const tone = isCompleted ? SUCCESS : isActive ? ACCENT : null;
         return (
           <div
-            key={i}
+            key={step}
             style={{
               display: "flex",
-              flexDirection: "column",
               alignItems: "center",
+              gap: "0.3rem",
               flex: isLast ? "none" : 1,
-              minWidth: 0,
             }}
           >
-            {/* Circle + connector row */}
-            <div
-              style={{ display: "flex", alignItems: "center", width: "100%" }}
-            >
-              <div
-                style={{
-                  width: "26px",
-                  height: "26px",
-                  borderRadius: "50%",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  fontSize: "0.65rem",
-                  fontWeight: "700",
-                  flexShrink: 0,
-                  transition: "all 0.3s ease",
-                  background: isCompleted
-                    ? SUCCESS
-                    : isActive
-                      ? ACCENT
-                      : colors.inputBg,
-                  border: isCompleted
-                    ? `2px solid ${SUCCESS}`
-                    : isActive
-                      ? `2px solid ${ACCENT}`
-                      : `2px solid ${colors.cardBorder}`,
-                  color: isCompleted || isActive ? "#fff" : colors.textTertiary,
-                  boxShadow: isActive ? `0 0 0 3px ${ACCENT}26` : "none",
-                }}
-              >
-                {isCompleted ? "✓" : stepNum}
-              </div>
-              {!isLast && (
-                <div
-                  style={{
-                    flex: 1,
-                    height: "2px",
-                    background: isCompleted ? SUCCESS : colors.cardBorder,
-                    margin: "0 4px",
-                    transition: "background 0.3s ease",
-                  }}
-                />
-              )}
-            </div>
-
-            {/* Label below circle */}
             <div
               style={{
-                marginTop: "0.28rem",
-                fontSize: "0.58rem",
-                fontWeight: isActive ? "700" : "500",
-                color: isActive
-                  ? ACCENT
-                  : isCompleted
-                    ? SUCCESS
-                    : colors.textTertiary,
+                width: 20,
+                height: 20,
+                boxSizing: "border-box",
+                borderRadius: "50%",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                flexShrink: 0,
+                fontSize: "0.6rem",
+                fontWeight: 700,
+                background: tone ?? colors.inputBg,
+                border: `2px solid ${tone ?? colors.cardBorder}`,
+                color: tone ? "#fff" : colors.textTertiary,
+              }}
+            >
+              {isCompleted ? "✓" : stepNum}
+            </div>
+
+            {/* Label beside the circle */}
+            <span
+              style={{
+                fontSize: "0.62rem",
+                fontWeight: isActive ? 700 : 500,
+                color: tone ?? colors.textTertiary,
                 whiteSpace: "nowrap",
-                textAlign: "center",
               }}
             >
               {step}
-            </div>
+            </span>
+
+            {!isLast && (
+              <div
+                style={{
+                  flex: 1,
+                  minWidth: 8,
+                  height: 2,
+                  marginRight: "0.3rem",
+                  background: isCompleted ? SUCCESS : colors.cardBorder,
+                }}
+              />
+            )}
           </div>
         );
       })}

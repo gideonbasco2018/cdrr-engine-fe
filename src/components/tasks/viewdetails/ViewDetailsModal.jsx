@@ -23,7 +23,7 @@ import { SpellCheckButton } from "./steps/SpellCheckButton";
 import DoctrackPanel from "./steps/DoctrackPanel";
 import { StepUploadDocuments } from "./steps/StepUploadDocuments";
 import { ACCENT } from "./steps/StepUIKit";
-
+import CprPreviewPanel from "./components/CprPreviewPanel";
 // Full Details now covers what used to be Basic Info + Full Details (merged)
 const STEPS = ["Full Details", "Documents", "App Logs", "Action"];
 
@@ -305,7 +305,8 @@ export default function ViewDetailsModal({
   const [doctrackOpen, setDoctrackOpen] = useState(false);
   const [doctrackRecord, setDoctrackRecord] = useState(null);
   const [showReleaseConfirm, setShowReleaseConfirm] = useState(false);
-
+  const [cprOpen, setCprOpen] = useState(false);
+  const [cprSlot, setCprSlot] = useState(null);
   if (!record) return null;
 
   const canEdit = EDITABLE_STEPS.includes(record?.applicationStep);
@@ -409,10 +410,14 @@ export default function ViewDetailsModal({
           : `${record.applicationStep}`;
 
   // Show the Edit Mode / QE notices only on the Full Details step (normal view)
-  const showHeaderNotices = !isCPR && currentStep === 1 && (canEdit || isQE);
+  const showHeaderNotices = !isCPR && currentStep === 1 && isQE;
 
   // Modal width expands when doctrack panel is open
-  const modalWidth = doctrackOpen ? "min(1380px, 97vw)" : "min(1100px, 95vw)";
+  const modalWidth = cprOpen
+    ? "97vw"
+    : doctrackOpen
+      ? "min(1380px, 97vw)"
+      : "min(1100px, 95vw)";
 
   return (
     <>
@@ -436,6 +441,7 @@ export default function ViewDetailsModal({
           left: "50%",
           transform: "translate(-50%, -50%)",
           width: modalWidth,
+          height: cprOpen ? "88vh" : "auto",
           maxHeight: "88vh",
           background: colors.cardBg,
           border: `1px solid ${colors.cardBorder}`,
@@ -460,9 +466,7 @@ export default function ViewDetailsModal({
         >
           <div
             style={{
-              padding: showHeaderNotices
-                ? "0.7rem 1.25rem 0.35rem"
-                : "0.85rem 1.25rem",
+              padding: "0.35rem 0.9rem",
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
@@ -491,7 +495,7 @@ export default function ViewDetailsModal({
                 >
                   {headerTitle}
                 </h2>
-                {isCPR && canEdit && (
+                {canEdit && (
                   <span
                     style={{
                       padding: "0.06rem 0.38rem",
@@ -617,9 +621,10 @@ export default function ViewDetailsModal({
             <div
               style={{
                 flex: 1,
-                maxWidth: "420px",
+                maxWidth: "520px",
                 position: "relative",
                 paddingBottom: isCPR ? 0 : "1rem",
+                zoom: 0.8,
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -716,12 +721,6 @@ export default function ViewDetailsModal({
                 marginTop: "-0.15rem",
               }}
             >
-              {canEdit && (
-                <HeaderNotice tone="warn">
-                  <strong>Edit Mode Active</strong> — dashed amber underline =
-                  modified. Saves on submit.
-                </HeaderNotice>
-              )}
               {isQE && (
                 <HeaderNotice tone="info">
                   <strong>Reg. No., SECPA, Released Info</strong> — available in{" "}
@@ -740,6 +739,7 @@ export default function ViewDetailsModal({
             display: "flex",
             flexDirection: "row",
             minHeight: 0,
+            position: "relative",
             overflow: "clip",
             borderRadius: "0 0 14px 14px",
           }}
@@ -748,6 +748,7 @@ export default function ViewDetailsModal({
           <div
             style={{
               flex: 1,
+              minWidth: 0,
               overflowY: "auto",
               padding: "1.1rem 1.25rem",
               minHeight: 0,
@@ -794,9 +795,22 @@ export default function ViewDetailsModal({
                 onClose={onClose}
                 onSuccess={onSuccess}
                 entryType={record.entryType ?? ""}
+                cprSlot={cprSlot}
+                onCprOpenChange={setCprOpen}
               />
             )}
           </div>
+          {/* CPR preview column, filled by CprPreviewPanel */}
+          <div
+            ref={setCprSlot}
+            className="cpr-slot"
+            style={{
+              display: cprOpen ? "flex" : "none",
+              width: "50%",
+              minHeight: 0,
+              borderLeft: `1px solid ${colors.cardBorder}`,
+            }}
+          />
 
           {/* Doctrack Panel — slides in on the right */}
           {doctrackOpen && doctrackRecord && (
@@ -811,7 +825,7 @@ export default function ViewDetailsModal({
         {/* ── Footer ── */}
         <div
           style={{
-            padding: "0.65rem 1.25rem",
+            padding: "0.3rem 0.9rem",
             borderTop: `1px solid ${colors.cardBorder}`,
             display: "flex",
             alignItems: "center",
@@ -864,11 +878,30 @@ export default function ViewDetailsModal({
             <div
               style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}
             >
+              {currentStep === 1 &&
+                !isQE &&
+                String(typeDocReleasedVal).trim().toUpperCase() === "CPR" && (
+                  <CprPreviewPanel
+                    record={record}
+                    editedFields={editedFields}
+                    approvalFields={{
+                      regNo: editedFields.regNo ?? record.regNo,
+                      secpaExpDate:
+                        editedFields.secpaExpDate ?? record.secpaExpDate,
+                      secpaIssuedOn:
+                        editedFields.secpaIssuedOn ?? record.secpaIssuedOn,
+                    }}
+                    colors={colors}
+                    slot={cprSlot}
+                    onOpenChange={setCprOpen}
+                    defaultOpen={false}
+                  />
+                )}
               {currentStep > 1 && (
                 <button
                   onClick={goPrev}
                   style={{
-                    padding: "0.45rem 0.9rem",
+                    padding: "0.25rem 0.8rem",
                     background: colors.inputBg,
                     border: `1px solid ${colors.cardBorder}`,
                     borderRadius: "7px",
@@ -885,9 +918,9 @@ export default function ViewDetailsModal({
                 <div
                   style={{
                     display: "flex",
-                    flexDirection: "column",
-                    alignItems: "flex-end",
-                    gap: "0.25rem",
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: "0.5rem",
                   }}
                 >
                   {isNextBlocked && (
@@ -910,7 +943,7 @@ export default function ViewDetailsModal({
                     onClick={goNext}
                     disabled={isNextBlocked}
                     style={{
-                      padding: "0.45rem 1.1rem",
+                      padding: "0.25rem 1rem",
                       background: isNextBlocked ? "#93c5fd" : ACCENT,
                       border: "none",
                       borderRadius: "7px",
@@ -962,7 +995,17 @@ export default function ViewDetailsModal({
         />
       )}
 
-      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+      <style>{`
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @media (max-width: 1000px) {
+          .cpr-slot {
+            position: absolute;
+            inset: 0;
+            width: 100% !important;
+            z-index: 5;
+          }
+        }
+      `}</style>
     </>
   );
 }

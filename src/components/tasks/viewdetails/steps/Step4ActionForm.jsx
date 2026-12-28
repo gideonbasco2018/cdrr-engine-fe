@@ -1,6 +1,8 @@
 // components/tasks/viewdetails/steps/Step1FullDetails.jsx
 import { useState, useEffect } from "react";
 import { getUsersByGroup, getUser } from "../../../../api/auth";
+import CprConditionPicker from "../components/CprConditionPicker";
+import CprPreviewPanel from "../components/CprPreviewPanel";
 import {
   createApplicationLog,
   updateApplicationLog,
@@ -240,10 +242,12 @@ const QE_APPROVAL_FIELD_KEYS = [
   // "dateReleased",
   "typeDocReleased",
   "attaReleased",
-  // "cprCond",
-  // "cprCondRemarks",
-  // "cprCondAddRemarks",
+  "cprCond",
+  "cprCondRemarks",
+  "cprCondAddRemarks",
 ];
+
+const CPR_ONLY_KEYS = ["cprCond", "cprCondRemarks", "cprCondAddRemarks"];
 
 const QE_APPROVAL_FIELD_LABELS = {
   regNo: "Registration No.",
@@ -314,6 +318,8 @@ export function Step4ActionForm({
   onClose,
   onSuccess,
   entryType = "",
+  cprSlot,
+  onCprOpenChange,
 }) {
   const [formData, setFormData] = useState({
     currentUserDisplay: "",
@@ -1477,7 +1483,11 @@ export function Step4ActionForm({
               gap: "0.6rem",
             }}
           >
-            {QE_APPROVAL_FIELD_KEYS.map((key) => {
+            {QE_APPROVAL_FIELD_KEYS.filter(
+              (key) =>
+                !CPR_ONLY_KEYS.includes(key) ||
+                approvalFields.typeDocReleased === "CPR",
+            ).map((key) => {
               const isDate = QE_APPROVAL_DATE_FIELDS.has(key);
               const isMultiline = QE_APPROVAL_MULTILINE_FIELDS.has(key);
 
@@ -1559,7 +1569,14 @@ export function Step4ActionForm({
               }
 
               return (
-                <div key={key}>
+                <div
+                  key={key}
+                  style={{
+                    gridColumn: CPR_ONLY_KEYS.includes(key)
+                      ? "1 / -1"
+                      : undefined,
+                  }}
+                >
                   <label style={labelStyle}>
                     {QE_APPROVAL_FIELD_LABELS[key]}
                     {effectiveRequiredFields.has(key) && (
@@ -1579,7 +1596,13 @@ export function Step4ActionForm({
                         ⚠️ Required
                       </p>
                     )}
-                  {isMultiline ? (
+                  {key === "cprCond" ? (
+                    <CprConditionPicker
+                      value={approvalFields[key]}
+                      onChange={(v) => handleApprovalField(key, v)}
+                      colors={colors}
+                    />
+                  ) : isMultiline ? (
                     <textarea
                       value={approvalFields[key]}
                       onChange={(e) => handleApprovalField(key, e.target.value)}
@@ -1615,6 +1638,24 @@ export function Step4ActionForm({
             })}
           </div>
         </div>
+      )}
+      {isQEForApproval && approvalFields.typeDocReleased === "CPR" && (
+        <CprPreviewPanel
+          record={record}
+          editedFields={{
+            ...editedFields,
+            ...Object.fromEntries(
+              CPR_ONLY_KEYS.filter(
+                (k) => approvalFields[k] !== (record[k] ?? ""),
+              ).map((k) => [k, approvalFields[k]]),
+            ),
+          }}
+          supervisor={nextStep === "Supervisor" ? formData.assignee : ""}
+          approvalFields={approvalFields}
+          colors={colors}
+          slot={cprSlot}
+          onOpenChange={onCprOpenChange}
+        />
       )}
 
       {/* Decision Result — LRD Chief Admin or OD-Releasing */}

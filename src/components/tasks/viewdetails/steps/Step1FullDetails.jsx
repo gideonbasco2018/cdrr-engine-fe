@@ -18,6 +18,7 @@ import {
   RequiredBadge,
   LabelWidthContext,
 } from "./StepUIKit";
+import CprConditionPicker from "../components/CprConditionPicker";
 /* ================================================================== */
 /*  Searchable dropdown / combobox                                     */
 /* ================================================================== */
@@ -369,6 +370,12 @@ function LVField({
             onFocus={handleFocus}
             onBlur={handleBlur}
           />
+        ) : type === "cprCondition" ? (
+          <CprConditionPicker
+            value={currentVal}
+            onChange={(v) => onChange(fieldKey, v)}
+            colors={colors}
+          />
         ) : type === "country" ? (
           <SearchableSelect
             value={currentVal || ""}
@@ -545,7 +552,14 @@ export function Step1FullDetails({
   ];
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "0.7rem" }}>
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: "0.7rem",
+        containerType: "inline-size",
+      }}
+    >
       {isQAAdmin && (
         <Notice
           tone={missingFields.length > 0 ? "error" : "ok"}
@@ -732,7 +746,7 @@ export function Step1FullDetails({
         .s1fd-col-left, .s1fd-col-right { min-width: 0; display: flex; flex-direction: column; }
         .s1fd-col-left { flex: 1 1 60%; }
         .s1fd-col-right { flex: 0 0 40%; }
-        @media (max-width: 760px) {
+        @container (max-width: 760px) {
           .s1fd-two-col { flex-direction: column; }
           .s1fd-col-left, .s1fd-col-right { flex: 1 1 100%; width: 100%; }
           .s1fd-lv-grid { grid-template-columns: 1fr !important; }
@@ -950,7 +964,7 @@ export function Step1FullDetails({
             >
               {row("CPR Condition", "cprCond", {
                 wide: true,
-                type: "textarea",
+                type: "cprCondition",
               })}
               {row("CPR Condition Remarks", "cprCondRemarks", {
                 wide: true,
