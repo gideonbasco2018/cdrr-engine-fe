@@ -29,6 +29,8 @@ import {
   addWorkingDays,
   countWorkingDays,
   findPreviousEvaluator,
+  dayAfter,
+  isExpiryInvalid,
 } from "../config/helpers";
 import { DEFAULT_WORKING_DAYS } from "../config/workflow";
 import {
@@ -38,6 +40,7 @@ import {
 
 import { createDoctrackLogByRsn } from "../../../../api/doctrack";
 import { bulkCreateFromDtns } from "../../../../api/fdaverifportal";
+import { createPortal } from "react-dom";
 
 /* ─── helpers ─────────────────────────────────────────────────── */
 const RETURNS_TO_EVALUATOR = (currentStep, decision) =>
@@ -310,6 +313,191 @@ const buildLRDDoctrack = (typeDoc, isOic) =>
     isOic ? "LRD (OIC) Chief" : "LRD Chief"
   } and forwarded to CDRR Director for signing`;
 
+/* ── Success dialog shown after the step is submitted ── */
+function SuccessModal({ info, closing, onDone, colors }) {
+  return createPortal(
+    <div
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 1200,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        background: "rgba(0,0,0,0.55)",
+        backdropFilter: "blur(2px)",
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        style={{
+          width: "min(360px, 92vw)",
+          background: colors.cardBg,
+          border: `1px solid ${colors.cardBorder}`,
+          borderRadius: "14px",
+          boxShadow: "0 20px 50px rgba(0,0,0,0.45)",
+          padding: "1.5rem 1.4rem 1.2rem",
+          textAlign: "center",
+        }}
+      >
+        <div
+          style={{
+            width: 52,
+            height: 52,
+            margin: "0 auto 0.8rem",
+            borderRadius: "50%",
+            background: "rgba(16,185,129,0.15)",
+            color: "#10b981",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            fontSize: "1.6rem",
+            fontWeight: 700,
+          }}
+        >
+          ✓
+        </div>
+        <h3
+          style={{
+            margin: "0 0 0.4rem",
+            fontSize: "0.95rem",
+            color: colors.textPrimary,
+          }}
+        >
+          Successfully Submitted
+        </h3>
+        <p
+          style={{
+            margin: "0 0 1.1rem",
+            fontSize: "0.75rem",
+            lineHeight: 1.6,
+            color: colors.textSecondary,
+          }}
+        >
+          <strong style={{ color: colors.textPrimary }}>{info.step}</strong> for
+          DTN <strong style={{ color: colors.textPrimary }}>{info.dtn}</strong>{" "}
+          has been completed.
+          {info.nextStep && (
+            <>
+              <br />
+              Next step:{" "}
+              <strong style={{ color: "#2196F3" }}>{info.nextStep}</strong>
+            </>
+          )}
+        </p>
+        <button
+          autoFocus
+          onClick={onDone}
+          disabled={closing}
+          style={{
+            width: "100%",
+            padding: "0.6rem",
+            background: "#2196F3",
+            border: "none",
+            borderRadius: "8px",
+            color: "#fff",
+            fontSize: "0.8rem",
+            fontWeight: 700,
+            cursor: closing ? "wait" : "pointer",
+          }}
+        >
+          {closing ? "Closing..." : "Done"}
+        </button>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+/* ── Dialog for validation and submission errors ── */
+function ErrorModal({ error, onClose, colors }) {
+  return createPortal(
+    <div
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 1200,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        background: "rgba(0,0,0,0.55)",
+        backdropFilter: "blur(2px)",
+      }}
+    >
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        style={{
+          width: "min(360px, 92vw)",
+          background: colors.cardBg,
+          border: `1px solid ${colors.cardBorder}`,
+          borderRadius: "14px",
+          boxShadow: "0 20px 50px rgba(0,0,0,0.45)",
+          padding: "1.5rem 1.4rem 1.2rem",
+          textAlign: "center",
+        }}
+      >
+        <div
+          style={{
+            width: 52,
+            height: 52,
+            margin: "0 auto 0.8rem",
+            borderRadius: "50%",
+            background: "rgba(239,68,68,0.15)",
+            color: "#ef4444",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            fontSize: "1.6rem",
+            fontWeight: 700,
+          }}
+        >
+          !
+        </div>
+        <h3
+          style={{
+            margin: "0 0 0.4rem",
+            fontSize: "0.95rem",
+            color: colors.textPrimary,
+          }}
+        >
+          {error.title}
+        </h3>
+        <p
+          style={{
+            margin: "0 0 1.1rem",
+            fontSize: "0.75rem",
+            lineHeight: 1.6,
+            color: colors.textSecondary,
+            wordBreak: "break-word",
+          }}
+        >
+          {error.message}
+        </p>
+        <button
+          autoFocus
+          onClick={onClose}
+          style={{
+            width: "100%",
+            padding: "0.6rem",
+            background: "#2196F3",
+            border: "none",
+            borderRadius: "8px",
+            color: "#fff",
+            fontSize: "0.8rem",
+            fontWeight: 700,
+            cursor: "pointer",
+          }}
+        >
+          OK
+        </button>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 /* ─── Component ───────────────────────────────────────────────── */
 export function Step4ActionForm({
   record,
@@ -320,6 +508,7 @@ export function Step4ActionForm({
   entryType = "",
   cprSlot,
   onCprOpenChange,
+  active = true,
 }) {
   const [formData, setFormData] = useState({
     currentUserDisplay: "",
@@ -333,6 +522,9 @@ export function Step4ActionForm({
     decisionAuthorityName: "",
   });
   const [loading, setLoading] = useState(false);
+  const [successInfo, setSuccessInfo] = useState(null);
+  const [closing, setClosing] = useState(false);
+  const [errorInfo, setErrorInfo] = useState(null);
   const [loadingUsers, setLoadingUsers] = useState(false);
   const [assigneeOptions, setAssigneeOptions] = useState([]);
   const [currentUser, setCurrentUser] = useState(null);
@@ -698,7 +890,7 @@ export function Step4ActionForm({
         setLoadingAuthority(false);
       }
     })();
-  }, [isLRDChiefAdmin, isODReleasing]);
+  }, [isLRDChiefAdmin, isPRSDDChiefAdmin, isODReleasing]);
 
   const handleWorkingDaysChange = (days) => {
     setWorkingDays(days);
@@ -783,9 +975,15 @@ export function Step4ActionForm({
   const resolveAssigneeId = (username) =>
     assigneeOptions.find((u) => u.username === username)?.id ?? null;
 
+  const isApprovalDateInvalid =
+    isQEForApproval &&
+    isExpiryInvalid(approvalFields.secpaIssuedOn, approvalFields.secpaExpDate);
+
   /* ── Validation ── */
   const isSubmitDisabled =
     loading ||
+    !!successInfo ||
+    isApprovalDateInvalid ||
     !formData.decision ||
     !formData.doctrackRemarks.trim() ||
     ((isForCompliance || isComplianceParallel) && !deadlineDate) ||
@@ -850,38 +1048,34 @@ export function Step4ActionForm({
 
   /* ── Submit ── */
   const handleSubmit = async () => {
-    if (!formData.decision) {
-      alert("⚠️ Please select a Decision.");
-      return;
-    }
-    if (actionConfig && !formData.action) {
-      alert("⚠️ Please select an Action.");
-      return;
-    }
-    if (needsAssignee && !hasAssignee) {
-      alert("⚠️ Please assign a next user.");
-      return;
-    }
-    if (isParallelSEStatistician && !statisticianAssignee) {
-      alert("⚠️ Please assign an S&E Statistician.");
-      return;
-    }
-    if (
-      (isLRDChiefAdmin || isPRSDDChiefAdmin || isODReleasing) &&
-      !formData.decisionResult
-    ) {
-      alert("⚠️ Please select a Decision Result.");
-      return;
-    }
-    if (
-      (isLRDChiefAdmin || isPRSDDChiefAdmin || isODReleasing) &&
-      !formData.decisionAuthorityId
-    ) {
-      alert("⚠️ Please select a Decision Authority.");
-      return;
-    }
-    if (!record.id || !record.mainDbId) {
-      alert("❌ Cannot submit: Record IDs are missing.");
+    const needsDecisionDetails =
+      isLRDChiefAdmin || isPRSDDChiefAdmin || isODReleasing;
+
+    // The first failed rule is shown to the user
+    const invalid = [
+      [!formData.decision, "Please select an Action."],
+      [actionConfig && !formData.action, "Please select a Recommendation."],
+      [needsAssignee && !hasAssignee, "Please assign a next user."],
+      [
+        isParallelSEStatistician && !statisticianAssignee,
+        "Please assign an S&E Statistician.",
+      ],
+      [
+        needsDecisionDetails && !formData.decisionResult,
+        "Please select a Decision Result.",
+      ],
+      [
+        needsDecisionDetails && !formData.decisionAuthorityId,
+        "Please select a Decision Authority.",
+      ],
+      [
+        !record.id || !record.mainDbId,
+        "Cannot submit because the record IDs are missing.",
+      ],
+    ].find(([failed]) => failed);
+
+    if (invalid) {
+      setErrorInfo({ title: "Incomplete Submission", message: invalid[1] });
       return;
     }
 
@@ -964,7 +1158,10 @@ export function Step4ActionForm({
         );
 
         if (!doctrackResult) {
-          alert("❌ Failed to insert Doctrack log.\n\nSubmission cancelled.");
+          setErrorInfo({
+            title: "Submission Cancelled",
+            message: "Failed to insert the Doctrack log.",
+          });
           setLoading(false);
           return;
         }
@@ -984,7 +1181,7 @@ export function Step4ActionForm({
         accomplished_date: formattedDateTime,
         del_last_index: 0,
         del_thread: "Close",
-        ...(isLRDChiefAdmin || isODReleasing
+        ...(isLRDChiefAdmin || isPRSDDChiefAdmin || isODReleasing
           ? {
               decision_result: formData.decisionResult,
               decision_authority_id: formData.decisionAuthorityId,
@@ -1196,18 +1393,46 @@ export function Step4ActionForm({
         }
       }
 
-      if (onSuccess) await onSuccess();
-      onClose();
-      alert("✅ Completed successfully!");
+      setSuccessInfo({
+        step: currentStep,
+        dtn: record.dtn,
+        nextStep: effectiveNextStep,
+      });
     } catch (err) {
-      alert(`❌ Failed to submit: ${err.message}`);
+      setErrorInfo({ title: "Submission Failed", message: err.message });
     } finally {
       setLoading(false);
     }
   };
 
+  // Refresh the list and close the record only after the user acknowledges
+  const handleDone = async () => {
+    setClosing(true);
+    try {
+      await onSuccess?.();
+    } finally {
+      onClose();
+    }
+  };
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+      {successInfo && (
+        <SuccessModal
+          info={successInfo}
+          closing={closing}
+          onDone={handleDone}
+          colors={colors}
+        />
+      )}
+      {errorInfo && (
+        <ErrorModal
+          error={errorInfo}
+          onClose={() => setErrorInfo(null)}
+          colors={colors}
+        />
+      )}
+
       {/* Record context banner */}
       <div
         style={{
@@ -1596,6 +1821,17 @@ export function Step4ActionForm({
                         ⚠️ Required
                       </p>
                     )}
+                  {key === "secpaExpDate" && isApprovalDateInvalid && (
+                    <p
+                      style={{
+                        fontSize: "0.65rem",
+                        color: "#ef4444",
+                        margin: "0 0 0.2rem",
+                      }}
+                    >
+                      Expiry Date must be later than the Issuance Date.
+                    </p>
+                  )}
                   {key === "cprCond" ? (
                     <CprConditionPicker
                       value={approvalFields[key]}
@@ -1622,6 +1858,11 @@ export function Step4ActionForm({
                   ) : (
                     <input
                       type={isDate ? "date" : "text"}
+                      min={
+                        key === "secpaExpDate"
+                          ? dayAfter(approvalFields.secpaIssuedOn)
+                          : undefined
+                      }
                       value={approvalFields[key]}
                       onChange={(e) => handleApprovalField(key, e.target.value)}
                       style={{ ...inp, cursor: isDate ? "pointer" : "text" }}
@@ -1639,24 +1880,26 @@ export function Step4ActionForm({
           </div>
         </div>
       )}
-      {isQEForApproval && approvalFields.typeDocReleased === "CPR" && (
-        <CprPreviewPanel
-          record={record}
-          editedFields={{
-            ...editedFields,
-            ...Object.fromEntries(
-              CPR_ONLY_KEYS.filter(
-                (k) => approvalFields[k] !== (record[k] ?? ""),
-              ).map((k) => [k, approvalFields[k]]),
-            ),
-          }}
-          supervisor={nextStep === "Supervisor" ? formData.assignee : ""}
-          approvalFields={approvalFields}
-          colors={colors}
-          slot={cprSlot}
-          onOpenChange={onCprOpenChange}
-        />
-      )}
+      {active &&
+        isQEForApproval &&
+        approvalFields.typeDocReleased === "CPR" && (
+          <CprPreviewPanel
+            record={record}
+            editedFields={{
+              ...editedFields,
+              ...Object.fromEntries(
+                CPR_ONLY_KEYS.filter(
+                  (k) => approvalFields[k] !== (record[k] ?? ""),
+                ).map((k) => [k, approvalFields[k]]),
+              ),
+            }}
+            supervisor={nextStep === "Supervisor" ? formData.assignee : ""}
+            approvalFields={approvalFields}
+            colors={colors}
+            slot={cprSlot}
+            onOpenChange={onCprOpenChange}
+          />
+        )}
 
       {/* Decision Result — LRD Chief Admin or OD-Releasing */}
       {(isLRDChiefAdmin || isPRSDDChiefAdmin || isODReleasing) && (
@@ -1841,24 +2084,49 @@ export function Step4ActionForm({
       {isLRDChiefAdmin && (
         <div>
           <label style={labelStyle}>Type Doc Released</label>
-          <select
-            value={typeDocIsOthers ? "Others" : approvalFields.typeDocReleased}
-            onChange={(e) => handleTypeDocSelect(e.target.value)}
-            style={{ ...inp, cursor: "pointer" }}
-            onFocus={(e) => {
-              e.target.style.borderColor = "#2196F3";
-            }}
-            onBlur={(e) => {
-              e.target.style.borderColor = colors.inputBorder;
-            }}
-          >
-            <option value="">Select type...</option>
-            {TYPE_DOC_OPTIONS.map((o) => (
-              <option key={o} value={o}>
-                {o}
-              </option>
-            ))}
-          </select>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+            <select
+              value={
+                typeDocIsOthers ? "Others" : approvalFields.typeDocReleased
+              }
+              onChange={(e) => handleTypeDocSelect(e.target.value)}
+              style={{ ...inp, flex: 1, minWidth: 0, cursor: "pointer" }}
+              onFocus={(e) => {
+                e.target.style.borderColor = "#2196F3";
+              }}
+              onBlur={(e) => {
+                e.target.style.borderColor = colors.inputBorder;
+              }}
+            >
+              <option value="">Select type...</option>
+              {TYPE_DOC_OPTIONS.map((o) => (
+                <option key={o} value={o}>
+                  {o}
+                </option>
+              ))}
+            </select>
+
+            {active && approvalFields.typeDocReleased === "CPR" && (
+              <div style={{ flexShrink: 0 }}>
+                <CprPreviewPanel
+                  record={record}
+                  editedFields={editedFields}
+                  approvalFields={{
+                    regNo: editedFields.regNo ?? approvalFields.regNo,
+                    secpaExpDate:
+                      editedFields.secpaExpDate ?? approvalFields.secpaExpDate,
+                    secpaIssuedOn:
+                      editedFields.secpaIssuedOn ??
+                      approvalFields.secpaIssuedOn,
+                  }}
+                  colors={colors}
+                  slot={cprSlot}
+                  onOpenChange={onCprOpenChange}
+                  defaultOpen={false}
+                />
+              </div>
+            )}
+          </div>
           {typeDocIsOthers && (
             <input
               type="text"

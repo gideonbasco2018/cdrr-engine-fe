@@ -5,6 +5,9 @@ import {
   countWorkingDays,
   todayStr,
   fmtDeadline,
+  isExpiryInvalid,
+  RELEASED_FIELD_KEYS,
+  getReleasedRequiredFields,
 } from "./config/helpers";
 import { EDITABLE_STEPS } from "./config/workflow";
 import {
@@ -292,6 +295,101 @@ function ReleaseConfirmModal({
   );
 }
 
+/* ── Warning shown when leaving the Documents step with pending files ── */
+function PendingUploadModal({ count, onStay, onContinue, colors }) {
+  const fileText = count === 1 ? "1 file has" : `${count} files have`;
+  const button = {
+    padding: "0.45rem 0.9rem",
+    borderRadius: "7px",
+    fontSize: "0.72rem",
+    fontWeight: 700,
+    cursor: "pointer",
+  };
+
+  return (
+    <div
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 1100,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        background: "rgba(0,0,0,0.55)",
+        backdropFilter: "blur(2px)",
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        style={{
+          width: "min(420px, 92vw)",
+          background: colors.cardBg,
+          border: `1px solid ${colors.cardBorder}`,
+          borderRadius: "12px",
+          boxShadow: "0 20px 50px rgba(0,0,0,0.45)",
+          padding: "1.1rem 1.2rem",
+        }}
+      >
+        <h3
+          style={{
+            margin: "0 0 0.6rem",
+            fontSize: "0.85rem",
+            color: colors.textPrimary,
+          }}
+        >
+          ⚠️ Files Not Yet Uploaded
+        </h3>
+        <p
+          style={{
+            margin: "0 0 1rem",
+            fontSize: "0.74rem",
+            lineHeight: 1.6,
+            color: colors.textSecondary,
+          }}
+        >
+          <strong style={{ color: colors.textPrimary }}>{fileText}</strong> not
+          been uploaded yet. Submitting this application will{" "}
+          <strong style={{ color: colors.textPrimary }}>not</strong> include
+          pending files. To save them to the system, go back and click{" "}
+          <strong style={{ color: ACCENT }}>Upload</strong> first.
+        </p>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "flex-end",
+            flexWrap: "wrap",
+            gap: "0.5rem",
+          }}
+        >
+          <button
+            onClick={onContinue}
+            style={{
+              ...button,
+              background: colors.inputBg,
+              border: `1px solid ${colors.cardBorder}`,
+              color: colors.textPrimary,
+            }}
+          >
+            Continue without uploading
+          </button>
+          <button
+            onClick={onStay}
+            style={{
+              ...button,
+              background: ACCENT,
+              border: "none",
+              color: "#fff",
+            }}
+          >
+            Go back and upload
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function ViewDetailsModal({
   record,
   onClose,
@@ -308,6 +406,18 @@ export default function ViewDetailsModal({
   const [cprOpen, setCprOpen] = useState(false);
   const [cprSlot, setCprSlot] = useState(null);
   const [cprButtonSlot, setCprButtonSlot] = useState(null);
+
+  // Keep the Action step mounted after the first visit so its inputs are not lost
+  const [actionVisited, setActionVisited] = useState(false);
+  if (currentStep === 4 && !actionVisited) setActionVisited(true);
+
+  // Keep the Documents step mounted so staged files are not lost
+  const [docsVisited, setDocsVisited] = useState(false);
+
+  const [pendingFileCount, setPendingFileCount] = useState(0);
+  const [showUploadWarning, setShowUploadWarning] = useState(false);
+
+  if (currentStep === 2 && !docsVisited) setDocsVisited(true);
 
   if (!record) return null;
 
@@ -332,12 +442,26 @@ export default function ViewDetailsModal({
   // Full Details (step 1) now covers what used to be split across
   // Step 1 (Basic Info) + Step 2 (Full Details) — merge both required-field
   // sets into a single list since it's one step now.
-  const fullDetailsMissing = isQAAdmin
-    ? getMissingFields([
-        ...getStep1RequiredFields(record, editedFields),
-        ...QA_ADMIN_REQUIRED_FIELDS.step2,
-      ])
+  const releasedType =
+    editedFields.typeDocReleased ?? record.typeDocReleased ?? "";
+
+  // Released Information has its own rules, based on the document type
+  const requiredKeys = isQAAdmin
+    ? [
+        ...[
+          ...getStep1RequiredFields(record, editedFields),
+          ...QA_ADMIN_REQUIRED_FIELDS.step2,
+        ].filter((key) => !RELEASED_FIELD_KEYS.includes(key)),
+        ...getReleasedRequiredFields(releasedType),
+      ]
     : [];
+
+  const fullDetailsMissing = getMissingFields(requiredKeys);
+
+  // "N/A" is not a valid document type
+  if (isQAAdmin && String(releasedType).trim().toUpperCase() === "N/A") {
+    fullDetailsMissing.push("typeDocReleased");
+  }
 
   const classificationVal =
     "prodClassPrescript" in editedFields
@@ -346,9 +470,20 @@ export default function ViewDetailsModal({
   const isClassificationInvalid =
     !classificationVal || !CLASSIFICATION_OPTIONS.includes(classificationVal);
 
+  // Only block when the user can actually fix the dates on this step
+  const isDateInvalid =
+    canEdit &&
+    !isQE &&
+    isExpiryInvalid(
+      editedFields.secpaIssuedOn ?? record.secpaIssuedOn,
+      editedFields.secpaExpDate ?? record.secpaExpDate,
+    );
+
   const isNextBlocked =
     currentStep === 1 &&
-    ((isQAAdmin && fullDetailsMissing.length > 0) || isClassificationInvalid);
+    ((isQAAdmin && fullDetailsMissing.length > 0) ||
+      isClassificationInvalid ||
+      isDateInvalid);
 
   // Current "Type Doc Released" value (edited takes precedence over record)
   const typeDocReleasedVal =
@@ -361,6 +496,11 @@ export default function ViewDetailsModal({
   };
 
   const goNext = () => {
+    // Warn before leaving the Documents step with files not yet uploaded
+    if (currentStep === 2 && pendingFileCount > 0) {
+      setShowUploadWarning(true);
+      return;
+    }
     if (isNextBlocked) return;
     // QA Admin leaving Step 1 → confirm the Type Doc Released value first,
     // since it drives what gets pushed to the DBMS (and VerifiPortal for CPR).
@@ -654,6 +794,7 @@ export default function ViewDetailsModal({
                   currentStep={currentStep}
                   steps={STEPS}
                   colors={colors}
+                  onStepClick={setCurrentStep}
                 />
               )}
             </div>
@@ -780,27 +921,43 @@ export default function ViewDetailsModal({
                 cprButtonSlotRef={setCprButtonSlot}
               />
             )}
-            {!isCPR && currentStep === 2 && (
-              <StepUploadDocuments
-                record={record}
-                colors={colors}
-                darkMode={darkMode}
-              />
+            {docsVisited && (
+              <div
+                style={{
+                  display: !isCPR && currentStep === 2 ? "block" : "none",
+                }}
+              >
+                <StepUploadDocuments
+                  key={record.id}
+                  record={record}
+                  colors={colors}
+                  darkMode={darkMode}
+                  onStagedChange={setPendingFileCount}
+                />
+              </div>
             )}
             {!isCPR && currentStep === 3 && (
               <Step3AppLogs record={record} colors={colors} />
             )}
-            {!isCPR && currentStep === 4 && (
-              <Step4ActionForm
-                record={record}
-                editedFields={editedFields}
-                colors={colors}
-                onClose={onClose}
-                onSuccess={onSuccess}
-                entryType={record.entryType ?? ""}
-                cprSlot={cprSlot}
-                onCprOpenChange={setCprOpen}
-              />
+            {actionVisited && (
+              <div
+                style={{
+                  display: !isCPR && currentStep === 4 ? "block" : "none",
+                }}
+              >
+                <Step4ActionForm
+                  key={record.id}
+                  active={!isCPR && currentStep === 4}
+                  record={record}
+                  editedFields={editedFields}
+                  colors={colors}
+                  onClose={onClose}
+                  onSuccess={onSuccess}
+                  entryType={record.entryType ?? ""}
+                  cprSlot={cprSlot}
+                  onCprOpenChange={setCprOpen}
+                />
+              </div>
             )}
           </div>
           {/* CPR preview column, filled by CprPreviewPanel */}
@@ -959,11 +1116,13 @@ export default function ViewDetailsModal({
                         textAlign: "right",
                       }}
                     >
-                      {isClassificationInvalid
-                        ? "Please select a valid Classification"
-                        : `${missingCount} required field${
-                            missingCount !== 1 ? "s" : ""
-                          } must be filled first`}
+                      {isDateInvalid
+                        ? "Expiry Date must be later than the Issuance Date"
+                        : isClassificationInvalid
+                          ? "Please select a valid Classification"
+                          : `${missingCount} required field${
+                              missingCount !== 1 ? "s" : ""
+                            } must be filled first`}
                     </span>
                   )}
                   <button
@@ -1019,6 +1178,18 @@ export default function ViewDetailsModal({
           onConfirm={handleConfirmRelease}
           colors={colors}
           darkMode={darkMode}
+        />
+      )}
+
+      {showUploadWarning && (
+        <PendingUploadModal
+          count={pendingFileCount}
+          colors={colors}
+          onStay={() => setShowUploadWarning(false)}
+          onContinue={() => {
+            setShowUploadWarning(false);
+            advanceStep();
+          }}
         />
       )}
 

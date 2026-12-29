@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import ReactDOM from "react-dom";
-
+import { dayAfter } from "../config/helpers";
 // ─── Country list (trimmed for brevity, same as UpdateCPRModal) ───
 const COUNTRY_LIST = [
   "Afghanistan",
@@ -635,6 +635,9 @@ export function StepCPRView({
     canEdit ? (
       <input
         type="date"
+        min={
+          field === "secpaExpDate" ? dayAfter(get("secpaIssuedOn")) : undefined
+        }
         value={toInputDate(get(field))}
         onChange={set(field)}
         onFocus={of_}

@@ -334,7 +334,7 @@ export function SummaryCard({ icon, label, value, accent, colors }) {
 }
 
 /* ── StepIndicator ─────────────────────────────────────────────── */
-export function StepIndicator({ currentStep, steps, colors }) {
+export function StepIndicator({ currentStep, steps, colors, onStepClick }) {
   return (
     <div style={{ display: "flex", alignItems: "center", width: "100%" }}>
       {steps.map((step, i) => {
@@ -353,37 +353,63 @@ export function StepIndicator({ currentStep, steps, colors }) {
               flex: isLast ? "none" : 1,
             }}
           >
-            <div
+            {/* Only previous steps can be clicked */}
+            <button
+              type="button"
+              disabled={!isCompleted}
+              onClick={() => onStepClick?.(stepNum)}
+              title={isCompleted ? `Back to ${step}` : undefined}
               style={{
-                width: 20,
-                height: 20,
-                boxSizing: "border-box",
-                borderRadius: "50%",
                 display: "flex",
                 alignItems: "center",
-                justifyContent: "center",
-                flexShrink: 0,
-                fontSize: "0.6rem",
-                fontWeight: 700,
-                background: tone ?? colors.inputBg,
-                border: `2px solid ${tone ?? colors.cardBorder}`,
-                color: tone ? "#fff" : colors.textTertiary,
+                gap: "0.3rem",
+                padding: "0.15rem 0.35rem",
+                background: "transparent",
+                border: "none",
+                borderRadius: 6,
+                fontFamily: "inherit",
+                cursor: isCompleted ? "pointer" : "default",
+              }}
+              onMouseEnter={(e) => {
+                if (isCompleted)
+                  e.currentTarget.style.background = "rgba(16,185,129,0.15)";
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.background = "transparent";
               }}
             >
-              {isCompleted ? "✓" : stepNum}
-            </div>
+              <span
+                style={{
+                  width: 20,
+                  height: 20,
+                  boxSizing: "border-box",
+                  borderRadius: "50%",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  flexShrink: 0,
+                  fontSize: "0.6rem",
+                  fontWeight: 700,
+                  background: tone ?? colors.inputBg,
+                  border: `2px solid ${tone ?? colors.cardBorder}`,
+                  color: tone ? "#fff" : colors.textTertiary,
+                }}
+              >
+                {isCompleted ? "✓" : stepNum}
+              </span>
 
-            {/* Label beside the circle */}
-            <span
-              style={{
-                fontSize: "0.9rem",
-                fontWeight: isActive ? 700 : 500,
-                color: tone ?? colors.textTertiary,
-                whiteSpace: "nowrap",
-              }}
-            >
-              {step}
-            </span>
+              {/* Label beside the circle */}
+              <span
+                style={{
+                  fontSize: "0.9rem",
+                  fontWeight: isActive ? 700 : 500,
+                  color: tone ?? colors.textTertiary,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {step}
+              </span>
+            </button>
 
             {!isLast && (
               <div
