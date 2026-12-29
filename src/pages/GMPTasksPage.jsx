@@ -882,6 +882,7 @@ export default function GMPTasksPage({ darkMode = false }) {
     const revert = (list) => list.map((t) => t.id === task.id ? { ...t, is_starred: task.is_starred } : t);
     setData(apply);
     setAllStepsData(apply);
+    setUnclaimedData(apply);   // the Unclaimed list is its own state
     try {
       await toggleTaskStar(task.id, nextStarred);
     } catch (e) {
@@ -891,6 +892,7 @@ export default function GMPTasksPage({ darkMode = false }) {
       // value the click started from.
       setData(revert);
       setAllStepsData(revert);
+      setUnclaimedData(revert);
     }
   };
 
@@ -1530,7 +1532,7 @@ export default function GMPTasksPage({ darkMode = false }) {
               colors={colors} darkMode={darkMode}
               readIds={readIds}
               onMarkAsRead={isUnclaimedView ? undefined : markOpened}
-              onToggleStar={isUnclaimedView ? undefined : handleToggleStar}
+              onToggleStar={handleToggleStar}
               onDoubleClickRow={(row) => { if (!isUnclaimedView) { markOpened(row.id); setWorkflowTask(row); } }}
               visibleColumns={visibleColumns}
               sortBy={sortBy} sortOrder={sortOrder} onSort={handleSort}

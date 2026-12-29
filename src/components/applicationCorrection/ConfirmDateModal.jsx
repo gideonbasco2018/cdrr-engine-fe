@@ -61,6 +61,7 @@ export function ConfirmDateModal({
       }}
     >
       <div
+        data-tour="cm-date"
         onClick={(e) => e.stopPropagation()}
         style={{
           width: 420,
@@ -117,6 +118,7 @@ export function ConfirmDateModal({
           }}
         >
           <button
+            data-tour="cm-date-cancel"
             onClick={onCancel}
             style={{
               padding: "8px 16px",
@@ -133,6 +135,7 @@ export function ConfirmDateModal({
             Cancel
           </button>
           <button
+            data-tour="cm-date-ok"
             disabled={!date}
             onClick={() => onConfirm(date)}
             style={{

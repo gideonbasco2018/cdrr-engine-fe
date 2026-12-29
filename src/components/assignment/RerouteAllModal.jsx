@@ -424,6 +424,7 @@ function RerouteAllModal({ records, onClose, onSuccess, colors, darkMode }) {
       >
         {/* ── Header ── */}
         <div
+          data-tour="ro-head"
           style={{
             padding: "1rem 1.4rem",
             background: "linear-gradient(135deg,#0891b2,#0e7490)",
@@ -469,6 +470,7 @@ function RerouteAllModal({ records, onClose, onSuccess, colors, darkMode }) {
           <>
             {/* ── Bulk-fill bar ── */}
             <div
+              data-tour="ro-bulk"
               style={{
                 padding: "0.75rem 1.4rem",
                 borderBottom: `1px solid ${colors.cardBorder}`,
@@ -630,7 +632,7 @@ function RerouteAllModal({ records, onClose, onSuccess, colors, darkMode }) {
               </button>
             </div>
 
-            <div style={{ flex: 1, overflow: "auto" }}>
+            <div data-tour="ro-table" style={{ flex: 1, overflow: "auto" }}>
               <table
                 style={{
                   width: "100%",
@@ -919,8 +921,9 @@ function RerouteAllModal({ records, onClose, onSuccess, colors, darkMode }) {
                   : ""}
                 )
               </span>
-              <div style={{ display: "flex", gap: "0.6rem" }}>
+              <div data-tour="ro-buttons" style={{ display: "flex", gap: "0.6rem" }}>
                 <button
+                  data-tour="ro-close"
                   onClick={onClose}
                   style={{
                     padding: "0.55rem 1.1rem",

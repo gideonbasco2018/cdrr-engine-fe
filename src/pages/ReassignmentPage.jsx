@@ -4,6 +4,8 @@ import { getOpenTasks, getOpenTaskSteps } from "../api/application-logs";
 import { getColorScheme } from "../components/tasks/ColorScheme";
 import { getUser } from "../api/auth";
 import AssignmentTable from "../components/assignment/AssignmentTable";
+import { TourButton } from "../components/tour/TourButton";
+import { REASSIGNMENT_TOUR_STEPS, reassignmentExit } from "../components/tour/steps/pages/reassignment";
 
 function mapOpenTask(t) {
   return {
@@ -131,6 +133,7 @@ function ReassignmentPage({ darkMode }) {
           setCurrentPage(1);
         }}
       />
+      <TourButton steps={REASSIGNMENT_TOUR_STEPS} name="reassignment" label="Reassignment / Reroute" darkMode={darkMode} onExit={reassignmentExit} />
     </div>
   );
 }

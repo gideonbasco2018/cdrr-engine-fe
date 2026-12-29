@@ -1840,7 +1840,7 @@ function LogCard({ log, isLast, colors }) {
           // ISSUANCE_ADDED) on some rows and as the Decision value
           // (Approved/Disapproved/etc.) on eval/checker rows — tell them
           // apart before rendering.
-          const isSystemTag = log.action_type === "REASSIGNMENT" || log.action_type === "REROUTE" || log.action_type === "ISSUANCE_ADDED";
+          const isSystemTag = log.action_type === "REASSIGNMENT" || log.action_type === "REROUTE" || log.action_type === "ISSUANCE_ADDED" || log.action_type === "UNDECK";
           const decisionValue = isSystemTag ? null : log.action_type;
           return (
             <>
@@ -1869,7 +1869,7 @@ function LogCard({ log, isLast, colors }) {
                   </span>
                   {isSystemTag && <span style={{ fontSize: "0.63rem", fontWeight: 700, padding: "2px 8px",
                     borderRadius: 99, background: "rgba(99,102,241,0.08)", color: "#6366f1" }}>
-                    {log.action_type === "ISSUANCE_ADDED" ? "Issuance Added" : log.action_type}
+                    {log.action_type === "ISSUANCE_ADDED" ? "Issuance Added" : log.action_type === "UNDECK" ? "Undecked" : log.action_type}
                   </span>}
                 </div>
               </div>

@@ -11,6 +11,7 @@ export function StepIndicator({ currentStep, darkMode }) {
 
   return (
     <div
+      data-tour="cm-steps"
       style={{
         gridColumn: "1 / -1",
         display: "flex",

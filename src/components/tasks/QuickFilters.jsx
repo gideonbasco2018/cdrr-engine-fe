@@ -127,6 +127,7 @@ function QuickFilters({
   if (!isSidebarOpen) {
     return (
       <div
+        data-tour="tk-quick"
         style={{
           width: "44px",
           minWidth: "44px",
@@ -191,6 +192,7 @@ function QuickFilters({
   /* ── Expanded state ── */
   return (
     <div
+      data-tour="tk-quick"
       style={{
         width: "190px",
         minWidth: "190px",
@@ -269,7 +271,7 @@ function QuickFilters({
         }}
       >
         {/* DTN Search */}
-        <div style={{ marginBottom: "0.5rem" }}>
+        <div data-tour="tk-dtn" style={{ marginBottom: "0.5rem" }}>
           {/* Single / Multiple toggle */}
           <div
             style={{

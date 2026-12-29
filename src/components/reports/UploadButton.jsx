@@ -267,6 +267,7 @@ function UploadButton({ onFileSelect, onDownloadTemplate, uploading, colors }) {
 
       <div style={{ display: "flex", gap: "0.75rem" }}>
         <button
+          data-tour="aq-template"
           onClick={() => setConfirmDownload(true)}
           style={{
             padding: "5px 14px",
@@ -298,6 +299,7 @@ function UploadButton({ onFileSelect, onDownloadTemplate, uploading, colors }) {
         </button>
 
         <button
+          data-tour="aq-upload"
           onClick={handleUploadClick}
           disabled={uploading}
           style={{
@@ -351,6 +353,7 @@ function UploadButton({ onFileSelect, onDownloadTemplate, uploading, colors }) {
           }}
         >
           <div
+            data-tour="tp-box"
             onClick={(e) => e.stopPropagation()}
             style={{
               background: colors.cardBg,
@@ -395,6 +398,7 @@ function UploadButton({ onFileSelect, onDownloadTemplate, uploading, colors }) {
               This will download the official Excel upload template.
             </p>
             <div
+              data-tour="tp-file"
               style={{
                 background: colors.badgeBg,
                 border: `1px solid ${colors.cardBorder}`,
@@ -429,6 +433,7 @@ function UploadButton({ onFileSelect, onDownloadTemplate, uploading, colors }) {
               </div>
             </div>
             <div
+              data-tour="tp-buttons"
               style={{
                 display: "flex",
                 gap: "0.75rem",
@@ -436,6 +441,7 @@ function UploadButton({ onFileSelect, onDownloadTemplate, uploading, colors }) {
               }}
             >
               <button
+                data-tour="tp-cancel"
                 onClick={() => setConfirmDownload(false)}
                 style={{
                   padding: "0.55rem 1.25rem",

@@ -14,7 +14,7 @@ import ReportsDataTable from "../components/reports/ReportsDataTable";
 import { mapDataItem, getColorScheme } from "../components/reports/utils.js";
 import ExportColumnsModal from "../components/reports/ExportColumnsModal";
 import { TourButton } from "../components/tour/TourButton";
-import { REPORTS_TOUR_STEPS } from "../components/tour/steps/pages/reports";
+import { REPORTS_TOUR_STEPS, reportsExit } from "../components/tour/steps/pages/reports";
 
 function buildFilterParams(filters) {
   const p = {};
@@ -1324,7 +1324,7 @@ function ReportsPage({ darkMode }) {
           />
         )}
       </div>
-      <TourButton steps={REPORTS_TOUR_STEPS} name="reports" label="CDRR Reports" darkMode={darkMode} />
+      <TourButton steps={REPORTS_TOUR_STEPS} name="reports" label="CDRR Reports" darkMode={darkMode} onExit={reportsExit} />
     </div>
   );
 }

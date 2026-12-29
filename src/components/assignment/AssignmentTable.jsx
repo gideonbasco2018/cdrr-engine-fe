@@ -69,13 +69,14 @@ function AssignmentTable({
           flexWrap: "wrap",
         }}
       >
-        <button onClick={onCheckAll} style={toolbarBtn()}>
+        <button data-tour="ag-check" onClick={onCheckAll} style={toolbarBtn()}>
           Check All
         </button>
         <button onClick={onUncheckAll} style={toolbarBtn()}>
           Uncheck All
         </button>
         <button
+          data-tour="ag-reassign"
           onClick={() => setShowReassignModal(true)}
           disabled={selectedRows.length === 0}
           style={toolbarBtn({
@@ -93,6 +94,7 @@ function AssignmentTable({
           {selectedRows.length > 0 ? ` (${selectedRows.length})` : ""}
         </button>
         <button
+          data-tour="ag-reroute"
           onClick={() => setShowRerouteModal(true)}
           disabled={selectedRows.length === 0}
           style={toolbarBtn({
@@ -113,6 +115,7 @@ function AssignmentTable({
         <div style={{ flex: 1 }} />
 
         <select
+          data-tour="ag-step"
           value={stepFilter}
           onChange={(e) => onStepFilterChange(e.target.value)}
           style={{
@@ -132,6 +135,7 @@ function AssignmentTable({
           ))}
         </select>
         <textarea
+          data-tour="ag-search"
           placeholder="Search DTN (paste multiple, comma or newline-separated)..."
           value={searchInput}
           onChange={(e) => onSearchInputChange(e.target.value)}
@@ -164,7 +168,7 @@ function AssignmentTable({
           }}
         />
 
-        <button onClick={onSearchSubmit} style={toolbarBtn()}>
+        <button data-tour="ag-search-btn" onClick={onSearchSubmit} style={toolbarBtn()}>
           Search
         </button>
       </div>
@@ -200,6 +204,7 @@ function AssignmentTable({
             }}
           >
             <thead
+              data-tour="ag-columns"
               style={{
                 position: "sticky",
                 top: 0,
@@ -235,7 +240,7 @@ function AssignmentTable({
                 ))}
               </tr>
             </thead>
-            <tbody>
+            <tbody data-tour="ag-rows">
               {data.map((row, idx) => {
                 const sel = selectedRows.includes(row.id);
                 return (
@@ -332,6 +337,7 @@ function AssignmentTable({
 
       {/* ── Pagination footer — LABAS na sa scrollable div, laging naka-fix sa ilalim ── */}
       <div
+        data-tour="ag-pages"
         style={{
           flexShrink: 0,
           borderTop: `1px solid ${colors.tableBorder}`,

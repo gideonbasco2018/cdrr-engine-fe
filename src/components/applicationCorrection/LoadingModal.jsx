@@ -281,6 +281,7 @@ export function LoadingModal({
                   </div>
                 </div>
                 <button
+                  data-tour="cm-popup-back"
                   onClick={onBack}
                   style={{
                     marginTop: "1.2rem",
@@ -374,6 +375,7 @@ export function LoadingModal({
                   administrator.
                 </div>
                 <button
+                  data-tour="cm-popup-back"
                   onClick={onBack}
                   style={{
                     marginTop: "1rem",
@@ -446,6 +448,7 @@ export function LoadingModal({
 
                 {/* Summary */}
                 <div
+                  data-tour="cm-summary"
                   style={{
                     marginTop: "1.2rem",
                     background: t.inputBg,
@@ -511,7 +514,7 @@ export function LoadingModal({
                 </div>
 
                 {/* New DTN Input */}
-                <div style={{ marginTop: "1.2rem", textAlign: "left" }}>
+                <div data-tour="cm-new-dtn" style={{ marginTop: "1.2rem", textAlign: "left" }}>
                   <label
                     style={{
                       display: "flex",
@@ -634,7 +637,7 @@ export function LoadingModal({
                 </div>
 
                 {/* Entry Type Dropdown */}
-                <div style={{ marginTop: "1rem", textAlign: "left" }}>
+                <div data-tour="cm-entry-type" style={{ marginTop: "1rem", textAlign: "left" }}>
                   <label
                     style={{
                       display: "flex",
@@ -732,7 +735,7 @@ export function LoadingModal({
                 </div>
 
                 {/* Subject Input */}
-                <div style={{ marginTop: "1rem", textAlign: "left" }}>
+                <div data-tour="cm-subject" style={{ marginTop: "1rem", textAlign: "left" }}>
                   <label
                     style={{
                       display: "flex",
@@ -856,6 +859,7 @@ export function LoadingModal({
                 </div>
 
                 <button
+                  data-tour="cm-proceed"
                   onClick={handleProceed}
                   disabled={checkingDtn}
                   style={{
@@ -913,6 +917,7 @@ export function LoadingModal({
                 </button>
 
                 <button
+                  data-tour="cm-popup-cancel"
                   onClick={onBack}
                   style={{
                     marginTop: "0.6rem",

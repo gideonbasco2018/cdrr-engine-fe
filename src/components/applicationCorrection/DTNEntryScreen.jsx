@@ -246,7 +246,7 @@ export function DTNEntryScreen({ onVerify, darkMode }) {
             Enter OLD Document Tracking Number (DTN)
           </label>
 
-          <div style={{ position: "relative" }}>
+          <div data-tour="cm-old-dtn" style={{ position: "relative" }}>
             <input
               className="dtn-input-field"
               type="text"
@@ -340,6 +340,7 @@ export function DTNEntryScreen({ onVerify, darkMode }) {
           )}
 
           <button
+            data-tour="cm-verify"
             className="verify-btn"
             onClick={handleSubmit}
             style={{ marginTop: "1.1rem" }}

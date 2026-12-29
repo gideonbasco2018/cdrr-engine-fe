@@ -508,7 +508,7 @@ const ACTIONS_INSIDE = [
     action: "click",
     title: "Application Re-assignment",
     body: "Moves the application to another person at the same step, for example from one Evaluator to another.",
-    tips: ["For FGMP Decker, Checker, QA Admin, LRD Chief Admin and IT."],
+    tips: ["For FGMP Decker, Checker, QA Admin, LRD Chief Admin, IT, OD-Receiving and OD-Releasing."],
     inside: { title: "Re-assignment", steps: REASSIGN_INSIDE, label: "Open it" },
   },
   {
@@ -517,7 +517,7 @@ const ACTIONS_INSIDE = [
     action: "click",
     title: "Application Re-route",
     body: "Sends the application to a different step of the workflow.",
-    tips: ["For FGMP Decker, Checker, QA Admin, LRD Chief Admin and IT."],
+    tips: ["For FGMP Decker, Checker, QA Admin, LRD Chief Admin, IT, OD-Receiving and OD-Releasing."],
     inside: { title: "Re-route", steps: REROUTE_INSIDE, label: "Open it" },
   },
 ];
@@ -695,7 +695,7 @@ export const GMP_QUEUE_TOUR_STEPS = [
       "Information, Application Logs, Field Audit Logs, Documents and " +
       "Doctrack Details. On Not Yet Decked it also has Deck Application.",
     tips: [
-      "FGMP Decker, Checker, QA Admin, LRD Chief Admin and IT also get Update App Info, Re-assignment and Re-route.",
+      "FGMP Decker, Checker, QA Admin, LRD Chief Admin and IT also get Update App Info, Re-assignment and Re-route. OD-Receiving and OD-Releasing also get Re-assignment and Re-route.",
     ],
     inside: { title: "Actions", steps: ACTIONS_INSIDE, close: "menu", label: "Show me the menu" },
   },

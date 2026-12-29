@@ -87,7 +87,7 @@ export function AllDetails({ record, darkMode, newDtn }) {
   );
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "0.7rem" }}>
+    <div data-tour="cm-details" style={{ display: "flex", flexDirection: "column", gap: "0.7rem" }}>
       {/* Header banner */}
 
       {/* Header banner */}

@@ -121,6 +121,7 @@ export function ReviewStep({
 
   return (
     <div
+      data-tour="cm-review"
       style={{
         background: t.cardBg,
         border: `1px solid ${t.cardBorder}`,

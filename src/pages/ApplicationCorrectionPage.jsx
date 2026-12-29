@@ -6,6 +6,8 @@ import { LoadingModal } from "../components/applicationCorrection/LoadingModal";
 import { CorrectionPage } from "../components/applicationCorrection/CorrectionPage";
 import { useDarkMode } from "../components/applicationCorrection/useDarkMode";
 import { verifyDTN } from "../api/cpr-correction";
+import { TourButton } from "../components/tour/TourButton";
+import { CPR_MODIFICATION_TOUR_STEPS, cprModificationExit } from "../components/tour/steps/pages/cprModification";
 
 /** Maps snake_case API response → camelCase record shape used by components */
 function mapRecord(data) {
@@ -186,6 +188,7 @@ export default function ApplicationCorrectionPage({ darkMode: darkModeProp }) {
           darkMode={darkMode}
         />
       )}
+      <TourButton steps={CPR_MODIFICATION_TOUR_STEPS} name="cprModification" label="CPR Modification Services" darkMode={darkMode} onExit={cprModificationExit} />
     </div>
   );
 }

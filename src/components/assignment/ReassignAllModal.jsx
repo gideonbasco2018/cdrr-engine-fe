@@ -375,6 +375,7 @@ function ReassignAllModal({ records, onClose, onSuccess, colors, darkMode }) {
       >
         {/* ── Header ── */}
         <div
+          data-tour="rs-head"
           style={{
             padding: "1rem 1.4rem",
             background: "linear-gradient(135deg,#7c3aed,#6d28d9)",
@@ -419,6 +420,7 @@ function ReassignAllModal({ records, onClose, onSuccess, colors, darkMode }) {
         {phase === "form" && (
           <>
             <div
+              data-tour="rs-bulk"
               style={{
                 padding: "0.75rem 1.4rem",
                 borderBottom: `1px solid ${colors.cardBorder}`,
@@ -542,7 +544,7 @@ function ReassignAllModal({ records, onClose, onSuccess, colors, darkMode }) {
               </button>
             </div>
 
-            <div style={{ flex: 1, overflow: "auto" }}>
+            <div data-tour="rs-table" style={{ flex: 1, overflow: "auto" }}>
               <table
                 style={{
                   width: "100%",
@@ -741,8 +743,9 @@ function ReassignAllModal({ records, onClose, onSuccess, colors, darkMode }) {
                 {readyRows.length} of {rows.length} ready (needs assignee +
                 reason)
               </span>
-              <div style={{ display: "flex", gap: "0.6rem" }}>
+              <div data-tour="rs-buttons" style={{ display: "flex", gap: "0.6rem" }}>
                 <button
+                  data-tour="rs-close"
                   onClick={onClose}
                   style={{
                     padding: "0.55rem 1.1rem",
