@@ -890,7 +890,6 @@ export function Step1FullDetails({
             colors={colors}
             labelWidth={140}
           >
-            {!isQE && row("Registration No.", "regNo")}
             {row("Processing Type", "processingType")}
             {row("Date Received FDAC", "dateReceivedFdac", {
               type: "date",
@@ -908,23 +907,6 @@ export function Step1FullDetails({
             {row("Class", "class")}
             {row("MO", "mo")}
           </AccordionSection>
-
-          {/* SECPA — hidden for QE */}
-          {!isQE && (
-            <AccordionSection
-              icon={Icons.shield}
-              title="SECPA"
-              colors={colors}
-              labelWidth={170}
-            >
-              {row("SECPA", "secpa")}
-              {row("Expiry Date", "secpaExpDate", { type: "date" })}
-              {row("Issued On / Issuance Date", "secpaIssuedOn", {
-                type: "date",
-              })}
-            </AccordionSection>
-          )}
-
           {/* Released Information — hidden for QE */}
           {!isQE && (
             <AccordionSection
@@ -950,6 +932,12 @@ export function Step1FullDetails({
                 ],
               })}
               {row("Atta Released", "attaReleased")}
+              {row("Registration No.", "regNo")}
+              {row("Expiry Date", "secpaExpDate", { type: "date" })}
+              {row("Issued On / Issuance Date", "secpaIssuedOn", {
+                type: "date",
+              })}
+              {row("SECPA", "secpa")}
               {row("Date Released by CDRR", "dateReleased", { type: "date" })}
             </AccordionSection>
           )}

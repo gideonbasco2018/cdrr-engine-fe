@@ -30,6 +30,7 @@ export default function CprPreviewPanel({
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [withBox, setWithBox] = useState(true);
   const [open, setOpen] = useState(defaultOpen);
 
   // Unsaved edits from Full Details, keyed by DB column
@@ -45,6 +46,7 @@ export default function CprPreviewPanel({
     date_issued: approvalFields.secpaIssuedOn ?? "",
     fields,
     supervisor,
+    signatories: withBox,
   });
 
   // Tell the modal to make room for the preview column
@@ -125,30 +127,60 @@ export default function CprPreviewPanel({
           fontSize: "0.8rem",
         }}
       >
-        <strong style={{ flexShrink: 0 }}>
+        <strong style={{ flex: 1 }}>
           CPR Preview {loading && "· generating…"}
         </strong>
-        <span
+
+        <button
+          type="button"
+          role="switch"
+          aria-checked={withBox}
+          onClick={() => setWithBox((v) => !v)}
           style={{
-            flex: 1,
-            minWidth: 0,
-            padding: "0.25rem 0.6rem",
-            border: "1px solid rgba(245,158,11,0.4)",
-            borderRadius: 6,
-            background: "rgba(245,158,11,0.1)",
-            color: "#d97706",
-            fontSize: "0.65rem",
-            lineHeight: 1.35,
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            flexShrink: 0,
+            padding: 0,
+            background: "transparent",
+            border: "none",
+            color: colors.textPrimary,
+            fontSize: "0.72rem",
+            fontWeight: 600,
+            cursor: "pointer",
           }}
         >
-          <strong>Note:</strong> This CPR preview is still under testing and
-          checking. It is provided to give you an idea of the generated CPR. If
-          you choose to use it or print it for signature, please verify all
-          details first. The decision and responsibility remain with the
-          evaluator/user.
-        </span>
-        {url && !error && (
-          <a href={url} download={`CPR_${record.dtn}.pdf`} style={button}>
+          <span
+            style={{
+              position: "relative",
+              width: 30,
+              height: 16,
+              borderRadius: 16,
+              background: withBox ? "#2196F3" : "#6b7280",
+              transition: "background 0.2s",
+            }}
+          >
+            <span
+              style={{
+                position: "absolute",
+                top: 2,
+                left: withBox ? 16 : 2,
+                width: 12,
+                height: 12,
+                borderRadius: "50%",
+                background: "#fff",
+                transition: "left 0.2s",
+              }}
+            />
+          </span>
+          Signature box
+        </button>
+        {url && !error && !loading && (
+          <a
+            href={url}
+            download={`CPR_${record.dtn}${withBox ? "" : "_no_box"}.pdf`}
+            style={button}
+          >
             Download
           </a>
         )}
