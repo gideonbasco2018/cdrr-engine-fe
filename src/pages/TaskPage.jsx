@@ -692,7 +692,7 @@ function TaskPage({ darkMode }) {
           />
         )}
         {/* ── Main step tabs ── */}
-        {!loading && steps.length > 0 && (
+        {!loading && (
           <div
             data-tour="tk-tabs"
             style={{
