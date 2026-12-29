@@ -307,6 +307,8 @@ export default function ViewDetailsModal({
   const [showReleaseConfirm, setShowReleaseConfirm] = useState(false);
   const [cprOpen, setCprOpen] = useState(false);
   const [cprSlot, setCprSlot] = useState(null);
+  const [cprButtonSlot, setCprButtonSlot] = useState(null);
+
   if (!record) return null;
 
   const canEdit = EDITABLE_STEPS.includes(record?.applicationStep);
@@ -775,6 +777,7 @@ export default function ViewDetailsModal({
                 missingFields={fullDetailsMissing}
                 onOpenDoctrack={handleOpenDoctrack}
                 darkMode={darkMode}
+                cprButtonSlotRef={setCprButtonSlot}
               />
             )}
             {!isCPR && currentStep === 2 && (
@@ -918,6 +921,7 @@ export default function ViewDetailsModal({
                     slot={cprSlot}
                     onOpenChange={setCprOpen}
                     defaultOpen={false}
+                    buttonSlot={cprButtonSlot}
                   />
                 )}
               {currentStep > 1 && (
