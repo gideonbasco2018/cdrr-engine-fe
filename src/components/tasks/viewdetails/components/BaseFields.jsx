@@ -376,7 +376,7 @@ export function StepIndicator({ currentStep, steps, colors }) {
             {/* Label beside the circle */}
             <span
               style={{
-                fontSize: "0.62rem",
+                fontSize: "0.9rem",
                 fontWeight: isActive ? 700 : 500,
                 color: tone ?? colors.textTertiary,
                 whiteSpace: "nowrap",

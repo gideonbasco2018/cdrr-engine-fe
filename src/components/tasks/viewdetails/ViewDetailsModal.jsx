@@ -621,7 +621,7 @@ export default function ViewDetailsModal({
             <div
               style={{
                 flex: 1,
-                maxWidth: "520px",
+                maxWidth: "620px",
                 position: "relative",
                 paddingBottom: isCPR ? 0 : "1rem",
                 zoom: 0.8,
@@ -873,6 +873,29 @@ export default function ViewDetailsModal({
               </>
             )}
           </span>
+
+          {cprOpen && (
+            <div
+              style={{
+                width: "calc(50% - 92px)", // same column as the PDF
+                minWidth: 0,
+                margin: "0 0.75rem 0 auto",
+                padding: "0.2rem 0.6rem",
+                border: "1px solid rgba(245,158,11,0.4)",
+                borderRadius: 6,
+                background: "rgba(245,158,11,0.1)",
+                color: "#d97706",
+                fontSize: "0.62rem",
+                lineHeight: 1.3,
+              }}
+            >
+              <strong>Note:</strong> This CPR preview is still under testing and
+              checking. It is provided to give you an idea of the generated CPR.
+              If you choose to use it or print it for signature, please verify
+              all details first. The decision and responsibility remain with the
+              evaluator/user.
+            </div>
+          )}
 
           {!isCPR && (
             <div
