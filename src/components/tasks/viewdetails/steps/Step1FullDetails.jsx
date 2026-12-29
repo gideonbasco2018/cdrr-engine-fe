@@ -4,6 +4,10 @@ import {
   cleanValue,
   formatDate,
   calculateStatusTimeline,
+  dayAfter,
+  isExpiryInvalid,
+  RELEASED_FIELD_KEYS,
+  getReleasedRequiredFields,
 } from "../config/helpers";
 import { EDITABLE_FIELDS } from "../config/fields";
 import { COUNTRIES } from "../config/constants";
@@ -272,6 +276,8 @@ function LVField({
   applicable = true,
   displayFormatter = null,
   extra = null,
+  minDate,
+  errorText = "",
 }) {
   const labelWidth = useContext(LabelWidthContext);
   const isDirty =
@@ -292,7 +298,11 @@ function LVField({
   };
 
   const borderColor =
-    missing && applicable ? "#dc2626" : isDirty ? "#f59e0b" : colors.cardBorder;
+    errorText || (missing && applicable)
+      ? "#dc2626"
+      : isDirty
+        ? "#f59e0b"
+        : colors.cardBorder;
 
   const baseInputStyle = {
     fontSize: "0.7rem",
@@ -424,6 +434,7 @@ function LVField({
         ) : type === "date" ? (
           <input
             type="date"
+            min={minDate}
             value={toInputDate(currentVal)}
             onChange={(e) => onChange(fieldKey, e.target.value)}
             style={baseInputStyle}
@@ -484,6 +495,11 @@ function LVField({
             onFocus={handleFocus}
             onBlur={handleBlur}
           />
+        )}
+        {errorText && (
+          <div style={{ fontSize: "0.6rem", color: "#dc2626" }}>
+            {errorText}
+          </div>
         )}
         {isDirty && (
           <div
@@ -576,7 +592,13 @@ export function Step1FullDetails({
         colors={colors}
         isEditable={isEditable}
         missing={isMissing(fieldKey)}
-        applicable={isCountryApplicable(fieldKey)}
+        applicable={
+          RELEASED_FIELD_KEYS.includes(fieldKey)
+            ? getReleasedRequiredFields(val("typeDocReleased")).includes(
+                fieldKey,
+              )
+            : isCountryApplicable(fieldKey)
+        }
         {...opts}
       />
     );
@@ -1028,7 +1050,16 @@ export function Step1FullDetails({
               })}
               {row("Atta Released", "attaReleased")}
               {row("Registration No.", "regNo")}
-              {row("Expiry Date", "secpaExpDate", { type: "date" })}
+              {row("Expiry Date", "secpaExpDate", {
+                type: "date",
+                minDate: dayAfter(val("secpaIssuedOn")),
+                errorText: isExpiryInvalid(
+                  val("secpaIssuedOn"),
+                  val("secpaExpDate"),
+                )
+                  ? "Expiry Date must be later than the Issuance Date."
+                  : "",
+              })}
               {row("Issued On / Issuance Date", "secpaIssuedOn", {
                 type: "date",
               })}

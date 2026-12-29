@@ -115,7 +115,12 @@ function drivePreviewUrl(driveFileId) {
   return `https://drive.google.com/file/d/${driveFileId}/preview`;
 }
 
-export function StepUploadDocuments({ record, colors, darkMode }) {
+export function StepUploadDocuments({
+  record,
+  colors,
+  darkMode,
+  onStagedChange,
+}) {
   // ── Existing documents already uploaded for this DTN ──
   const [existingDocs, setExistingDocs] = useState([]);
   const [isLoadingExisting, setIsLoadingExisting] = useState(true);
@@ -132,6 +137,10 @@ export function StepUploadDocuments({ record, colors, darkMode }) {
   const fileInputRef = useRef(null);
 
   const [activeItem, setActiveItem] = useState(null);
+  // Let the parent know how many files are still waiting to be uploaded
+  useEffect(() => {
+    onStagedChange?.(stagedDocs.length);
+  }, [stagedDocs.length, onStagedChange]);
   const loadExisting = async () => {
     setIsLoadingExisting(true);
     setFetchError("");
@@ -154,11 +163,14 @@ export function StepUploadDocuments({ record, colors, darkMode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [record.dtn]);
 
+  // Track the latest staged files so their preview URLs are released on unmount
+  const stagedDocsRef = useRef(stagedDocs);
+  stagedDocsRef.current = stagedDocs;
+
   useEffect(() => {
     return () => {
-      stagedDocs.forEach((d) => URL.revokeObjectURL(d.previewUrl));
+      stagedDocsRef.current.forEach((d) => URL.revokeObjectURL(d.previewUrl));
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const fileTree = useMemo(() => {

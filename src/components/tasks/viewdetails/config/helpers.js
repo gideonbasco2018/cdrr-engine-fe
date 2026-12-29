@@ -110,3 +110,42 @@ export const findPreviousEvaluator = (logs, currentStep, targetStep = "Quality E
   }
   return null;
 };
+
+
+/* ── Expiry date must be later than the issuance date ── */
+const toIsoDate = (value) => {
+  if (!value || value === "N/A") return "";
+  const d = new Date(value);
+  return isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10);
+};
+
+export const dayAfter = (value) => {
+  const iso = toIsoDate(value);
+  if (!iso) return undefined;
+  const d = new Date(iso);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+};
+
+export const isExpiryInvalid = (issuedOn, expiry) => {
+  const start = toIsoDate(issuedOn);
+  const end = toIsoDate(expiry);
+  return !!start && !!end && end <= start;
+};
+
+
+/* ── Required fields of the Released Information section ── */
+export const RELEASED_FIELD_KEYS = [
+  "typeDocReleased",
+  "attaReleased",
+  "regNo",
+  "secpaExpDate",
+  "secpaIssuedOn",
+  "secpa",
+  "dateReleased",
+];
+
+export const getReleasedRequiredFields = (typeDoc) =>
+  String(typeDoc ?? "").trim().toUpperCase() === "CPR"
+    ? ["typeDocReleased", "regNo", "secpaExpDate", "secpaIssuedOn", "secpa"]
+    : ["typeDocReleased", "secpaIssuedOn"];
