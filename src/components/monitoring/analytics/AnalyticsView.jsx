@@ -5,7 +5,6 @@ import { updateUploadReport, getUploadReports } from "../../../api/reports.js";
 import { mapDataItem } from "../../reports/utils.js";
 
 import {
-  getAnalyticsAvailableYears,
   getAnalyticsSummary,
   getAnalyticsTrend,
   getAnalyticsByClassification,
@@ -56,7 +55,7 @@ import { SectionCard } from "./SectionCard.jsx";
 import InProgressByUserModal from "./InProgressByUserModal.jsx";
 import ExportPdfModal from "./ExportPdfModal.jsx";
 import DrugDetailModal from "./DrugDetailModal.jsx";
-import ReceivedReleasedCard from "../evaluatorMonitoring/ReceivedReleasedCard.jsx";
+// import ReceivedReleasedCard from "../evaluatorMonitoring/ReceivedReleasedCard.jsx";
 
 const font =
   "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
@@ -4539,7 +4538,9 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                           {target.summary && <th style={th}>Validity</th>}
                           <th style={th}>Status</th>
                           <th style={th}>Application Type</th>
-                          <th style={th} data-tour="rm-user-col">Current User</th>
+                          <th style={th} data-tour="rm-user-col">
+                            Current User
+                          </th>
                           <th style={th}>Brand Name</th>
                           <th style={th}>Generic Name</th>
                           <th style={th}>Type of Doc Released</th>
@@ -5032,7 +5033,9 @@ export function YearRecordsModal({ target, basis, ui, darkMode, onClose }) {
                           onClick={() => {
                             setUserFilter(active ? null : u.name);
                             // a step picked in By Step stays: their apps at that step
-                            setStepFilter(stepOnly && !active ? stepOnly : null);
+                            setStepFilter(
+                              stepOnly && !active ? stepOnly : null,
+                            );
                             setPage(1);
                           }}
                           title="Click to filter the table"
@@ -7927,12 +7930,12 @@ export default function AnalyticsView({ ui, darkMode, onSliceClick }) {
         </SectionCard>
       </FadeSlideIn>
 
-      {/* ── Received and Released by Year (same card as User Insights) ── */}
+      {/* ── Received and Released by Year (same card as User Insights) ──
       <FadeSlideIn delay={550}>
         <div data-tour="received-released">
           <ReceivedReleasedCard darkMode={darkMode} />
         </div>
-      </FadeSlideIn>
+      </FadeSlideIn> */}
 
       {/* ── By Classification + Top Drug Applications (50/50) ── */}
       <FadeSlideIn delay={560}>
