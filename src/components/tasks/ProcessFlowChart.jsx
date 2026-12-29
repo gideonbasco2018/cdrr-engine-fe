@@ -30,7 +30,7 @@ const NODES = [
   ["sec", "se", 730, 390, "S&E Checker"],
   ["ses", "se", 730, 560, "S&E Supervisor"],
   ["g4", "gw", 730, 630, "✕"],
-  ["end2", "end", 730, 710, "End"],
+  ["end2", "end", 730, 710, "Done"],
   ["c1", "conn", 812, 630, "C"],
   ["b1", "conn", 640, 630, "B"],
   ["bin", "conn", 600, 240, "B"],
@@ -87,6 +87,16 @@ const EDGES = [
   ["sec_se", "sec", "se", "M820,390 H865 V240 H822", "se", "return", 873, 318],
   ["ses_g4", "ses", "g4", "M730,583 V616", "se"],
   ["g4_end2", "g4", "end2", "M730,644 V687", "se", "Approved", 742, 668],
+  [
+    "end2_qe",
+    "end2",
+    "qe",
+    "M710,710 H460 V255 H352",
+    "se",
+    "Back to Evaluator",
+    468,
+    700,
+  ],
   ["g4_c1", "g4", "c1", "M744,630 H799", "ret", "Return", 771, 621],
   ["g4_b1", "g4", "b1", "M716,630 H653", "ret", "Return", 684, 621],
   ["bin_se", "bin", "se", "M613,240 H638", "ret"],
@@ -126,6 +136,7 @@ const SE_ROUTE = [
   "gs_ses",
   "ses_g4",
   "g4_end2",
+  "end2_qe",
 ];
 const RETURN_ROUTE = ["sup_g2", "g2_a1", "ain_qe"];
 
@@ -145,6 +156,8 @@ function Certificate({
   onArrive,
   onDone,
   follow,
+  holdBefore,
+  releaseRef,
 }) {
   const ref = useRef(null);
   const trailRef = useRef(null);
@@ -165,6 +178,8 @@ function Certificate({
         const speed = speedRef.current;
         if (rest > 0) {
           rest -= dt * speed;
+        } else if (route[step] === holdBefore && !releaseRef.current) {
+          // Parked here until the other track is finished
         } else {
           if (!started) {
             started = true;
@@ -331,6 +346,7 @@ export default function ProcessFlowChart({ darkMode }) {
   const [fit, setFit] = useState(false);
   const [following, setFollowing] = useState(true);
   const [run, setRun] = useState(0);
+  const [waiting, setWaiting] = useState(false); // main track waiting for S&E
   const [demo, setDemo] = useState(0); // 0 = no return replay running
   const [active, setActive] = useState({});
   const [visited, setVisited] = useState({});
@@ -349,6 +365,8 @@ export default function ProcessFlowChart({ darkMode }) {
   const speedRef = useRef(SPEEDS[speedIndex]);
   const followRef = useRef(true);
   const finished = useRef(0);
+  const seDone = useRef(false);
+  const seGuide = useRef(false); // true while the main certificate waits
   playingRef.current = playing;
   speedRef.current = SPEEDS[speedIndex];
   followRef.current = following && !fit;
@@ -373,6 +391,10 @@ export default function ProcessFlowChart({ darkMode }) {
 
   const arriveMain = (edgeId) => {
     arrive(edgeId);
+    if (edgeId === "par_qe" && !seDone.current) {
+      seGuide.current = true;
+      setWaiting(true);
+    }
     const [, type, , , label, sub] = NODE[EDGE[edgeId][2]];
     if (type === "gw" || type === "conn") return;
     setNowAt(type === "end" ? "Released" : sub ? `${label} (${sub})` : label);
@@ -389,8 +411,16 @@ export default function ProcessFlowChart({ darkMode }) {
     finished.current += 1;
     if (finished.current === 2) {
       finished.current = 0;
+      seDone.current = false;
       setRun((r) => r + 1);
     }
+  };
+
+  const finishSE = () => {
+    seDone.current = true;
+    seGuide.current = false;
+    setWaiting(false);
+    done();
   };
 
   // Keep the main certificate in the middle of the screen
@@ -403,6 +433,11 @@ export default function ProcessFlowChart({ darkMode }) {
       box.clientHeight / 2;
     if (Math.abs(offset) > 20) box.scrollTop += offset * 0.08;
   }, []);
+
+  const followSe = useCallback(
+    (element) => seGuide.current && follow(element),
+    [follow],
+  );
 
   const movePan = (x, y) => {
     pan.current = { x, y };
@@ -463,6 +498,7 @@ export default function ProcessFlowChart({ darkMode }) {
       <div className="toolbar">
         <div className="now">
           📍 <span key={nowAt}>{nowAt}</span>
+          {waiting && " · waiting for S&E"}
         </div>
         <div className="controls">
           <button
@@ -638,6 +674,8 @@ export default function ProcessFlowChart({ darkMode }) {
             onArrive={arriveMain}
             onDone={done}
             follow={follow}
+            holdBefore="qe_gq"
+            releaseRef={seDone}
           />
           <Certificate
             key={`se-${run}`}
@@ -646,7 +684,8 @@ export default function ProcessFlowChart({ darkMode }) {
             kind="se"
             delay={run ? 3.7 : 2.8}
             onArrive={arrive}
-            onDone={done}
+            onDone={finishSE}
+            follow={followSe}
           />
           {demo !== 0 && (
             <Certificate
@@ -657,6 +696,15 @@ export default function ProcessFlowChart({ darkMode }) {
               onArrive={(edgeId) => flash(EDGE[edgeId][2])}
               onDone={() => setDemo(0)}
             />
+          )}
+
+          {waiting && (
+            <g transform="translate(430,208)">
+              <g className="waiting">
+                <rect x="-70" y="-12" width="140" height="24" rx="12" />
+                <text>⏳ Waiting for S&amp;E</text>
+              </g>
+            </g>
           )}
 
           {Object.keys(STAMPS).map(
@@ -750,6 +798,11 @@ const CSS = `
 .pf .seal { fill:var(--seal); stroke:#fff; stroke-width:1.2; }
 .pf .mark { fill:none; stroke:#fff; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
 
+.pf .waiting { pointer-events:none; animation:pf-blink 1.4s ease-in-out infinite; }
+.pf .waiting rect { fill:var(--se-soft); stroke:var(--se); stroke-width:1.5; }
+.pf .waiting text { fill:var(--se); font-size:11px; font-weight:700; text-anchor:middle; dominant-baseline:central; }
+.pf.paused .waiting { animation-play-state:paused; }
+@keyframes pf-blink { 50% { opacity:.45; } }
 .pf .celebrate { pointer-events:none; }
 .pf .burst { fill:none; stroke:#f5b301; stroke-width:3; transform-box:fill-box; transform-origin:center; animation:pf-burst .9s ease-out forwards; }
 .pf .confetti { animation:pf-confetti 1.3s cubic-bezier(.2,.7,.3,1) forwards; }
