@@ -15,6 +15,7 @@ import DataTable from "../components/tasks/DataTable";
 import { TourButton } from "../components/tour/TourButton";
 import { TASKS_TOUR_STEPS } from "../components/tour/steps/pages/tasks";
 
+import ProcessFlowModal from "../components/tasks/ProcessFlowModal";
 /* ================================================================== */
 /*  Active filter Chip                                                  */
 /* ================================================================== */
@@ -161,6 +162,7 @@ function TaskPage({ darkMode }) {
   const [unclaimedData, setUnclaimedData] = useState([]);
   const [claimableSteps, setClaimableSteps] = useState([]);
   const [subTab, setSubTab] = useState("mine");
+  const [showProcessFlow, setShowProcessFlow] = useState(false);
   // Applied filters — these drive fetching and filtering
   const [filters, setFilters] = useState({
     dtn: null,
@@ -814,6 +816,26 @@ function TaskPage({ darkMode }) {
                 </button>
               );
             })}
+            <button
+              type="button"
+              onClick={() => setShowProcessFlow(true)}
+              style={{
+                marginLeft: "auto",
+                alignSelf: "center",
+                marginBottom: "0.25rem",
+                flexShrink: 0,
+                padding: "0.3rem 0.8rem",
+                border: "none",
+                borderRadius: 999,
+                background: "linear-gradient(135deg,#2196F3,#1976d2)",
+                color: "#fff",
+                fontSize: "0.68rem",
+                fontWeight: 700,
+                cursor: "pointer",
+              }}
+            >
+              📜 Process Flow
+            </button>
           </div>
         )}
         {/* ── Sub-tabs (steps that have an Unclaimed queue) ── */}
@@ -1505,7 +1527,14 @@ function TaskPage({ darkMode }) {
           </div>
         )}
       </div>
-      <TourButton steps={TASKS_TOUR_STEPS} name="tasks" label="Tasks" darkMode={darkMode} />
+
+      {showProcessFlow && (
+        <ProcessFlowModal
+          onClose={() => setShowProcessFlow(false)}
+          colors={colors}
+          darkMode={darkMode}
+        />
+      )}
     </div>
   );
 }
