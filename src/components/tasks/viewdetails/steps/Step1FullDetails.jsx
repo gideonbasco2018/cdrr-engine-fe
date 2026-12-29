@@ -197,6 +197,65 @@ function formatDateLong(val) {
   }
 }
 
+const APP_TYPES = ["Initial", "Renewal", "Variation"];
+
+function AppTypeField({ value, onChange, style, borderColor }) {
+  const [pickedOthers, setPickedOthers] = useState(false);
+  const text = value === "N/A" ? "" : (value ?? "");
+  const match = APP_TYPES.find((t) => t.toLowerCase() === text.toLowerCase());
+  // Saved values outside the list count as "Others"
+  const isOthers = pickedOthers || (!!text && !match);
+  const optionStyle = { color: "#111827", background: "#fff" };
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "0.3rem" }}>
+      <select
+        value={isOthers ? "Others" : (match ?? "")}
+        onChange={(e) => {
+          const others = e.target.value === "Others";
+          setPickedOthers(others);
+          onChange(others ? "" : e.target.value);
+        }}
+        style={{ ...style, cursor: "pointer", colorScheme: "light" }}
+      >
+        <option value="" style={optionStyle}>
+          — Select —
+        </option>
+        {[...APP_TYPES, "Others"].map((t) => (
+          <option key={t} value={t} style={optionStyle}>
+            {t === "Others" ? "Others (type your own)" : t}
+          </option>
+        ))}
+      </select>
+      {isOthers && (
+        <>
+          <input
+            type="text"
+            value={text}
+            autoFocus={pickedOthers}
+            placeholder="Type the application type here..."
+            onChange={(e) => {
+              setPickedOthers(true);
+              onChange(e.target.value);
+            }}
+            style={{
+              ...style,
+              border: "1.5px dashed #3b82f6",
+              borderRadius: "6px",
+              padding: "0.35rem 0.5rem",
+              background: "#fff",
+              color: "#111827",
+            }}
+          />
+          <div style={{ fontSize: "0.65rem", color: "#3b82f6" }}>
+            ✏️ You may type your own application type above.
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 function LVField({
   label,
   fieldKey,
@@ -212,6 +271,7 @@ function LVField({
   missing = false,
   applicable = true,
   displayFormatter = null,
+  extra = null,
 }) {
   const labelWidth = useContext(LabelWidthContext);
   const isDirty =
@@ -376,6 +436,35 @@ function LVField({
             onChange={(v) => onChange(fieldKey, v)}
             colors={colors}
           />
+        ) : type === "appType" ? (
+          <AppTypeField
+            value={currentVal}
+            onChange={(v) => onChange(fieldKey, v)}
+            style={baseInputStyle}
+            borderColor={borderColor}
+          />
+        ) : type === "dtn14" ? (
+          <>
+            <input
+              type="text"
+              inputMode="numeric"
+              value={currentVal || ""}
+              onChange={(e) =>
+                onChange(
+                  fieldKey,
+                  e.target.value.replace(/\D/g, "").slice(0, 14),
+                )
+              }
+              style={baseInputStyle}
+              onFocus={handleFocus}
+              onBlur={handleBlur}
+            />
+            {/^\d{1,13}$/.test(currentVal ?? "") && (
+              <div style={{ fontSize: "0.6rem", color: "#dc2626" }}>
+                Must be 14 digits ({currentVal.length}/14)
+              </div>
+            )}
+          </>
         ) : type === "country" ? (
           <SearchableSelect
             value={currentVal || ""}
@@ -412,6 +501,7 @@ function LVField({
           </div>
         )}
       </div>
+      {extra}
     </div>
   );
 }
@@ -435,6 +525,7 @@ export function Step1FullDetails({
   missingFields = [],
   onOpenDoctrack,
   darkMode = false,
+  cprButtonSlotRef,
 }) {
   const { status, days } = calculateStatusTimeline(record);
   const ok = status === "WITHIN";
@@ -900,9 +991,10 @@ export function Step1FullDetails({
               displayFormatter: formatDateLong,
             })}
 
-            {row("Application Type", "appType")}
+            {row("Application Type", "appType", { type: "appType" })}
             {row("Mother App Type", "motherAppType")}
-            {row("Old RSN", "oldRsn")}
+            {/* {row("Old RSN/DTN", "oldRsn", { type: "dtn14" })} */}
+            {row("Old RSN/DTN", "oldRsn")}
             {row("Certification", "certification")}
             {row("Class", "class")}
             {row("MO", "mo")}
@@ -917,6 +1009,9 @@ export function Step1FullDetails({
             >
               {row("Type Doc Released", "typeDocReleased", {
                 type: "select",
+                extra: (
+                  <span ref={cprButtonSlotRef} style={{ flexShrink: 0 }} />
+                ),
                 options: [
                   "CPR",
                   "LOD",

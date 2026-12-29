@@ -25,6 +25,7 @@ export default function CprPreviewPanel({
   colors,
   slot,
   onOpenChange,
+  buttonSlot,
   defaultOpen = true,
 }) {
   const [url, setUrl] = useState("");
@@ -97,11 +98,13 @@ export default function CprPreviewPanel({
   };
 
   if (!open) {
-    return (
+    const openButton = (
       <button type="button" onClick={() => setOpen(true)} style={button}>
         📄 Show CPR Preview
       </button>
     );
+    // Beside "Type Doc Released" in Step 1; in place everywhere else
+    return buttonSlot ? createPortal(openButton, buttonSlot) : openButton;
   }
 
   if (!slot) return null;
